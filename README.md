@@ -241,6 +241,9 @@ does CVE-2026-1234 affect us? /dd-assess-adoption  ← Not-our-problem when noth
 the error messages in this module are inconsistent, /dd-note-improvement
 /dd-implement-improvements  ← dedicated session
 
+# Trying options before building
+show me three layouts for the settings page, /dd-prototype  ← static HTML variants side by side; your pick is recorded for planning
+
 # Writing down review rules
 /dd-draft-standards  ← drafts CODING_STANDARDS.md and REVIEW.md from your PR history; you see each rule's evidence first
 

@@ -17,6 +17,7 @@ Full listing of skills in the Claude Code edition of Daily-Dev, grouped by categ
 |---|---|---|
 | [`/dd-draft-plan`](skills/dd-draft-plan/SKILL.md) | Produces a plan at `.daily-dev/plans/<slug>.md`: guided discussion then draft | [`/dd-survey-patterns`](skills/dd-survey-patterns/SKILL.md) |
 | [`/dd-idea-refinement`](skills/dd-idea-refinement/SKILL.md) | Explore and stress-test an idea before planning: divergent options, perspective challenge, one-pager at `.daily-dev/ideas/<slug>.md` | [`/dd-planning`](skills/dd-planning/SKILL.md) |
+| [`/dd-prototype`](skills/dd-prototype/SKILL.md) | Build throwaway static HTML variants so the user can try competing options before planning, then record the chosen one | [`/dd-frontend-design`](skills/dd-frontend-design/SKILL.md), [`/dd-planning`](skills/dd-planning/SKILL.md) |
 | [`/dd-draft-spec`](skills/dd-draft-spec/SKILL.md) | Guided discussion that produces a spec at `.daily-dev/specs/<slug>.md` | |
 | [`/dd-draft-shells`](skills/dd-draft-shells/SKILL.md) | Decompose a spec into shells with YAML frontmatter and structured wiring invariants (Produces, Consumes, Covers) | |
 | [`/dd-expand-shell`](skills/dd-expand-shell/SKILL.md) | Expand a shell with fresh pattern survey, concrete references, and verification | [`/dd-survey-patterns`](skills/dd-survey-patterns/SKILL.md) |
