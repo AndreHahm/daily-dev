@@ -34,6 +34,8 @@ The agent reads the root [`SETUP.md`](SETUP.md), picks the file that matches its
 
 Run [`/dd-update-daily-dev`](claude/skills/dd-update-daily-dev/SKILL.md) (Claude Code) or [`$dd-update-daily-dev`](codex/skills/dd-update-daily-dev/SKILL.md) (Codex) to update all skills. It fetches the latest update instructions from GitHub, builds a changelog, handles conflict detection for customized skills, and manages exclusions.
 
+If something seems off, run [`/dd-check-daily-dev`](claude/skills/dd-check-daily-dev/SKILL.md) (Claude Code) or [`$dd-check-daily-dev`](codex/skills/dd-check-daily-dev/SKILL.md) (Codex). It checks prerequisites, the local repo, pending migrations, installed skills, settings, and optional hooks, reports what is wrong, and offers to fix it.
+
 ## Editions
 
 ```text
