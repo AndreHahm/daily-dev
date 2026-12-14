@@ -60,13 +60,14 @@ Not every change belongs in a changelog. Changelogs are for humans, not machines
 - Imperative present tense without trailing periods (e.g., "Add dark mode support")
 - One bullet point per distinct change
 - Concise but complete. Include enough context that users understand the impact.
+- Run the `$dd-plain-prose` skill in author mode before writing entries; the entry rules here win where the two differ.
 
 ### User-Centric Writing
 
 Entries describe what changed **for the user**. Focus on outcomes and impact.
 
 - Lead with a user-visible verb: "Add", "Fix", "Improve", "Allow", "Prevent", "Show", "Check". Avoid developer-centric verbs like "Enforce", "Implement", "Refactor", "Handle", "Register".
-- Describe the experience, not the mechanism.
+- Describe what the user can now do or see, not the internal implementation.
 - When a change prevents a problem or protects the user, say what it does for them.
 
 ## PR and Issue References

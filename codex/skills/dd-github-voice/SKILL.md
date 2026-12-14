@@ -5,12 +5,12 @@ description: "Shared writing style rules for GitHub-facing output (PR comments, 
 
 # GitHub Voice
 
+Run the `$dd-plain-prose` skill in author mode first. Its sentence tests and pattern catalog apply to all GitHub text; the rules below add what is specific to GitHub.
+
 ## Writing Style
 
-- No em dashes (`—`) or double hyphens (`--`) used as dashes. Use periods, commas, colons, or restructure the sentence.
-- Write in a natural, human tone. Avoid stiff or formal phrasing.
-- Don't over-explain. Say what needs saying, then stop.
-- Sound like the author, not like an AI assistant.
+- No em dashes (`—`) or double hyphens (`--`) used as dashes. Use periods or commas, or restructure the sentence.
+- Sound like the author: natural, not stiff or formal. Say what needs saying, then stop.
 - Never attribute session-internal work to its tooling. Speak as the author, not as a pass-through for unseen automations (AI reviewers, linters, subagents, etc.). The recipient doesn't know about these tools.
 - Soften opinions when asking questions. Strong verdicts push the reviewer toward a specific answer instead of inviting their input. Flag concerns neutrally and let the reviewer reach their own conclusion. Strong opinions are appropriate when the author wants to take a position; they're out of place when framed as a question.
 

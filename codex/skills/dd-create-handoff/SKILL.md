@@ -44,7 +44,7 @@ When something is genuinely unclear and would leave a gap in the handoff, use `r
 
 ## Step 3: Write the Handoff File
 
-Create `.daily-dev/handoff/` if it does not exist. Write the file at the path picked in Step 1.
+Run the `$dd-plain-prose` skill in author mode, with the next session's agent as the reader. Then create `.daily-dev/handoff/` if it does not exist. Write the file at the path picked in Step 1.
 
 Lead with `# Handoff: <Task Title>`. Cover the items gathered in Step 2 in whatever structure fits the session — drafting, refining, implementing, and investigating sessions each have different shapes and don't all map to the same headings. Close with a clear statement of the next concrete action so the new session knows exactly what to do first.
 
