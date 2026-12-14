@@ -160,6 +160,16 @@ For changes where you want to judge the feel yourself, [`/dd-preview`](claude/sk
 - **`browser-use@openai-bundled` plugin** — Browser automation for web app testing. Bundled in Codex's `openai-bundled` marketplace.
 - **`computer-use@openai-bundled` plugin** — Screen control for native app and UI testing on macOS. Bundled in Codex's `openai-bundled` marketplace.
 
+## Secret Protection
+
+Setup offers optional, user-level protection that keeps the agent from reading, printing, or changing credentials. Updates keep it current and only touch the entries Daily-Dev added.
+
+- **Secret guard** (both editions) — a `PreToolUse` hook that blocks full environment dumps, printing secret-looking variables, reading process environments, and HTTP requests with a secret variable in a header.
+- **Secret scrub** — replaces known token formats, private keys, and secret-looking `KEY=value` lines with `[REDACTED]` before the agent reads them. In Claude Code it is a `PostToolUse` hook over all shell and MCP output; in Codex it rewrites risky shell commands to pipe their output through a redactor, because Codex hooks cannot replace tool output.
+- **Deny presets** (Claude Code only) — [`dd-security-baseline`](claude/presets/dd-security-baseline.json) blocks credential stores, credential files, and process environments; the opinionated [`dd-security-tripwires`](claude/presets/dd-security-tripwires.json) blocks commands that mention production and `ssh`/`scp`/`sftp`.
+
+These are guard rails, not a security boundary: shell rules match command text, and the scrubber only redacts what it recognizes. See [Claude setup](claude/SETUP.md#step-6-secret-protection) and [Codex setup](codex/SETUP.md#step-7-secret-protection).
+
 ## Prompt Examples
 
 These are prompts you can type directly into Claude Code or Codex (use `$skill-name` in Codex). Skill names work as natural words in your sentences.

@@ -1,0 +1,13 @@
+{
+  "name": "dd-security-tripwires",
+  "description": "Opinionated Daily-Dev tripwires: blocks commands that mention production profiles or names, and outbound remote shells and copies. Expect false positives; for example, *prod.* also matches reprod.py.",
+  "deny": [
+    "Bash(* --profile prod*)",
+    "Bash(* --profile=prod*)",
+    "Bash(*PROD*)",
+    "Bash(*prod.*)",
+    "Bash(ssh *)",
+    "Bash(scp *)",
+    "Bash(sftp *)"
+  ]
+}

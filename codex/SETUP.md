@@ -12,8 +12,9 @@ Track these setup phases with `update_plan`:
 4. Enable structured user input in Default mode
 5. Raise concurrent subagent limit
 6. Add AGENTS.md additions
-7. Oracle setup
-8. Quick onboarding
+7. Secret protection
+8. Oracle setup
+9. Quick onboarding
 
 ## Step 1: Install Daily-Dev Codex Skills
 
@@ -108,7 +109,7 @@ Example shape:
   "codex": {
     "excludeSkills": [],
     "lastUpdateHead": "<HEAD>",
-    "configVersion": 2
+    "configVersion": 3
   }
 }
 ```
@@ -203,7 +204,44 @@ Codex caps the combined instruction set at `project_doc_max_bytes` (32 KiB by de
 
 Do not overwrite existing user instructions. Merge by section heading.
 
-## Step 7: Oracle Setup
+## Step 7: Secret Protection
+
+Optional hooks that keep the agent from printing credentials. They are written to the user-level `~/.codex/hooks.json`, so they cover every project.
+
+- `dd-secret-guard.sh` (`PreToolUse`, shell): blocks full environment dumps, printing secret-looking variables, reading process environments, and HTTP requests with a secret variable in a header.
+- `dd-secret-scrub.sh` (`PreToolUse`, shell): rewrites commands likely to print credentials (environment listings, `.env` files, credential stores, `curl`, `wget`) so that known token formats, private keys, and secret-looking `KEY=value` lines in their output become `[REDACTED]`. The command still runs inside Codex's sandbox. Codex accepts a rewritten command only when the hook marks it as allowed, and it does not document whether that also skips an approval prompt the original command would have triggered.
+
+Codex cannot replace MCP tool output from a hook, so MCP results are not scrubbed, and Codex has no static deny list like Claude Code's permission rules; its sandbox modes cover that ground. The scrubber cannot redact secrets it does not recognize.
+
+Ask the user whether to enable the hooks, with **Enable** (Recommended) and **Skip** as options. If the user skips, set `codex.secretProtection` to `{"enabled": false}` in `~/.daily-dev/config.json` and continue with the next step.
+
+1. Install the hook scripts. Updates overwrite them, so local edits are not kept:
+
+   ```bash
+   mkdir -p ~/.daily-dev/hooks/codex
+   cp ~/.daily-dev/repo/codex/hooks/dd-*.sh ~/.daily-dev/hooks/codex/
+   chmod +x ~/.daily-dev/hooks/codex/dd-*.sh
+   ```
+
+2. Register the hooks in `~/.codex/hooks.json`, skipping any that are already registered:
+
+   ```bash
+   h=~/.codex/hooks.json; [ -f "$h" ] || echo '{"hooks": {}}' > "$h"
+   jq --arg g "$HOME/.daily-dev/hooks/codex/dd-secret-guard.sh" --arg c "$HOME/.daily-dev/hooks/codex/dd-secret-scrub.sh" '
+     def add(ev; m; cmd): .hooks[ev] = ((.hooks[ev] // []) | if any(.[]; any(.hooks[]?; .command == cmd)) then . else . + [{matcher: m, hooks: [{type: "command", command: cmd, timeout: 10}]}] end);
+     add("PreToolUse"; "^Bash$"; $g) | add("PreToolUse"; "^Bash$"; $c)' "$h" > "$h.dd-tmp" && mv "$h.dd-tmp" "$h"
+   ```
+
+3. Record the choice in `~/.daily-dev/config.json`:
+
+   ```bash
+   cfg=~/.daily-dev/config.json
+   jq '.codex.secretProtection = {enabled: true}' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
+   ```
+
+4. Tell the user that Codex skips new hooks until they are trusted: in the next Codex session, open `/hooks` and trust `dd-secret-guard.sh` and `dd-secret-scrub.sh`. Until then they do nothing. `$dd-update-daily-dev` keeps them current.
+
+## Step 8: Oracle Setup
 
 Ask the user whether they want to set up the oracle. Explain that `$dd-consult-oracle` consults ChatGPT when completely stuck on a problem, but everything works without it. If the user declines, skip this step.
 
@@ -225,7 +263,7 @@ It requires:
 
 Merge these values into the existing `~/.daily-dev/config.json`. The `oracle` object lives at the top level (shared across editions). See the [dd-consult-oracle skill](skills/dd-consult-oracle/SKILL.md) for details.
 
-## Step 8: Quick Onboarding
+## Step 9: Quick Onboarding
 
 Present the user with a summary of how to get started:
 

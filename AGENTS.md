@@ -11,6 +11,7 @@ codex/                    # Codex edition (canonical Codex tree)
 │   ├── scripts/          # Optional supporting scripts
 │   ├── references/       # Optional reference documentation
 │   └── assets/           # Optional templates or boilerplate
+├── hooks/                # Optional hook scripts that setup installs (dd-*.sh)
 ├── SKILL-INDEX.md        # Skill listing by category, with each skill's dependencies
 ├── SKILL-CONVENTIONS.md  # Edition skill rules and harness reference
 ├── ADDITIONS.md          # Rules installed into the user's global instructions
@@ -18,6 +19,7 @@ codex/                    # Codex edition (canonical Codex tree)
 └── CLAUDE.md, AGENTS.md  # Edition-specific agent instructions
 claude/                   # Claude Code edition (parallel tree)
 assets/                   # Pipeline diagrams used by the README
+scripts/                  # Repo-maintenance scripts (e.g. test-dd-hooks.sh)
 README.md, CONTRIBUTING.md, SETUP.md, UPDATE.md, MIGRATION.md, SKILL-CONVENTIONS.md  # Root docs; the last four route to the editions
 ```
 
@@ -27,8 +29,9 @@ For Codex skill conventions, see [`codex/SKILL-CONVENTIONS.md`](codex/SKILL-CONV
 
 ## Key Files
 
-- `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `codex.{excludeSkills, lastUpdateHead, configVersion}`; the parallel `claude.*` object is present when the Claude edition is also installed.
+- `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `codex.{excludeSkills, lastUpdateHead, configVersion, secretProtection}`; the parallel `claude.*` object is present when the Claude edition is also installed.
 - `~/.daily-dev/repo/` — Local clone or fork of the daily-dev repo (skill source for install/update)
 - `~/.agents/skills/` — Installed Codex skills
+- `~/.daily-dev/hooks/codex/` — Installed hook scripts, registered in `~/.codex/hooks.json` when the user enables secret protection
 
 When working inside `codex/`, also see [`codex/AGENTS.md`](codex/AGENTS.md) for edition-specific rules.

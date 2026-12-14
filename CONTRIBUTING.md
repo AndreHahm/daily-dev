@@ -26,3 +26,4 @@ Contribution messages go through a privacy filter before submission. They descri
 - The "why" matters. Contributions include context about what was missing or wrong so the maintainer can evaluate the change.
 - Skill conventions apply. See [CLAUDE.md](CLAUDE.md) (Claude Code) or [AGENTS.md](AGENTS.md) (Codex) for project-wide context, and the per-edition [`claude/SKILL-CONVENTIONS.md`](claude/SKILL-CONVENTIONS.md) or [`codex/SKILL-CONVENTIONS.md`](codex/SKILL-CONVENTIONS.md) for the edition you're contributing to.
 - Keep the editions in sync. A change to a skill, convention, addition, or setup/update/migration file in one edition needs the matching change in the other, in that edition's vocabulary. `/dd-contribute-daily-dev` checks the sibling file before staging.
+- Test hooks and presets. After changing a file in `claude/hooks/`, `codex/hooks/`, or `claude/presets/`, run `scripts/test-dd-hooks.sh` and extend it to cover the change.

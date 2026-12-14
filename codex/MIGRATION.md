@@ -32,3 +32,17 @@ Every Daily-Dev skill now carries the `dd-` prefix (for example `$finalize` is n
 1. List the new skill names from the fetched remote: `git -C ~/.daily-dev/repo ls-tree --name-only <remote>/main codex/skills/`. Each `dd-<name>` maps the old name `<name>` to the new one.
 2. In `~/.daily-dev/config.json`, replace each mapped old name in `codex.excludeSkills` with its `dd-` name. Keep every other key unchanged, then write the file back.
 3. Tell the user that their own instructions, memory, or custom workflows that invoke Daily-Dev skills by their old names (such as `$finalize`) need updating to the `dd-` names.
+
+## Version 3: Offer Secret Protection
+
+Daily-Dev now ships optional hooks that keep the agent from printing credentials.
+
+**Condition:** `~/.daily-dev/config.json` has no `codex.secretProtection` object.
+
+**Skip if:** `codex.secretProtection` already exists (the user enabled or declined it before).
+
+### Steps
+
+1. Read the Secret Protection step from the fetched remote (`git -C ~/.daily-dev/repo show <remote>/main:codex/SETUP.md`, Step 7). Explain the feature and its limits to the user, and ask whether to enable the hooks.
+2. Record the answer in `~/.daily-dev/config.json` as `codex.secretProtection`, without running the step's commands: `{"enabled": true}` or `{"enabled": false}`.
+3. Phase 3 Step 5 (Refresh Secret Protection) of the update then installs and registers the hooks. Tell the user to trust both hooks in `/hooks` in the next Codex session; Codex skips them until then.

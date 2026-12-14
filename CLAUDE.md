@@ -11,6 +11,8 @@ claude/                   # Claude Code edition (canonical Claude tree)
 │   ├── scripts/          # Optional supporting scripts
 │   ├── references/       # Optional reference documentation
 │   └── assets/           # Optional templates or boilerplate
+├── hooks/                # Optional hook scripts that setup installs (dd-*.sh)
+├── presets/              # Permission rule presets that setup applies (Claude only)
 ├── docs/                 # Claude-edition docs (incl. reasoning behind the additions)
 ├── mcp.json              # Example MCP server config
 ├── SKILL-INDEX.md        # Skill listing by category, with each skill's dependencies
@@ -20,6 +22,7 @@ claude/                   # Claude Code edition (canonical Claude tree)
 └── CLAUDE.md, AGENTS.md  # Edition-specific agent instructions
 codex/                    # Codex edition (parallel tree)
 assets/                   # Pipeline diagrams used by the README
+scripts/                  # Repo-maintenance scripts (e.g. test-dd-hooks.sh)
 README.md, CONTRIBUTING.md, SETUP.md, UPDATE.md, MIGRATION.md, SKILL-CONVENTIONS.md  # Root docs; the last four route to the editions
 ```
 
@@ -29,8 +32,9 @@ Each skill is self-contained. Skills compose other skills to any depth via `/ski
 
 ## Key Files
 
-- `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `claude.{excludeSkills, lastUpdateHead, configVersion}`; the parallel `codex.*` object is present when the Codex edition is also installed.
+- `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `claude.{excludeSkills, lastUpdateHead, configVersion, secretProtection}`; the parallel `codex.*` object is present when the Codex edition is also installed.
 - `~/.daily-dev/repo/` — Local clone or fork of the daily-dev repo (skill source for install/update)
 - `~/.claude/skills/` — Installed Claude Code skills
+- `~/.daily-dev/hooks/claude/` — Installed hook scripts, registered in `~/.claude/settings.json` when the user enables secret protection
 
 When working inside `claude/`, also see [`claude/CLAUDE.md`](claude/CLAUDE.md) for edition-specific rules.

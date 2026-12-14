@@ -19,7 +19,7 @@ git -C ~/.daily-dev/repo fetch <remote>
 
 ### Step 2: Run Migrations
 
-**Current version: 6**
+**Current version: 7**
 
 Read `configVersion` from `~/.daily-dev/config.json`, looking at `claude.configVersion` first and falling back to top-level `configVersion` for legacy installs (default: `0` if missing). Migrations run before any head comparison so legacy users on a current commit still pick up schema migrations.
 
@@ -137,7 +137,7 @@ git -C ~/.daily-dev/repo archive <lastUpdateHead> -- claude/skills/ 2>/dev/null 
 mkdir -p "$HOME/.daily-dev/update-tmp/claude/skills"
 ```
 
-Each shell command runs in a fresh shell, so the old upstream tree lives at the fixed path `$HOME/.daily-dev/update-tmp` rather than in a variable. Every later step refers to that path directly; Phase 3 Step 5 removes it.
+Each shell command runs in a fresh shell, so the old upstream tree lives at the fixed path `$HOME/.daily-dev/update-tmp` rather than in a variable. Every later step refers to that path directly; Phase 3 Step 6 removes it.
 
 The trailing `mkdir -p` handles the case where `<lastUpdateHead>` predates the `claude/skills/` path: the archive emits no entries and the directory wouldn't otherwise exist, which would cause the diff step below to error on a missing path. With an empty old-upstream tree, every installed skill routes into the **Collision** category (old absent, new present, installed present) and the user is asked once per skill whether to overwrite with the fresh upstream.
 
@@ -350,7 +350,26 @@ Apply to ~/.claude/CLAUDE.md?
 
 Never overwrite unrelated user instructions.
 
-### Step 5: Save State
+### Step 5: Refresh Secret Protection
+
+Skip this step unless `claude.secretProtection.enabled` is `true` in `~/.daily-dev/config.json`.
+
+1. Reinstall the hook scripts and re-register the hooks with the commands from [SETUP.md](SETUP.md) Step 6, items 1 and 2. Both are safe to repeat: the copy overwrites the scripts, and hooks that are already registered are skipped.
+2. Reconcile the deny rules with the presets listed in `claude.secretProtection.presets`. Rules the presets gained are added and recorded as managed; managed rules the presets dropped are removed. Rules that are not managed are never touched:
+
+   ```bash
+   s=~/.claude/settings.json; cfg=~/.daily-dev/config.json
+   want=$(jq -cn --argjson names "$(jq -c '.claude.secretProtection.presets' "$cfg")" '[inputs | select(.name as $n | $names | index($n)) | .deny[]] | unique' ~/.daily-dev/repo/claude/presets/*.json)
+   new=$(jq -c --argjson w "$want" '(.permissions.deny // []) as $have | [$w[] | select(. as $r | $have | index($r) | not)]' "$s")
+   drop=$(jq -c --argjson w "$want" '[.claude.secretProtection.managedDeny[] | select(. as $r | $w | index($r) | not)]' "$cfg")
+   jq --argjson n "$new" --argjson d "$drop" '.permissions.deny = ([(.permissions.deny // [])[] | select(. as $r | $d | index($r) | not)] + $n)' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
+   jq --argjson n "$new" --argjson d "$drop" '.claude.secretProtection.managedDeny = ([.claude.secretProtection.managedDeny[] | select(. as $r | $d | index($r) | not)] + $n | unique)' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
+   echo "added: $(jq length <<<"$new"), removed: $(jq length <<<"$drop")"
+   ```
+
+Include the added and removed rule counts in the final summary.
+
+### Step 6: Save State
 
 Write the new HEAD to `claude.lastUpdateHead`:
 
