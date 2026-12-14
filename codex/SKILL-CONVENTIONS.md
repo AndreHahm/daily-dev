@@ -22,6 +22,8 @@ This file holds Daily-Dev conventions for the Codex edition. The Claude Code edi
 - A skill step that delegates to a sub-agent states the goal, the inputs (files, scope, findings), the constraints (read-only, which files it may touch), and the expected output format. The sub-agent starts with no conversation context. Also pass the user's constraints that bound the sub-agent's work, a stop condition scoped to that work (what to hold, what may continue, and that finished work stays), and a request to report anything that did not go as briefed: refused actions, scope overruns, and skipped or unverified steps.
 - When a skill delegates specialized work to a sub-agent (not another skill), instruct it to read a reference file at `references/<role>.md` for its specialty. This keeps Daily-Dev skills harness-agnostic. Examples: `$dd-create-skill` uses `references/skill-reviewer.md`, `$dd-survey-patterns` uses `references/pattern-surveyor.md`.
 - Skills call their bundled scripts as `<skill-dir>/scripts/<name>`, never by a path relative to the current working directory, which is the user's project rather than the skill directory.
+- Daily-Dev skills stay model-invocable, because skills invoke each other: never set `disable-model-invocation: true` in a skill's frontmatter or `policy.allow_implicit_invocation: false` in a Codex skill's `agents/openai.yaml`. Each flag hides the skill from the model on its harness, so a calling skill's step cannot load it. Keep a skill from triggering too often through the condition in its description instead. `scripts/check-dd-repo.py` enforces this.
+- A skill that tells the agent to read a file larger than about 36 KB of prose says to read it in line ranges, because Codex drops the middle of a long tool output (see Harness Reference). A read counts only when its output carries no truncation warning. `scripts/check-dd-repo.py` fails when a Codex skill Markdown file over that size is missing from its list of large files, where each entry says how the file is read.
 - Skills communicate through standard interfaces: git staging area, PR state, and file conventions under `.daily-dev/`.
 - Skills should be context-agnostic: accept context that was passed in but determine their own when called standalone.
 - Analysis review skills accept a standardized scope interface: a diff command or a file/directory list. In diff mode, only flag issues introduced by the changeset. In file scope mode, all issues in the reviewed files are in scope.
@@ -52,7 +54,10 @@ Quick reference for the Codex CLI harness. The prescriptive rules above derive f
 - User-scope: `~/.agents/skills/` (canonical per Codex `core-skills` loader).
 - Project-scope: `.agents/skills/` walked from project root down to cwd; closer directories take precedence.
 - Admin-scope: `/etc/codex/skills/`.
+- `policy.allow_implicit_invocation: false` in a skill's `agents/openai.yaml` keeps the skill out of the list the model sees; the documented way to load it is a user's `$skill-name` mention (Codex `codex-rs/skills` source and skill-creator reference, checked 2026-12-14).
 - Skills invoked as `$skill-name` (slash form also works); `SKILL.md` frontmatter requires `name` and `description`.
+
+**Tool output:** one tool output keeps a fixed number of tokens and drops the middle; for prose that came to about 40 KB. A single `cat` of a 56,571-byte file returned 40,860 bytes, opening with `Warning: truncated output (original token count: 14143)`, with the start and end of the file and the middle missing (codex-cli 0.173.0, checked 2026-12-14).
 
 **AGENTS.md hierarchy:**
 

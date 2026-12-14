@@ -5,7 +5,7 @@ description: "Create a new skill or update an existing skill that extends Codex'
 
 # Create Skill
 
-This skill guides the creation of effective skills. For conceptual background, structure details, and writing best practices, read [references/best-practices.md](references/best-practices.md).
+This skill guides the creation of effective skills. For conceptual background, structure details, and writing best practices, read [references/best-practices.md](references/best-practices.md) in line ranges, as Step 4 describes.
 
 ## Task Tracking
 
@@ -79,7 +79,7 @@ When editing the (newly-generated or existing) skill, remember that the skill is
 
 To begin implementation, start with the reusable resources identified above: `scripts/`, `references/`, and `assets/` files. Note that this step may require user input. For example, when implementing a `brand-guidelines` skill, the user may need to provide brand assets or templates to store in `assets/`, or documentation to store in `references/`.
 
-Read [references/best-practices.md](references/best-practices.md) for writing style, structure, and content guidelines before writing SKILL.md.
+Read [references/best-practices.md](references/best-practices.md) for writing style, structure, and content guidelines before writing SKILL.md. The file is longer than one tool output keeps, so read it in line ranges of about 400 lines until you reach its end, and treat a read whose output carries a truncation warning as incomplete.
 
 ## Step 5: Review the Skill
 

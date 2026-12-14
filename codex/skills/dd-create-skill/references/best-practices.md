@@ -467,8 +467,13 @@ When a rule exists to protect a property, state that property as the condition, 
 - **Placement absolutes.** "Never put X in the opening" or "always give Y its own block" usually stands in for a condition such as "the opening must make sense without X", and it forbids the case where the condition demands the opposite. The tell is the same decision restated at several steps. Keep a placement rule only where placement is the real requirement, such as a template's heading order or a frontmatter field.
 - **Self-described keywords.** When a skill judges outside text (review findings, PR comments, issues, error output), do not key an exclusion or an escalation on a word the text uses about itself, such as "critical", "silently", or "breaking"; any author can write that word. Name the property that decides instead: what it costs, who notices, whether it can be undone.
 - **Cheap substitutes.** A verb like "verify", "open", or "check" is satisfied by the cheapest action that fits it. When that action does not count, say so: "A search result that lists the file does not count as reading it."
+- **Unbounded searches.** "Find everything that covers X, but do not read it all" has no stopping point, because finding something means reading it. Bound the search by a property of the input, such as the files it names or links, or a list an earlier step builds. When the bound must also hold inside a sub-agent, put it in that sub-agent's prompt.
 
 When restating a list of cases as a condition, keep the condition as the decider and add at most one concrete failing shape, framed as the usual failure rather than as the rule. Write nothing after an exclusion that decides anything on its own; when excluded items need a destination, point to the rule that owns it.
+
+### Remove Prose That Asks for More Before Asking for Less
+
+When a skill's output is consistently larger or more defensive than the request needs, look first for existing prose the model reads as a demand for more work: a category list it treats as a checklist, a "what is missing" question it answers by adding, an instruction to pair every risk with a mitigation. Delete or rewrite that prose before adding a "keep it minimal" line, which only leaves both pulls in place. Then check the skills that consume the output for steps that add the removed work back.
 
 ### Prefer Qualitative Descriptions for Judgment Calls
 
@@ -800,6 +805,10 @@ Spawn a sub-agent only when the work reads far more than it returns, when indepe
 
 Synthesize only from the full set of results. A launch receipt or a partial set is not the set, and synthesizing from it silently drops the missing coverage. When a sub-agent fails, retry the same route once with the same model and scope; if it fails again, continue and state in the report which coverage is missing. Do not substitute another provider or widen the scope to get some result.
 
+Pass a sub-agent the file paths and a one-line summary of each, and let it read what it needs. Paste contents only when they are short, fixed, and fully used on every run. Phrase discovery as "find all matching files, then filter to the ones in scope", not as a walk per item, which costs a tool call per item.
+
+When agents must back their claims with evidence, require each citation to quote a line that agent read itself in this run, as `path:line`. A summary handed to it orients it but is not a citable source. Try this rule before adding a stage whose only job is gathering evidence for other agents: that stage costs agent runs every time, and agents that must cite what they read do that reading themselves.
+
 #### Phrase Multi-Agent Parallel Dispatch Imperatively
 
 To fan out N sub-agents in parallel, issue N `spawn_agent` calls in one batch and then join them with `wait_agent`.
@@ -852,6 +861,7 @@ Workflow skills often need to prevent the agent from skipping steps ("don't rati
 - **Skip gate**: When the agent might want to skip a re-run that should happen (e.g., changes were made but the agent judges re-running unnecessary), require it to use `request_user_input` to request skip permission. This converts "don't skip silently" into "can't skip silently."
 - **Exhaustion gate**: When a loop reaches its iteration cap but hasn't stabilized, use `request_user_input` to ask whether to continue for another iteration or escalate to a different approach. This replaces the hard stop with a human-in-the-loop decision.
 - **Blocker gate**: When a step is blocked by a missing dependency, unclear requirement, or environmental issue that needs user input to resolve, use `request_user_input` to surface the blocker and let the user choose how to proceed. Phrasing like "halt and report" or "stop" leaves no recovery path; a `request_user_input` gate keeps the workflow live.
+- **Refused step**: A step that a project or user instruction forbids, or reserves for the user, is a blocker too. Surface it through the same gate, naming the step and the instruction, and never report the workflow as done with that step dropped.
 
 ```markdown
 **If changes were made**, run the `$this-skill` skill again.
@@ -925,6 +935,15 @@ This approach ensures you're solving actual problems rather than anticipating re
 ```
 
 > **Note:** This example demonstrates a data-driven evaluation with a simple testing rubric. There is not currently a built-in way to run these evaluations. Users can create their own evaluation system. Evaluations are your source of truth for measuring Skill effectiveness.
+
+### Make Evaluations Able to Fail
+
+An evaluation is worth only the failures it could have caught.
+
+- **Use real input.** Scenarios written so the skill can pass them tend to be easy. Run at least one real input, in the state the skill will meet it (for a review skill, material not yet reviewed), and read a perfect score as a sign that the scenarios are easy rather than as proof that the skill works.
+- **Test a called skill the way it is called.** For a skill that other skills invoke, give it exactly what a calling skill passes (its inputs, its scope, and the values the caller resolves first), not a user-style request, which invites extra work. Grade what it changed outside its scope as well as the intended result, and put existing material in the files it touches, so that "leave existing content alone" can fail.
+- **Compare old and new over several runs.** A skill that makes judgment calls gives different results on the same input from run to run. Run the old and the new text, each loaded from its file in a fresh session, on the same scenario with no hint of the expected answer, several times each. Grade something the behavior produces, such as the files it would change or the command it would run, not a pick from a menu that names the behavior under test. If both versions succeed, the change caused no regression but has not been shown to help: build a case the old text fails, or say so.
+- **Do not let the strongest model decide alone.** A line that seems to do nothing on the strongest model may be what a weaker or more literal model relies on, so a clean run there does not prove the line can go, and a rewording still needs a run on each model the skill ships to. When a change fixes one failure, such as too little output, also test the opposite failure, such as too much.
 
 ### Develop Skills Iteratively with the Agent
 
@@ -1001,6 +1020,10 @@ TIMEOUT = 47  # Why 47?
 RETRIES = 5  # Why 5?
 ```
 
+### Report Undecidable Matches as Candidates
+
+When a script flags matches it cannot confirm, because legitimate content can share the pattern, have it report them as candidates for the agent to judge, ranked by how strong the evidence is, never as verdicts with a prescribed fix. A check that keeps firing on legitimate content teaches its reader to skim past the real hit. Where a check can decide, make the code accept exactly what its stated rule allows: a comment or docstring that states a narrower rule than the code enforces reads as settled and hides the gap.
+
 ### Make Shell Failures Stop Dependent Commands
 
 In bundled scripts, `set -e` holds, but bash turns it off inside command substitution (`x=$(...)`), so a failing command in a loop there continues silently and the script still exits 0. Re-enable it inside the substitution (`x=$(set -e; ...)`, which reaches the assignment when `pipefail` is set) or check the status explicitly. `shopt -s inherit_errexit` is not an option for scripts that must run on macOS, whose bash 3.2 lacks it.
@@ -1014,6 +1037,8 @@ Write a bundled script in Python when its error policy is more than "abort on an
 Pre-made scripts are more reliable than generated code, save tokens (no need to include code in context), and ensure consistency. The agent can execute them without loading their contents into context.
 
 Make clear whether the agent should **execute** the script (most common: "Run `analyze_form.py` to extract fields") or **read it as reference** for complex logic. Prefer execution.
+
+When a step builds a command from a value recorded earlier, write the flag next to the variable, such as `--since "$STARTED_AT"`. A variable name alone leaves the agent to guess which flag takes it.
 
 ````markdown
 ## Utility scripts
