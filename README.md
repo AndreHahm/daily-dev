@@ -86,6 +86,7 @@ Want to swap a piece? For example:
 - Replace [`/dd-consult-oracle`](claude/skills/dd-consult-oracle/SKILL.md) with your own setup (it's macOS-only and has a cookies workaround)
 - Replace [`/dd-commit-rules`](claude/skills/dd-commit-rules/SKILL.md) or [`/dd-changelog-rules`](claude/skills/dd-changelog-rules/SKILL.md) with your team's conventions. The pipeline adapts.
 - Replace [`/dd-code-style`](claude/skills/dd-code-style/SKILL.md) with your team's style guide. The built-in one teaches general principles rather than opinionated rules, so it's a natural swap point.
+- Replace [`/dd-plain-prose`](claude/skills/dd-plain-prose/SKILL.md) with your team's writing guide. PR text, handoffs, and changelog entries are written under it, and the docs review checks against it.
 
 Skills communicate through standard interfaces: git staging area, PR state, and file conventions.
 
@@ -235,6 +236,9 @@ the error messages in this module are inconsistent, /dd-note-improvement
 
 # Learning from past sessions
 /dd-retro  ← finds friction that repeats across the last 10 sessions; you approve each fix
+
+# Cleaning up prose
+remove the AI tells from this draft, /dd-plain-prose  ← edits only the sentences that fail; every fact stays
 
 # Testing manually
 /dd-smoke-test

@@ -37,7 +37,7 @@ For each finding, propose: delete it, compress to the load-bearing WHY, or flag 
 
 ### Agent 2: Markdown Documentation Review
 
-Review markdown files in scope (READMEs, AGENTS.md, docs/, contributor guides). Flag passages that add no information beyond what the reader can derive from current state:
+Review markdown files in scope (READMEs, AGENTS.md, docs/, contributor guides). In this sub-agent's prompt, instruct it to read and follow `$dd-plain-prose` from the installed skill directory in detect mode for item 7, quoting each line it reports. Flag passages that add no information beyond what the reader can derive from current state:
 
 1. **Status-update voice** — prose framed as recent updates or transitions. Rewrite as timeless current-state prose.
 2. **Restates what the codebase already shows** — passages that duplicate the repo layout or re-summarize what the code makes obvious.
@@ -45,6 +45,7 @@ Review markdown files in scope (READMEs, AGENTS.md, docs/, contributor guides). 
 4. **Scaffolding leak** — auto-generated headings, boilerplate sections, or prescriptive bullets that read like spec output rather than reader-facing prose.
 5. **Explanation rot** — passages that describe an old design or contradict the current code. Delete or update to match reality.
 6. **Multi-paragraph essays where one line would do** — long-form passages that restate the same point multiple ways. Keep one tight version.
+7. **AI writing tells** — sentences that fail the tests or match the pattern catalog of the plain-prose skill. In diff mode, only lines the diff adds.
 
 **Keep these:** passages that explain motivation, capture constraints or tradeoffs the code can't express, document interfaces meant for outside readers, or record decisions whose rationale would otherwise be lost.
 
@@ -52,7 +53,7 @@ For each flagged passage, propose: delete it, tighten it, or rewrite it as timel
 
 ## Step 3: Fix Issues
 
-Wait for both agents to complete. Aggregate their findings, then apply each fix directly, skipping false positives. When uncertain whether a comment captures a non-obvious WHY, keep it.
+Wait for both agents to complete. Aggregate their findings, then apply each fix directly, skipping false positives. For AI-writing-tell findings, run the `$dd-plain-prose` skill in edit mode on the flagged passages, so sentences that pass stay as written. When uncertain whether a comment captures a non-obvious WHY, keep it.
 
 When done, briefly summarize what was removed or rewritten (or confirm the docs were already clean).
 

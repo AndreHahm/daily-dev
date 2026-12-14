@@ -39,7 +39,7 @@ Full listing of skills in the Codex edition of Daily-Dev, grouped by category. S
 | [`$dd-find-dead-code`](skills/dd-find-dead-code/SKILL.md) | Identify unused code via parallel analysis | [`$dd-evaluate-findings`](skills/dd-evaluate-findings/SKILL.md), [`$dd-investigate`](skills/dd-investigate/SKILL.md) |
 | [`$dd-polish-code`](skills/dd-polish-code/SKILL.md) | Iterative quality loop: stage → format → lint → test → review → evaluate → apply → smoke test → re-run until stable | [`$dd-stage`](skills/dd-stage/SKILL.md), [`$dd-review-code`](skills/dd-review-code/SKILL.md), [`$dd-evaluate-findings`](skills/dd-evaluate-findings/SKILL.md), [`$dd-apply-findings`](skills/dd-apply-findings/SKILL.md), [`$dd-smoke-test`](skills/dd-smoke-test/SKILL.md), [`$dd-investigate`](skills/dd-investigate/SKILL.md) |
 | [`$dd-simplify-code`](skills/dd-simplify-code/SKILL.md) | Review code quality and fix issues | |
-| [`$dd-simplify-docs`](skills/dd-simplify-docs/SKILL.md) | Review code comments and markdown docs for unnecessary content and fix issues | |
+| [`$dd-simplify-docs`](skills/dd-simplify-docs/SKILL.md) | Review code comments and markdown docs for unnecessary content and fix issues | [`$dd-plain-prose`](skills/dd-plain-prose/SKILL.md) |
 | [`$dd-implement`](skills/dd-implement/SKILL.md) | Standard implementation flow: load code-style rules, make the change, preview UI/UX changes, run `$dd-finalize` | [`$dd-code-style`](skills/dd-code-style/SKILL.md), [`$dd-preview`](skills/dd-preview/SKILL.md), [`$dd-finalize`](skills/dd-finalize/SKILL.md), [`$dd-investigate`](skills/dd-investigate/SKILL.md) |
 | [`$dd-investigate`](skills/dd-investigate/SKILL.md) | Systematic root cause analysis for bugs and failures | [`$dd-consult-claude`](skills/dd-consult-claude/SKILL.md), [`$dd-evaluate-findings`](skills/dd-evaluate-findings/SKILL.md), [`$dd-consult-oracle`](skills/dd-consult-oracle/SKILL.md) |
 
@@ -109,9 +109,10 @@ Full listing of skills in the Codex edition of Daily-Dev, grouped by category. S
 |---|---|---|
 | [`$dd-code-style`](skills/dd-code-style/SKILL.md) | Enforce mirror, reuse, and symmetry principles | |
 | [`$dd-frontend-design`](skills/dd-frontend-design/SKILL.md) | Design guidelines for distinctive, production-grade frontend interfaces | |
-| [`$dd-github-voice`](skills/dd-github-voice/SKILL.md) | Shared writing style rules for GitHub-facing output (PR comments, descriptions, titles) | |
+| [`$dd-github-voice`](skills/dd-github-voice/SKILL.md) | Shared writing style rules for GitHub-facing output (PR comments, descriptions, titles) | [`$dd-plain-prose`](skills/dd-plain-prose/SKILL.md) |
+| [`$dd-plain-prose`](skills/dd-plain-prose/SKILL.md) | Shared prose style: seven sentence tests, a catalog of AI writing tells, and edit limits; author, edit, and detect modes | |
 | [`$dd-commit-rules`](skills/dd-commit-rules/SKILL.md) | Shared commit message rules and technical constraints | |
-| [`$dd-changelog-rules`](skills/dd-changelog-rules/SKILL.md) | Shared changelog conventions and formatting rules | |
+| [`$dd-changelog-rules`](skills/dd-changelog-rules/SKILL.md) | Shared changelog conventions and formatting rules | [`$dd-plain-prose`](skills/dd-plain-prose/SKILL.md) |
 
 ## Knowledge and Maintenance
 
@@ -122,7 +123,7 @@ Full listing of skills in the Codex edition of Daily-Dev, grouped by category. S
 | [`$dd-note-improvement`](skills/dd-note-improvement/SKILL.md) | Capture out-of-scope improvement ideas to `.daily-dev/improvements.md` | |
 | [`$dd-implement-improvements`](skills/dd-implement-improvements/SKILL.md) | Validate improvements and run one lane per session (direct, investigate, or plan) | [`$dd-implement`](skills/dd-implement/SKILL.md), [`$dd-investigate`](skills/dd-investigate/SKILL.md), [`$dd-planning`](skills/dd-planning/SKILL.md) |
 | [`$dd-recall-reasoning`](skills/dd-recall-reasoning/SKILL.md) | Recall implementation reasoning from past Codex session history for a commit or file location | |
-| [`$dd-create-handoff`](skills/dd-create-handoff/SKILL.md) | Write a handoff file at `.daily-dev/handoff/<YYYY-MM-DD>-<slug>.md` capturing task, status, open decisions, in-flight changes, and next step | |
+| [`$dd-create-handoff`](skills/dd-create-handoff/SKILL.md) | Write a handoff file at `.daily-dev/handoff/<YYYY-MM-DD>-<slug>.md` capturing task, status, open decisions, in-flight changes, and next step | [`$dd-plain-prose`](skills/dd-plain-prose/SKILL.md) |
 | [`$dd-resume-handoff`](skills/dd-resume-handoff/SKILL.md) | Resume from the latest handoff in `.daily-dev/handoff/`: verify its claims against the repo, rebuild the plan, confirm the next step | |
 | [`$dd-explain-this`](skills/dd-explain-this/SKILL.md) | Explain whatever the user is pointing at in plain language: a pending question, code, an error, output, or an artifact | |
 | [`$dd-understand-change`](skills/dd-understand-change/SKILL.md) | Teach the user to deeply understand a change through interactive tutoring: restate, drill why/what/how, and quiz until mastery | |
