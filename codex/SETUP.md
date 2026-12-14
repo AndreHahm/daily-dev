@@ -55,12 +55,12 @@ Read `~/.daily-dev/config.json` and check for a `codex.excludeSkills` array. If 
 ```json
 {
   "codex": {
-    "excludeSkills": ["consult-oracle"]
+    "excludeSkills": ["dd-consult-oracle"]
   }
 }
 ```
 
-For clone mode, add `contribute-daily-dev` to `codex.excludeSkills` since it requires a fork or source access.
+For clone mode, add `dd-contribute-daily-dev` to `codex.excludeSkills` since it requires a fork or source access.
 
 ### Install Skills
 
@@ -79,7 +79,7 @@ for skill in ~/.daily-dev/repo/codex/skills/*; do
 done
 ```
 
-Many skills depend on each other, so installing only a subset can leave gaps in pipelines like `$finalize`.
+Many skills depend on each other, so installing only a subset can leave gaps in pipelines like `$dd-finalize`.
 
 Verify installation by confirming the skill directories exist in `~/.agents/skills/`.
 
@@ -108,7 +108,7 @@ Example shape:
   "codex": {
     "excludeSkills": [],
     "lastUpdateHead": "<HEAD>",
-    "configVersion": 1
+    "configVersion": 2
   }
 }
 ```
@@ -155,7 +155,7 @@ Verify: `gh auth status` should show the user is logged in.
 
 ### Claude Code CLI (Recommended)
 
-The `$peer-review` skill (used during `$finalize`, `$review-code`, and `$refine-plan`) delegates to Claude for an independent review. Without it, those workflows ask whether to continue without the peer review.
+The `$dd-peer-review` skill (used during `$dd-finalize`, `$dd-review-code`, and `$dd-refine-plan`) delegates to Claude for an independent review. Without it, those workflows ask whether to continue without the peer review.
 
 ```bash
 curl -fsSL https://claude.ai/install.sh | bash
@@ -163,7 +163,7 @@ curl -fsSL https://claude.ai/install.sh | bash
 
 The native installer is the recommended method and updates itself. `npm install -g @anthropic-ai/claude-code@latest` (Node.js 18+, without `sudo`) also works but needs manual upgrades.
 
-Authenticate Claude Code per its instructions, then verify: `claude --help` should show usage info. `$peer-review` calls Claude in non-interactive print mode through `$claude-print`.
+Authenticate Claude Code per its instructions, then verify: `claude --help` should show usage info. `$dd-peer-review` calls Claude in non-interactive print mode through `$dd-claude-print`.
 
 Smoke-test print mode in the current project: `claude -p "hello" < /dev/null` should return a response. If it fails because permissions are required, help the user configure Claude Code for read-only review in this trusted workspace. Do not enable broad write or bypass permissions for peer review — Claude only needs to read the repository and inspect diffs unless a specialized consultation explicitly asks for more.
 
@@ -205,7 +205,7 @@ Do not overwrite existing user instructions. Merge by section heading.
 
 ## Step 7: Oracle Setup
 
-Ask the user whether they want to set up the oracle. Explain that `$consult-oracle` consults ChatGPT when completely stuck on a problem, but everything works without it. If the user declines, skip this step.
+Ask the user whether they want to set up the oracle. Explain that `$dd-consult-oracle` consults ChatGPT when completely stuck on a problem, but everything works without it. If the user declines, skip this step.
 
 It requires:
 
@@ -223,18 +223,18 @@ It requires:
 }
 ```
 
-Merge these values into the existing `~/.daily-dev/config.json`. The `oracle` object lives at the top level (shared across editions). See the [consult-oracle skill](skills/consult-oracle/SKILL.md) for details.
+Merge these values into the existing `~/.daily-dev/config.json`. The `oracle` object lives at the top level (shared across editions). See the [dd-consult-oracle skill](skills/dd-consult-oracle/SKILL.md) for details.
 
 ## Step 8: Quick Onboarding
 
 Present the user with a summary of how to get started:
 
-1. **The main workflow:** Run `$planning` to draft and refine a plan, implement changes, then run `$finalize` to test, review, commit, and create a PR. `$planning` can also chain into implementation automatically.
+1. **The main workflow:** Run `$dd-planning` to draft and refine a plan, implement changes, then run `$dd-finalize` to test, review, commit, and create a PR. `$dd-planning` can also chain into implementation automatically.
 2. **All available skills:** See [`SKILL-INDEX.md`](SKILL-INDEX.md) for the full Codex skill list with descriptions. The [root README](../README.md#all-skills) links both editions' indexes.
-3. **The planning pipeline:** For larger projects, `$planning` routes to a spec + shell decomposition. See [The Planning Pipeline](../README.md#the-planning-pipeline).
-4. **Peer review:** Codex uses Claude as the independent reviewer through `$peer-review`.
-5. **Self-improvement:** Run `$self-improve` before context runs out to capture lessons for future sessions.
-6. **Track improvements:** When noticing something out of scope, run `$note-improvement` so it doesn't get lost.
+3. **The planning pipeline:** For larger projects, `$dd-planning` routes to a spec + shell decomposition. See [The Planning Pipeline](../README.md#the-planning-pipeline).
+4. **Peer review:** Codex uses Claude as the independent reviewer through `$dd-peer-review`.
+5. **Self-improvement:** Run `$dd-self-improve` before context runs out to capture lessons for future sessions.
+6. **Track improvements:** When noticing something out of scope, run `$dd-note-improvement` so it doesn't get lost.
 7. **Artifacts:** Plans, specs, shells, audit reports, and improvements live under `.daily-dev/`.
-8. **Updating:** Run `$update-daily-dev` to update installed Codex skills from the local repo with conflict detection and changelog.
+8. **Updating:** Run `$dd-update-daily-dev` to update installed Codex skills from the local repo with conflict detection and changelog.
 9. **Browser and UI testing:** For web app testing, enable the `browser-use@openai-bundled` plugin. For desktop UI testing, enable the `computer-use@openai-bundled` plugin. Both are bundled in Codex's `openai-bundled` marketplace. See [Browser and UI Testing](../README.md#browser-and-ui-testing) for details.

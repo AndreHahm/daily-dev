@@ -54,12 +54,12 @@ Read `~/.daily-dev/config.json` and check for a `claude.excludeSkills` array. If
 ```json
 {
   "claude": {
-    "excludeSkills": ["consult-oracle", "codex-review"]
+    "excludeSkills": ["dd-consult-oracle", "dd-codex-review"]
   }
 }
 ```
 
-For clone mode, add `contribute-daily-dev` to `claude.excludeSkills` since it requires a fork or source access.
+For clone mode, add `dd-contribute-daily-dev` to `claude.excludeSkills` since it requires a fork or source access.
 
 ### Copy Skills
 
@@ -78,13 +78,13 @@ for skill in ~/.daily-dev/repo/claude/skills/*; do
 done
 ```
 
-Many skills depend on each other, so installing only a subset will leave gaps in pipelines like `/finalize`.
+Many skills depend on each other, so installing only a subset will leave gaps in pipelines like `/dd-finalize`.
 
 Verify installation by confirming the skill directories exist in `~/.claude/skills/`.
 
 ### Allow Skills Outside Auto Mode
 
-Outside auto mode, Claude Code asks for permission the first time each skill is invoked, which interrupts nested pipelines such as `/finalize`. Use `AskUserQuestion` to ask whether the user runs Claude Code in auto mode, with **No, add skill permissions** (Recommended) and **Yes, auto mode** as options. If not, add `Skill(<name>)` and `Skill(<name> *)` to `permissions.allow` in `~/.claude/settings.json` for each installed Daily-Dev skill, keeping every other entry unchanged.
+Outside auto mode, Claude Code asks for permission the first time each skill is invoked, which interrupts nested pipelines such as `/dd-finalize`. Use `AskUserQuestion` to ask whether the user runs Claude Code in auto mode, with **No, add skill permissions** (Recommended) and **Yes, auto mode** as options. If not, add `Skill(<name>)` and `Skill(<name> *)` to `permissions.allow` in `~/.claude/settings.json` for each installed Daily-Dev skill, keeping every other entry unchanged.
 
 ### Enable Task Tools
 
@@ -124,7 +124,7 @@ Example shape:
   "claude": {
     "excludeSkills": [],
     "lastUpdateHead": "<HEAD>",
-    "configVersion": 5
+    "configVersion": 6
   }
 }
 ```
@@ -171,7 +171,7 @@ Verify: `gh auth status` should show the user is logged in.
 
 ### Codex CLI (Recommended)
 
-The `/peer-review` skill (used during `/finalize`, `/review-code`, and `/refine-plan`) delegates to Codex for an independent review. Without it, those workflows ask whether to continue without the peer review.
+The `/dd-peer-review` skill (used during `/dd-finalize`, `/dd-review-code`, and `/dd-refine-plan`) delegates to Codex for an independent review. Without it, those workflows ask whether to continue without the peer review.
 
 ```bash
 npm install -g @openai/codex
@@ -191,7 +191,7 @@ npx skills add https://github.com/vercel-labs/agent-browser --skill agent-browse
 
 ## Step 4: Configure Context Tracking
 
-Daily-Dev workflows like `/finalize` consume significant context. Knowing how much context is left prevents unexpected compaction mid-workflow.
+Daily-Dev workflows like `/dd-finalize` consume significant context. Knowing how much context is left prevents unexpected compaction mid-workflow.
 
 Add this to `~/.claude/settings.json`:
 
@@ -212,11 +212,11 @@ The user should now see something like `92% context left` at the bottom of the C
 
 Read [`ADDITIONS.md`](ADDITIONS.md) from `~/.daily-dev/repo/claude/` and add each `##` section to `~/.claude/CLAUDE.md` as a `#` section. Create the file if it doesn't exist.
 
-These additions are kept in sync by `/update-daily-dev` for future updates.
+These additions are kept in sync by `/dd-update-daily-dev` for future updates.
 
 ## Step 6: Oracle Setup
 
-Use `AskUserQuestion` to ask whether the user wants to set up oracle. Explain that `/consult-oracle` consults ChatGPT when completely stuck on a problem, but everything works without it. If the user declines, skip this step.
+Use `AskUserQuestion` to ask whether the user wants to set up oracle. Explain that `/dd-consult-oracle` consults ChatGPT when completely stuck on a problem, but everything works without it. If the user declines, skip this step.
 
 It requires:
 
@@ -234,18 +234,18 @@ It requires:
 }
 ```
 
-Merge these values into the existing `~/.daily-dev/config.json`. See the [consult-oracle skill](skills/consult-oracle/SKILL.md) for details.
+Merge these values into the existing `~/.daily-dev/config.json`. See the [dd-consult-oracle skill](skills/dd-consult-oracle/SKILL.md) for details.
 
 ## Step 7: Quick Onboarding
 
 Present the user with a summary of how to get started:
 
-1. **The main workflow:** Run `/planning` to draft and refine a plan, implement changes, then run `/finalize` to test, review, commit, and create a PR. `/planning` can also chain into implementation automatically.
+1. **The main workflow:** Run `/dd-planning` to draft and refine a plan, implement changes, then run `/dd-finalize` to test, review, commit, and create a PR. `/dd-planning` can also chain into implementation automatically.
 2. **All available skills:** See [`SKILL-INDEX.md`](SKILL-INDEX.md) for the full Claude skill list with descriptions. The [root README](../README.md#all-skills) links both editions' indexes.
-3. **The planning pipeline:** For larger projects, `/planning` routes to a spec + shell decomposition. See [The Planning Pipeline](../README.md#the-planning-pipeline).
-4. **Peer review:** Claude uses Codex as the independent reviewer through `/peer-review`.
-5. **Self-improvement:** Run `/self-improve` before context runs out to capture lessons for future sessions.
-6. **Track improvements:** When noticing something out of scope, run `/note-improvement` so it doesn't get lost.
+3. **The planning pipeline:** For larger projects, `/dd-planning` routes to a spec + shell decomposition. See [The Planning Pipeline](../README.md#the-planning-pipeline).
+4. **Peer review:** Claude uses Codex as the independent reviewer through `/dd-peer-review`.
+5. **Self-improvement:** Run `/dd-self-improve` before context runs out to capture lessons for future sessions.
+6. **Track improvements:** When noticing something out of scope, run `/dd-note-improvement` so it doesn't get lost.
 7. **Artifacts:** Plans, specs, shells, audit reports, and improvements live under `.daily-dev/`.
-8. **Updating:** Run `/update-daily-dev` to update all skills from the local repo with conflict detection and changelog.
+8. **Updating:** Run `/dd-update-daily-dev` to update all skills from the local repo with conflict detection and changelog.
 9. **Browser and UI testing:** For web app testing, enable the `claude-in-chrome` MCP via `/mcp` or start Claude Code with `--chrome`. For native app testing on macOS, enable the `computer-use` MCP via `/mcp`. Both are per-project settings. See [Browser and UI Testing](../README.md#browser-and-ui-testing) for details.

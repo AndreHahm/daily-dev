@@ -1,6 +1,6 @@
 # Daily-Dev
 
-Daily-Dev is a modular collection of agentic coding skills with sibling editions for Claude Code and Codex. Skills connect into larger pipelines like `/finalize` and `/review-pr`. See [README.md](README.md) for the full overview; each edition's `SKILL-INDEX.md` lists which skills every skill uses.
+Daily-Dev is a modular collection of agentic coding skills with sibling editions for Claude Code and Codex. Skills connect into larger pipelines like `/dd-finalize` and `/dd-review-pr`. See [README.md](README.md) for the full overview; each edition's `SKILL-INDEX.md` lists which skills every skill uses.
 
 ## Project Structure
 

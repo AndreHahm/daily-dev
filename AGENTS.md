@@ -1,6 +1,6 @@
 # Daily-Dev
 
-Daily-Dev is a modular collection of agentic coding skills with sibling editions for Claude Code and Codex. Skills connect into larger pipelines like `$finalize` and `$review-pr`. See [README.md](README.md) for the full overview; each edition's `SKILL-INDEX.md` lists which skills every skill uses.
+Daily-Dev is a modular collection of agentic coding skills with sibling editions for Claude Code and Codex. Skills connect into larger pipelines like `$dd-finalize` and `$dd-review-pr`. See [README.md](README.md) for the full overview; each edition's `SKILL-INDEX.md` lists which skills every skill uses.
 
 ## Project Structure
 
@@ -23,7 +23,7 @@ README.md, CONTRIBUTING.md, SETUP.md, UPDATE.md, MIGRATION.md, SKILL-CONVENTIONS
 
 Each skill is self-contained. Skills compose other skills to any depth via `$skill-name` invocations. The key distinction is between analysis skills (return structured findings without acting) and workflow skills (compose analysis skills and act on results).
 
-For Codex skill conventions, see [`codex/SKILL-CONVENTIONS.md`](codex/SKILL-CONVENTIONS.md). General skill-authoring principles live in [`codex/skills/create-skill/references/best-practices.md`](codex/skills/create-skill/references/best-practices.md).
+For Codex skill conventions, see [`codex/SKILL-CONVENTIONS.md`](codex/SKILL-CONVENTIONS.md). General skill-authoring principles live in [`codex/skills/dd-create-skill/references/best-practices.md`](codex/skills/dd-create-skill/references/best-practices.md).
 
 ## Key Files
 

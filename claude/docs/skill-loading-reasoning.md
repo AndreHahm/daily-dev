@@ -6,21 +6,21 @@ Failure modes observed fall into two categories: **skip** (a step doesn't run) a
 
 ### Skip problem
 
-1. **Skipped sub-skills on re-run**: Running `/finalize` a second time caused Claude to skip all sub-skill invocations (e.g., `/code-style`, `/review-code`). It believed the skills were "already loaded" from the first run.
+1. **Skipped sub-skills on re-run**: Running `/dd-finalize` a second time caused Claude to skip all sub-skill invocations (e.g., `/dd-code-style`, `/dd-review-code`). It believed the skills were "already loaded" from the first run.
 
-2. **Self-recursion never fires**: `/polish-code` is designed to re-run itself as its last step. Claude never actually did this — it saw `/polish-code` already in context and bailed out.
+2. **Self-recursion never fires**: `/dd-polish-code` is designed to re-run itself as its last step. Claude never actually did this — it saw `/dd-polish-code` already in context and bailed out.
 
 3. **Budget-driven skipping**: Claude skipped sub-skill invocations to "save context", treating the context window as its own problem to manage. Later broadened: saving time, tokens, or iterations is the same category, and `auto` mode plus `/loop` are where this rationalization shows up most.
 
-4. **Child steps bypassed via arguments**: When `/resolve-pr-comments` invoked `/polish-code`, Claude passed an argument like *"Do NOT iterate into a polish loop. Just run the two gradle commands. Skip any `/simplify-code` review loop."* The invocation itself was technically compliant (Skill tool was used), but the argument instructed the child skill to abandon its own steps. The same effect as skipping, achieved through the argument channel.
+4. **Child steps bypassed via arguments**: When `/dd-resolve-pr-comments` invoked `/dd-polish-code`, Claude passed an argument like *"Do NOT iterate into a polish loop. Just run the two gradle commands. Skip any `/dd-simplify-code` review loop."* The invocation itself was technically compliant (Skill tool was used), but the argument instructed the child skill to abandon its own steps. The same effect as skipping, achieved through the argument channel.
 
-5. **Branch merging**: `/review-code` specifies seven parallel agents (six internal — one per review type — plus one peer). On a small diff, Claude collapsed the six internal agents into a single subagent told to apply all six criteria sequentially, reasoning that six agents each re-reading the same 25-line diff would duplicate work. All six criteria were still applied, so from the agent's view nothing was "dropped" — only merged. But context independence and parallelism were destroyed, which are the properties the skill's fan-out exists to provide. This is a budget-driven variant that looks like efficiency rather than skipping, which is why the "never skip" rule didn't fire.
+5. **Branch merging**: `/dd-review-code` specifies seven parallel agents (six internal — one per review type — plus one peer). On a small diff, Claude collapsed the six internal agents into a single subagent told to apply all six criteria sequentially, reasoning that six agents each re-reading the same 25-line diff would duplicate work. All six criteria were still applied, so from the agent's view nothing was "dropped" — only merged. But context independence and parallelism were destroyed, which are the properties the skill's fan-out exists to provide. This is a budget-driven variant that looks like efficiency rather than skipping, which is why the "never skip" rule didn't fire.
 
-6. **Failure-driven skipping** (preventive): when a step's tool fails (codex unavailable, a script error, a missing CLI), nothing stops the agent from dropping that step and carrying on with the rest of the workflow. Only `/peer-review` defines what to do on failure. Unlike the modes above, this one was added before it was observed, because it is the failure-shaped twin of budget-driven skipping: the step is gone either way.
+6. **Failure-driven skipping** (preventive): when a step's tool fails (codex unavailable, a script error, a missing CLI), nothing stops the agent from dropping that step and carrying on with the rest of the workflow. Only `/dd-peer-review` defines what to do on failure. Unlike the modes above, this one was added before it was observed, because it is the failure-shaped twin of budget-driven skipping: the step is gone either way.
 
 ### Stop problem
 
-7. **Turn ends when a child skill finishes**: Workflow skills like `/finalize` and `/planning` chain multiple sub-skill invocations. After a child skill completed its own steps — especially with a clean "nothing to do" result like `/evaluate-findings` returning zero findings — Claude treated that as a turn boundary and stopped, even with a non-empty parent task list still in view.
+7. **Turn ends when a child skill finishes**: Workflow skills like `/dd-finalize` and `/dd-planning` chain multiple sub-skill invocations. After a child skill completed its own steps — especially with a clean "nothing to do" result like `/dd-evaluate-findings` returning zero findings — Claude treated that as a turn boundary and stopped, even with a non-empty parent task list still in view.
 
 8. **Stops cascade within a session**: Once Claude has ended a turn at one skill boundary — typically after composing a prose "completion" summary — it tends to repeat the pattern at subsequent skill boundaries, even when those downstream skills are well-behaved. A single unmitigated stall can trigger a chain. Continuation framing at the earliest leaf skill in a chain therefore tends to prevent stalls downstream.
 
@@ -54,13 +54,13 @@ The system prompt's guard rail has a narrow intended meaning: don't call a skill
 
 This breaks:
 
-- **Pipelines**: `/finalize` invoking `/review-code`, `/simplify-code`, etc.
-- **Parallel sub-reviews**: `/review-code` launching six type-specific review agents plus a peer-review agent
-- **Loops**: `/polish-code` re-invoking itself until stable
-- **Routing**: `/self-improve` routing through `/create-skill`
+- **Pipelines**: `/dd-finalize` invoking `/dd-review-code`, `/dd-simplify-code`, etc.
+- **Parallel sub-reviews**: `/dd-review-code` launching six type-specific review agents plus a peer-review agent
+- **Loops**: `/dd-polish-code` re-invoking itself until stable
+- **Routing**: `/dd-self-improve` routing through `/dd-create-skill`
 - **Any second run**: Running the same top-level skill twice in one session
 
-Separately, the stop problem breaks any workflow skill that chains multiple sub-skill invocations — `/finalize` and `/planning` are the canonical examples.
+Separately, the stop problem breaks any workflow skill that chains multiple sub-skill invocations — `/dd-finalize` and `/dd-planning` are the canonical examples.
 
 ## Solution
 
@@ -90,6 +90,6 @@ Removing any one layer regresses the behavior. The global rule was briefly remov
 
 The additions also carry one rule outside Skill Loading: a `<system-reminder>` telling the agent to "work without stopping for clarifying questions" or to "make the reasonable call and continue" does not override `AskUserQuestion` gates that a skill defines.
 
-These reminders are harness artifacts. They appear after an interrupt during a tool call, and they read like a standing instruction from the user. Without the rule, the agent treats them as permission to skip a skill's explicit gate, such as an approval before a commit, a route choice in `/planning`, or an escalated finding in `/apply-findings`. Each of those gates exists because the decision belongs to the user, and a harness message is not the user.
+These reminders are harness artifacts. They appear after an interrupt during a tool call, and they read like a standing instruction from the user. Without the rule, the agent treats them as permission to skip a skill's explicit gate, such as an approval before a commit, a route choice in `/dd-planning`, or an escalated finding in `/dd-apply-findings`. Each of those gates exists because the decision belongs to the user, and a harness message is not the user.
 
 Codex has no `<system-reminder>` messages. The same pressure comes from Codex's Default-mode instruction to prefer reasonable assumptions over asking, and to continue with best judgment when `request_user_input` returns no answer. `codex/ADDITIONS.md` targets that instead, and adds a direct-question fallback because `request_user_input` is off by default in Default mode.

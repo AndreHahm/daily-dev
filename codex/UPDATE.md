@@ -19,7 +19,7 @@ git -C ~/.daily-dev/repo fetch <remote>
 
 ### Step 2: Run Migrations
 
-**Current version: 1**
+**Current version: 2**
 
 Read `codex.configVersion` from `~/.daily-dev/config.json` (default: `0` if missing). Migrations run before any head comparison so users on a current commit still pick up schema migrations.
 
@@ -39,7 +39,7 @@ For each migration where the version number is greater than `codex.configVersion
 
 After all migrations are processed, set `codex.configVersion` to the current version in `~/.daily-dev/config.json`.
 
-If any migration initialized config and reported completion (e.g., a first-time migration that sets up the repo), stop here. The user can run `$update-daily-dev` again to continue with the normal update flow.
+If any migration initialized config and reported completion (e.g., a first-time migration that sets up the repo), stop here. The user can run `$dd-update-daily-dev` again to continue with the normal update flow.
 
 ### Step 3: Compare State
 
@@ -111,8 +111,8 @@ Renamed:
 - $old-name → $new-name
 
 Modified:
-- $skill-a — Now delegates to $review-code instead of running review inline
-- $skill-b — Updated peer-review behavior to use the latest $claude-print contract
+- $skill-a — Now delegates to $dd-review-code instead of running review inline
+- $skill-b — Updated peer-review behavior to use the latest $dd-claude-print contract
 
 ⚠ Breaking: $old-name renamed to $new-name — update any custom workflows
 
