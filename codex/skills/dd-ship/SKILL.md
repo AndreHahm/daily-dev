@@ -25,15 +25,16 @@ At the start, use `update_plan` to track each phase:
 Detect the repository state:
 
 - Default branch: `gh repo view --json defaultBranchRef --jq '.defaultBranchRef.name'`
-- Current branch name, and whether it tracks an upstream
-- Whether a PR already exists for the current branch (`gh pr view`)
+- Current branch: `git symbolic-ref --short -q HEAD`. Empty output means a detached HEAD, which has no branch to push or open a PR from, so skip the upstream, PR, and protection checks below.
+- Upstream: `git rev-parse --abbrev-ref --symbolic-full-name @{u}`. A non-zero exit means the branch has no upstream yet, and Step 7 creates it.
+- Open PR for the current branch: `gh pr list --head <current-branch> --state open --json number,url,headRepositoryOwner`. Exit 0 with `[]` means no PR. A non-zero exit means unknown, not "no PR": say so in the summary and let Step 8 look again. In a fork, count only a PR whose `headRepositoryOwner` owns the remote you push to.
 - Whether the current branch is protected: `gh api "repos/{owner}/{repo}/branches/$(jq -rn --arg b '<current-branch>' '$b|@uri')" --jq .protected`, which URL-encodes branch names that contain `/` (treat an error, such as a branch that does not exist on the remote yet, as not protected)
 
 Sample the prevailing workflow from recent default-branch history (`git log --first-parent origin/<default-branch> -n 30 --pretty=%s`): judge whether changes mostly land through pull requests (merge-PR commits or `(#N)`-suffixed squash commits) or are committed directly to the default branch.
 
 Output a one-line summary of the detected state as text. Then use `request_user_input` to choose how to proceed, offering these options:
 
-- **Commit, push, and create/update the PR** — say "create a PR" when no PR exists for the current branch and "update the PR" when one does; on the default branch, Step 2 creates a feature branch first
+- **Commit, push, and create/update the PR** — say "create a PR" when no PR exists for the current branch, "update the PR" when one does, and "create or update the PR" when the lookup failed; on the default branch, Step 2 creates a feature branch first
 - **Commit and push** — commit, then push to the current branch's remote
 - **Commit only** — commit the staged changes, do not push
 
@@ -47,10 +48,14 @@ If the user declines (chooses the free-form "Other" option or asks to abort), le
 
 ## Step 2: Branch (if Needed)
 
-If the chosen option creates a new PR and the current branch is the default branch or a protected branch:
+Create a branch when HEAD is detached, whatever option was chosen, because a commit there belongs to no branch. Also create one when the chosen option creates a new PR and the current branch is the default branch or a protected branch:
 
 1. Suggest a branch name based on the changes and use `request_user_input` to confirm or adjust
-2. Create and switch to the new branch: `git checkout -b <branch-name>`
+2. Create and switch to the new branch: `git checkout -b <branch-name>`. The staged changes come along.
+
+When the branch starts from a default branch that is ahead of its upstream (`git rev-list --count @{u}..HEAD` above 0), those local commits become part of the new branch and its PR. Name them in the final summary.
+
+Then observe the state again as in Step 1: the current branch is now the new branch, it has no upstream, and no PR exists for it.
 
 ## Step 3: Run `$dd-bump-version` Skill (if Requested)
 
@@ -76,16 +81,18 @@ If the commit fails due to a pre-commit hook (formatter, linter), fix the issues
 
 ## Step 7: Push (if Requested)
 
-If the chosen option includes pushing, push to the current branch's remote:
+If the chosen option includes pushing, check the upstream again first, since Step 2 may have created the branch:
 
-```bash
-git push
-```
+- Branch with an upstream: `git push`, which pushes to that upstream
+- Branch without an upstream: `git push -u origin HEAD`, which creates the branch on `origin` and sets it as the upstream
 
 ## Step 8: Create or Update PR (if Requested)
 
-- **Create PR** — run the `$dd-create-pr` skill
-- **Update PR** — run the `$dd-update-pr` skill
+Look up the open PR for the current branch again, as in Step 1, because the branch or the remote may have changed since then:
+
+- **No PR** (exit 0 with `[]`) — run the `$dd-create-pr` skill
+- **Open PR** — run the `$dd-update-pr` skill
+- **Lookup failed** (non-zero exit) — create nothing. Tell the user the commit is pushed and the PR state is unknown, with the error output.
 
 Then update or check the active plan and proceed to any remaining task.
 
