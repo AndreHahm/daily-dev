@@ -32,15 +32,19 @@ Before drafting tests, check whether there is something to exercise:
 - **No user-visible change in the resolved scope** — look for an existing integration test target that covers the change and is not part of the default test suite (so it hasn't already run in this session). If one exists, run it via the Integration Test Path in Step 4. If nothing exists, report that there is no interactive surface to verify and no separate integration suite to fall back on, then stop.
 - **Required infrastructure cannot be stood up in this session** (backend service, auth provider, seed data, external dependency) — report blocked, naming what is missing, then stop.
 
-Otherwise, design targeted smoke tests. Each test should:
+Otherwise, read the existing coverage first: find the tests that import the changed files or exercise the scoped flows. A behavior counts as covered only when you can name a test's input and the outcome it asserts. A test double that replaces something the behavior really calls marks where coverage stops, so the real call past it is still open; it is usually a mock of the network, a backend, the database, auth, or a third-party service, and seeded test data is not one. Stop once every behavior in scope is either named as covered or marked open.
+
+Then design targeted smoke tests. Give each scoped flow one end-to-end interaction, and add further interactions only for behaviors nothing covers. Add one for a covered behavior only when there is reason to doubt its test. Each test should:
 
 1. Exercise a specific flow from the determined scope
-2. Verify the happy path works end-to-end
+2. Verify the happy path works end-to-end, or the open behavior it targets
 3. Check one obvious edge case if applicable
 
 Output the plan as text:
 
 ```
+Existing coverage: [behaviors already covered, each with its test, and where mocks stop coverage]
+
 Smoke Test Plan:
 1. [Interaction with the running app] — what the interaction verifies
 2. [Interaction with the running app] — what the interaction verifies
@@ -116,6 +120,8 @@ Overall: X/Y passed
 ```
 
 If any test failed, include the relevant snapshot, screenshot, or output showing the failure.
+
+When Step 3 read existing coverage, add **Existing coverage** after the results, and **Recommended regression tests**. For each live finding about new or changed behavior that no automated test would catch breaking, whether it passed or failed, name where the test belongs in the existing suite, at the cheapest level that exercises the real behavior, and what it should assert. When an existing test asserted a behavior that failed live, name what hid the failure: the test double where coverage stopped, or how the test's setup differs from the live run. Write these as text only.
 
 Then update or check the active plan and proceed to any remaining task.
 

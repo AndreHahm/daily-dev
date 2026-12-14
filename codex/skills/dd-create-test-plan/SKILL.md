@@ -26,6 +26,8 @@ After identifying scope, read the actual code in depth to understand:
 - Error paths and edge cases
 - Other features or components that could be affected
 
+Then read the existing coverage: find the tests that import the changed files or exercise the affected flows. A behavior counts as covered only when you can name a test's input and the outcome it asserts. A test double that replaces something the behavior really calls marks where coverage stops, so the real call past it is still open; it is usually a mock of the network, a backend, the database, auth, or a third-party service, and seeded test data is not one. Stop once every behavior in scope is either named as covered or marked open.
+
 ## Step 3: Determine Testing Approach
 
 Always check for project-specific testing skills or MCP tools first. Use the fallbacks below when nothing project-specific is available:
@@ -37,7 +39,7 @@ Always check for project-specific testing skills or MCP tools first. Use the fal
 
 ## Step 4: Generate the Test Plan
 
-For each level, generate specific, actionable test scenarios tailored to the actual change. Each scenario needs exact steps and an expected outcome.
+For each level, generate specific, actionable test scenarios tailored to the actual change. Each scenario needs exact steps and an expected outcome. Aim scenarios at the behaviors existing coverage leaves open; add one for a covered behavior only when there is reason to doubt its test.
 
 ### Level 1: Basic Functionality
 
@@ -76,7 +78,7 @@ Explore state interactions across system boundaries. These surface the hardest b
 
 ### When a Level Does Not Apply
 
-If the change is small enough that a level has no meaningful scenarios (e.g., a typo fix has no cross-cutting scenarios), note "N/A for this change" with a brief explanation.
+If a level has no meaningful scenarios, because the change is too small (e.g., a typo fix has no cross-cutting scenarios) or because existing coverage closes every behavior at that level, note "N/A for this change" with a brief explanation, citing the covering tests in the second case.
 
 ## Step 5: Present and Write
 
@@ -90,6 +92,11 @@ Create the `.daily-dev/` directory if it does not exist. Write the plan to `.dai
 ## Context
 
 <Brief description of what changed and why>
+
+## Existing Coverage
+
+- <Behavior> — covered by `<test>` (<input> → <asserted outcome>)
+- <Behavior> — open past the mock of <dependency>
 
 ## Approach
 
@@ -117,6 +124,6 @@ Then update or check the active plan and proceed to any remaining task.
 
 ## Rules
 
-- Generate at least 2 scenarios per level, more for complex changes.
+- Generate at least 2 scenarios per level that is not N/A, more for complex changes.
 - Each scenario must have concrete steps and an expected outcome specific to the change.
 - Tailor all scenarios to the actual change. Generic test advice is not useful.
