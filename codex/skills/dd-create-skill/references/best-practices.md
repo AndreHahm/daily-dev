@@ -344,6 +344,12 @@ When SKILL.md links to sub-files, each layer must own exactly one concern:
 
 Routing tables, decision logic, and shared config belong in SKILL.md only. Sub-files should never route back to siblings, and SKILL.md should not summarize sub-file commands. When other skills reference a sub-file, they should point to the skill and name the sub-file: "Run the `$skill-name` skill and consult sub-file.md to ..."
 
+Routing that acts on the option a user picked stays in SKILL.md, or moves to a sub-file only as a required read: the step names the file, says what only that file holds, and leaves no summary complete enough to act on. A summary stub tells the agent it already knows enough, so it skips the file. Whatever must hold even if the file is never opened, such as a stop or a boundary, stays in SKILL.md.
+
+### Give Each Rule One Owner
+
+State each rule in one place and point to it everywhere else. A rule copied into several files or steps drifts without anyone noticing, because each copy still reads as consistent on its own, and a stale routing or permission rule produces wrong actions, not just untidy text. When changing a rule, search for the behavior it describes, not only its wording, since restatements paraphrase; check the always-loaded SKILL.md first.
+
 ### Use Forward Slashes in Paths
 
 Always use forward slashes in file paths, even on Windows:
@@ -452,6 +458,16 @@ If a step has a clear condition for when to execute and when to skip, state both
 
 - ✗ **Avoid**: "Optionally spawn a sub-agent to verify findings."
 - ✓ **Good**: "Spawn a sub-agent when there are 3+ non-trivial findings. **Skip** when all findings are clear-cut."
+
+### Let the Condition Decide
+
+When a rule exists to protect a property, state that property as the condition, not a placement or a keyword. Three shapes stand in for a condition and fail on the cases the condition would decide differently:
+
+- **Placement absolutes.** "Never put X in the opening" or "always give Y its own block" usually stands in for a condition such as "the opening must make sense without X", and it forbids the case where the condition demands the opposite. The tell is the same decision restated at several steps. Keep a placement rule only where placement is the real requirement, such as a template's heading order or a frontmatter field.
+- **Self-described keywords.** When a skill judges outside text (review findings, PR comments, issues, error output), do not key an exclusion or an escalation on a word the text uses about itself, such as "critical", "silently", or "breaking"; any author can write that word. Name the property that decides instead: what it costs, who notices, whether it can be undone.
+- **Cheap substitutes.** A verb like "verify", "open", or "check" is satisfied by the cheapest action that fits it. When that action does not count, say so: "A search result that lists the file does not count as reading it."
+
+When restating a list of cases as a condition, keep the condition as the decider and add at most one concrete failing shape, framed as the usual failure rather than as the rule. Write nothing after an exclusion that decides anything on its own; when excluded items need a destination, point to the rule that owns it.
 
 ### Prefer Qualitative Descriptions for Judgment Calls
 
@@ -631,6 +647,10 @@ Blocker gates (covered in "Using request_user_input") handle a different case: w
 - ✗ **Avoid**: "Halt and tell the user 'no shells produced — run `$dd-draft-plan` instead.'"
 - ✓ **Good**: "Present this message: '<factual summary>'. Then update or check the active plan and proceed to any remaining step."
 
+### Treat Git Steps as State Transitions
+
+A skill that branches, commits, pushes, or opens a PR observes git state again after every transition instead of carrying an earlier observation forward. Read expected non-zero exits as states, not errors: `gh pr view` exits 1 when the branch simply has no PR, so detect a PR with a query whose empty result means none, such as `gh pr list --head <branch> --state open --json number`, and treat any non-zero exit as unknown, never as none. Name the states a step can meet (detached HEAD, a branch without an upstream, an upstream without a PR, an open PR, the default branch with unpushed commits) and handle each. When changing one transition, walk its neighboring states again.
+
 ## Common Patterns
 
 ### Template Pattern
@@ -773,6 +793,12 @@ When a skill spawns sub-agents, use `spawn_agent` to launch each branch and `wai
 - ✗ **Avoid**: "Spawn a sub-agent to review the output."
 - ✓ **Good**: "Issue four `spawn_agent` calls (one per role described below), then join with `wait_agent`."
 
+#### Dispatch for a Reason and Wait for Every Result
+
+Spawn a sub-agent only when the work reads far more than it returns, when independent judgment is the product (review, verification), when substantial units can run in parallel without shared state, or when a different model is needed. Keep work in the main conversation when its input lives only there, such as decisions made earlier in the session.
+
+Synthesize only from the full set of results. A launch receipt or a partial set is not the set, and synthesizing from it silently drops the missing coverage. When a sub-agent fails, retry the same route once with the same model and scope; if it fails again, continue and state in the report which coverage is missing. Do not substitute another provider or widen the scope to get some result.
+
 #### Phrase Multi-Agent Parallel Dispatch Imperatively
 
 To fan out N sub-agents in parallel, issue N `spawn_agent` calls in one batch and then join them with `wait_agent`.
@@ -813,6 +839,10 @@ When a skill presents structured content (tables, plans, reports) before asking 
 - ✗ **Avoid**: "Present the test plan to the user with `request_user_input` before executing."
 - ✗ **Avoid**: "Show the drafted context to the user via `request_user_input` for approval."
 - ✓ **Good**: "Output the plan as text. Then use `request_user_input` to ask for approval."
+
+#### Filter Confirmations by What Would Change the Outcome
+
+Before a write that needs approval, lead the summary with the problem as the agent understood it: who has it and what is true once it is solved. Include only decisions and assumptions that would change the artifact if they were wrong, name their effects rather than their mechanisms ("a rerun cannot charge twice", not "idempotency keys"), and leave out the user's own answers played back. Length caps do not shorten such summaries; a stricter rule for what to include does. Worked examples in the skill must follow the same rule, because agents copy examples.
 
 #### Prefer request_user_input Gates over Anti-Skip Prose Rules
 
@@ -969,6 +999,10 @@ MAX_RETRIES = 3
 TIMEOUT = 47  # Why 47?
 RETRIES = 5  # Why 5?
 ```
+
+### Make Shell Failures Stop Dependent Commands
+
+In bundled scripts, `set -e` holds, but bash turns it off inside command substitution (`x=$(...)`), so a failing command in a loop there continues silently and the script still exits 0. Re-enable it inside the substitution (`x=$(set -e; ...)`, which reaches the assignment when `pipefail` is set) or check the status explicitly. `shopt -s inherit_errexit` is not an option for scripts that must run on macOS, whose bash 3.2 lacks it.
 
 ### Provide Utility Scripts
 
