@@ -34,7 +34,7 @@ For reuse, identify analogous utilities, helpers, or shared modules elsewhere in
 
 ### Clarity and Standards
 
-- **Project standards** — coding conventions from AGENTS.md not followed (import sorting, naming conventions, component patterns, error handling patterns, module style)
+- **Project standards** — coding conventions from the project's AGENTS.md or review docs (`CODING_STANDARDS.md`) not followed (import sorting, naming conventions, component patterns, error handling patterns, module style)
 - **Unnecessary complexity** — deep nesting, redundant abstractions, unclear variable or function names, nested conditionals 3+ levels deep (ternary chains like `a ? x : b ? y : ...`, nested if/else, or nested switch — flatten with early returns, guard clauses, a lookup table, or an if/else-if cascade), redundant boolean comparisons (e.g., `x == true` instead of `x`)
 - **Unclear code** — overly compact one-liners that sacrifice readability; explicit code is better than clever code
 - **Over-simplification** — too many concerns combined into a single function or component, helpful abstractions removed that were aiding code organization, "fewer lines" prioritized over readability
