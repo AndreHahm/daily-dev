@@ -18,4 +18,4 @@ jobs:
       - name: Hook and preset tests
         run: scripts/test-dd-hooks.sh
       - name: Shellcheck
-        run: shellcheck claude/hooks/*.sh codex/hooks/*.sh scripts/*.sh
+        run: shellcheck claude/hooks/*.sh codex/hooks/*.sh scripts/*.sh claude/skills/*/scripts/*.sh codex/skills/*/scripts/*.sh
