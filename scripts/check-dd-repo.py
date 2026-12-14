@@ -11,7 +11,8 @@ Checks:
      every skill link in the index points at an existing skill.
   3. Edition parity: both editions ship the same skills and hooks, apart from
      the documented edition-only ones below; shared hooks with identical
-     behavior stay byte-identical.
+     behavior stay byte-identical, and so do the copies of a bundled script
+     (skills/*/scripts/ files with the same name, in any skill or edition).
   4. Continuation line: every skill that a task-tracked skill uses (per the
      index "Uses" column) and that has numbered steps contains its edition's
      continuation line, apart from the documented exceptions below.
@@ -165,6 +166,20 @@ def check_editions():
     for h in sorted(IDENTICAL_HOOKS):
         if all(h in hooks[ed] for ed in EDITIONS) and read(f"claude/hooks/{h}") != read(f"codex/hooks/{h}"):
             problem(f"hooks/{h}: claude and codex copies differ")
+
+    # Each skill installs on its own, so a shared script ships as copies that must
+    # stay identical; a fix applied to one copy only would otherwise go unnoticed.
+    copies = {}
+    for ed in EDITIONS:
+        for s in sorted(skills(ed)):
+            d = os.path.join(ROOT, ed, "skills", s, "scripts")
+            if os.path.isdir(d):
+                for f in sorted(os.listdir(d)):
+                    if os.path.isfile(os.path.join(d, f)):
+                        copies.setdefault(f, []).append(f"{ed}/skills/{s}/scripts/{f}")
+    for f, paths in sorted(copies.items()):
+        if len({read(p) for p in paths}) > 1:
+            problem(f"scripts/{f}: copies differ: {', '.join(paths)}")
 
     for ed in EDITIONS:
         d = os.path.join(ROOT, ed, "presets")
