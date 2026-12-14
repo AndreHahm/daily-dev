@@ -33,9 +33,10 @@ The fields the steps below use:
 
 - `state` (`OPEN`, `MERGED`, `CLOSED`), `isDraft`, `headSha`, `headRef`, `mergeStateStatus`, `reviewDecision`
 - `failingChecks` (each with `name`, `workflow`, `state`, `url`) and `checksTerminal` (no check still pending)
+- `runsAwaitingApproval`: workflow runs on this head that wait for a maintainer's approval (each with `name`, `url`, `runId`). Such a run has created no check yet, so the check list alone can look finished while CI has not run. It is `null` when the runs could not be read, which means unknown, not clear.
 - `newFeedback`: reviews with a body or a change request, PR comments, and unresolved threads whose last comment is new, all from someone other than `viewer` and later than `--since`
 - `unresolvedThreads`, each with `lastAuthor` and `lastAt`
-- `reviewersNotOnHead` (reviewers whose latest review is on an earlier commit) and `eyesReactions` (who other than `viewer` put 👀 on the PR description)
+- `reviewersNotOnHead` (reviewers whose latest review is on an earlier commit), `eyesReactions` (who other than `viewer` put 👀 on the PR description), and `eyesPending` (the reactors who produced nothing for this head: no review on it, no comment or thread reply after its commit, and no check suite of their app on it)
 - `quietSeconds`: time since the last commit, comment, review, or finished check
 - `fingerprint`: what `wait` compares against
 
@@ -82,7 +83,7 @@ Otherwise, sort every entry in `failingChecks` that is not in `left` for this he
 - **Flaky or infrastructure:** the log shows a runner lost, a network or registry timeout, or another failure the code cannot cause. If the check is not yet in `reruns` for this head, run `gh run rerun <run-id> --failed -R <owner>/<repo>`, add it to `reruns`, and record it. Without a run ID, `gh run rerun` opens an interactive picker, so never call it without one. A check that fails again after its rerun on the same head counts as a real failure.
 - **Repository setting or permission:** GitHub refused an action because of how the repository or token is configured, for example "Auto merge is not allowed for this repository". No code change fixes it, and changing the setting is outside this watch. Add it to `blockers`, naming the setting and where it is changed. Once the user says it is fixed, rerun only that job: find its `databaseId` with `gh run view <run-id> --json jobs --jq '.jobs[] | {name, databaseId}' -R <owner>/<repo>` (the job number in the URL is a different ID), then run `gh run rerun --job <databaseId> -R <owner>/<repo>`. Never push an empty commit to retrigger a check.
 - **Review bot:** a failing check owned by a code-review or security-review app rather than a build or test job. Its findings are review feedback, which Step 3 handles when they arrive as comments. Never rerun it as a workflow, and never read its failure as approval.
-- **Waiting for approval:** a workflow that needs a maintainer's approval to run, as fork PRs often do. Never approve it yourself. Add it to `blockers`.
+- **Waiting for approval:** a workflow that needs a maintainer's approval to run, as fork PRs often do. Never approve it yourself. Add it to `blockers`. Each entry in `runsAwaitingApproval` is one of these too, even though no check shows it.
 - **Real failure:** a build, test, lint, or type check failing because of the code. Steps 5 to 7 handle these, all real failures in one round. In `watch-only` mode, add them to `left` and `blockers` instead.
 
 Pending checks are not failures: Step 8 waits for them.
@@ -117,11 +118,12 @@ Use the newest snapshot; take a fresh one if this pass pushed or reran anything.
 
 - `mergeStateStatus` is `CLEAN`; or `BEHIND`, which GitHub reports only when the base requires up-to-date branches, so leave that update to whoever merges, since an update now restarts CI for nothing; or `UNSTABLE` with every failing check in `left`.
 - `checksTerminal` is true, and every failing check is in `left`.
+- `runsAwaitingApproval` is an empty list. While it lists a run, that workflow has not run on this head, because it waits for approval. The one exception is `null`: then the most the PR can be is "cautiously ready", saying that runs waiting for approval could not be checked.
 - `newFeedback` is empty, and `reviewDecision` is not `CHANGES_REQUESTED`.
 - Every unresolved thread has `viewer` as `lastAuthor`, or a `lastAt` no later than `feedbackCheckedAt` (a feedback pass saw it and left it open; name it in the report).
 - `isDraft` is false.
 - `quietSeconds` is at least 300.
-- No review is still coming. A reviewer listed in `eyesReactions` with no review on this head, or a reviewer in `reviewersNotOnHead`, counts as on its way. Many reviewers never announce themselves, so a missing signal proves nothing either way. If everything else holds but a review looks to be on its way, wait until the PR has been quiet for 900 seconds. If that reviewer still has not reviewed this head by then, call it "cautiously ready" and name the reviewer.
+- No review is still coming. A reviewer in `eyesPending` or in `reviewersNotOnHead` counts as on its way. A 👀 reaction shows that a reviewer started, not that it is still working, since nothing obliges it to remove the reaction, so a reactor whose review, comment, or check already covers this head is not counted. Many reviewers never announce themselves, so a missing signal proves nothing either way. If everything else holds but a review looks to be on its way, wait until the PR has been quiet for 900 seconds. If that reviewer still has produced nothing for this head by then (still in `eyesPending`, or for `reviewersNotOnHead`, still no review on it), call it "cautiously ready" and name the reviewer.
 
 When it looks merge-ready, go to Step 9.
 
@@ -140,7 +142,8 @@ Run the `$dd-update-pr` skill for PR `<N>`. It checks whether the description ha
 Open with one status line, then recap the watch so that the user could decide whether to merge without scrolling back:
 
 - `✅ Looks merge-ready — <evidence>. Your call to merge.` For `BEHIND`, add "Update the branch when you merge."
-- `🟡 Cautiously looks ready — <reviewer> has not reviewed the latest commit after <minutes> quiet minutes. Your call to merge.`
+- `🟡 Cautiously looks ready — <reviewer> has produced nothing for the latest commit after <minutes> quiet minutes. Your call to merge.`
+- `🟡 Cautiously looks ready — workflow runs waiting for approval could not be checked (<error or missing access>). Your call to merge.`
 - `🎉 Merged`, `🚫 Closed`, `⛔ Blocked — <what the user has to do>`, or `⏱️ Out of time — <what is still open>`.
 
 Never write "safe to merge".

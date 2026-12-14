@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 
 PR_FIELDS = (
     "number,url,state,isDraft,headRefOid,headRefName,baseRefName,mergeable,"
-    "mergeStateStatus,reviewDecision,statusCheckRollup,reviews,comments,commits"
+    "mergeStateStatus,reviewDecision,statusCheckRollup,reviews,comments"
 )
 FAILING = {"FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "ERROR", "STALE"}
 PASSING = {"SUCCESS", "NEUTRAL", "SKIPPED"}
@@ -34,6 +34,7 @@ query($owner: String!, $repo: String!, $pr: Int!, $after: String) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $pr) {
       reactions(first: 100) { nodes { content user { login } } }
+      commits(last: 1) { nodes { commit { oid committedDate checkSuites(first: 100) { nodes { status createdAt app { slug } } } } } }
       reviewThreads(first: 100, after: $after) {
         pageInfo { hasNextPage endCursor }
         nodes {
@@ -99,7 +100,7 @@ def normalize_check(item):
 
 
 def fetch_threads(owner, repo, number):
-    threads, after, viewer, reactions = [], None, "", []
+    threads, after, viewer, reactions, head_commit = [], None, "", [], None
     while True:
         args = ["api", "graphql", "-F", f"owner={owner}", "-F", f"repo={repo}",
                 "-F", f"pr={number}", "-f", f"query={THREADS_QUERY}"]
@@ -109,17 +110,42 @@ def fetch_threads(owner, repo, number):
         viewer = data["viewer"]["login"]
         pull = data["repository"]["pullRequest"]
         reactions = pull["reactions"]["nodes"]
+        if head_commit is None:
+            nodes = pull["commits"]["nodes"]
+            head_commit = nodes[-1]["commit"] if nodes else {}
         page = pull["reviewThreads"]
         threads += page["nodes"]
         if not page["pageInfo"]["hasNextPage"]:
-            return viewer, threads, reactions
+            return viewer, threads, reactions, head_commit
         after = page["pageInfo"]["endCursor"]
+
+
+def runs_awaiting_approval(repo, head):
+    """Newest run of each workflow on this head that waits for a maintainer's approval.
+
+    Such a run has created no check yet, so the check list alone can look finished.
+    Returns None when the runs cannot be read, which is unknown rather than clear."""
+    try:
+        pages = gh(["api", "--paginate", "--slurp", f"repos/{repo}/actions/runs?head_sha={head}&per_page=100"])
+    except GhError:
+        return None
+    # A workflow can run once per triggering event; a reopened PR starts a new run of the same one.
+    newest = {}
+    for run in (r for page in pages for r in page.get("workflow_runs") or []):
+        key = (run.get("workflow_id"), run.get("event"))
+        if key not in newest or (run.get("created_at") or "") >= (newest[key].get("created_at") or ""):
+            newest[key] = run
+    return sorted(
+        ({"name": r.get("name"), "url": r.get("html_url"), "runId": r.get("id")}
+         for r in newest.values()
+         if r.get("conclusion") == "action_required" or r.get("status") in ("action_required", "waiting")),
+        key=lambda r: r["name"] or "")
 
 
 def snapshot(repo, number, since):
     owner, name = repo.split("/", 1)
     pr = gh(["pr", "view", str(number), "-R", repo, "--json", PR_FIELDS])
-    viewer, threads, reactions = fetch_threads(owner, name, number)
+    viewer, threads, reactions, head_commit = fetch_threads(owner, name, number)
     head = pr["headRefOid"]
     since_time = parse_time(since)
     activity = []
@@ -178,14 +204,35 @@ def snapshot(repo, number, since):
             new_feedback.append({"kind": "thread", "author": t["lastAuthor"], "at": t["lastAt"],
                                  "url": t["url"]})
 
-    commits = pr.get("commits") or []
-    if commits:
-        activity.append(parse_time(commits[-1].get("committedDate")))
+    # The head commit comes from GraphQL, since `gh pr view --json commits` stops at 100 commits.
+    # Read in a separate call, it may belong to another head after a push; then nothing from it counts.
+    on_head = head_commit.get("oid") == head
+    suites = ((head_commit.get("checkSuites") or {}).get("nodes") or []) if on_head else []
+    committed = parse_time(head_commit.get("committedDate")) if on_head else None
+    # GitHub creates check suites when the commit is pushed, so the earliest approximates the push,
+    # which committedDate can precede by hours.
+    pushed = min((parse_time(x.get("createdAt")) for x in suites if x.get("createdAt")), default=None)
+    head_time = max((t for t in (committed, pushed) if t), default=None)
+    if head_time:
+        activity.append(head_time)
+    # Only a finished suite shows its app produced something; GitHub creates empty queued suites on push.
+    check_apps = {(x.get("app") or {}).get("slug") for x in suites if x.get("status") == "COMPLETED"} - {None}
+
+    # What each author produced for this head: a review on it, or a comment or thread reply after it.
+    produced = {r["author"] for r in latest_review.values() if r["onHead"]}
+    produced |= {a for a, t in comment_keys if head_time and parse_time(t) and parse_time(t) > head_time}
+    for t in threads:
+        last = (t["comments"]["nodes"] or [{}])[-1]
+        at = parse_time(last.get("createdAt"))
+        if head_time and at and at > head_time:
+            produced.add(login(last.get("author")))
+    produced |= check_apps
 
     activity = [a for a in activity if a]
     last_activity = max(activity) if activity else None
     now = datetime.now(timezone.utc)
     eyes = sorted({login(r.get("user")) for r in reactions if r.get("content") == "EYES"} - {"", viewer})
+    awaiting = runs_awaiting_approval(repo, head)
     reviews = sorted(latest_review.values(), key=lambda r: r["author"])
 
     result = {
@@ -207,6 +254,9 @@ def snapshot(repo, number, since):
         "reviews": reviews,
         "reviewersNotOnHead": [r["author"] for r in reviews if not r["onHead"] and r["author"] != viewer],
         "eyesReactions": eyes,
+        # A reaction shows a reviewer started, not that it is still working; these produced nothing for this head.
+        "eyesPending": [e for e in eyes if e not in produced],
+        "runsAwaitingApproval": awaiting,
         "newFeedback": sorted(new_feedback, key=lambda f: f["at"] or ""),
         "lastActivityAt": last_activity.isoformat() if last_activity else None,
         "quietSeconds": int((now - last_activity).total_seconds()) if last_activity else None,
@@ -225,6 +275,7 @@ def fingerprint(snap, comment_keys):
         "reviews": [(r["author"], r["state"], r["submittedAt"]) for r in snap["reviews"]],
         "comments": sorted((a or "", t or "") for a, t in comment_keys),
         "eyes": snap["eyesReactions"],
+        "awaiting": None if snap["runsAwaitingApproval"] is None else [r["runId"] for r in snap["runsAwaitingApproval"]],
     }
     return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()[:16]
 
