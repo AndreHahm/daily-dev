@@ -356,7 +356,7 @@ Skip this step unless `claude.secretProtection.enabled` or `claude.taskContinuat
 
 1. If either hook feature is enabled, reinstall the hook scripts with the commands from [SETUP.md](SETUP.md) Step 6, item 1.
 2. If `claude.secretProtection.enabled` is `true`, re-register its hooks with the commands from SETUP.md Step 6, item 2.
-3. If `claude.taskContinuation.enabled` is `true`, re-register its hook with the commands from SETUP.md Step 7, item 2.
+3. If `claude.taskContinuation.enabled` is `true`, re-register its hooks with the commands from SETUP.md Step 7, item 2. This also registers hooks the feature gained since the user enabled it.
 4. If `claude.secretProtection.enabled` is `true`, reconcile the deny rules with the presets listed in `claude.secretProtection.presets`. Rules the presets gained are added and recorded as managed; managed rules the presets dropped are removed. Rules that are not managed are never touched:
 
    ```bash

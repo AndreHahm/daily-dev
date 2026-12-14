@@ -105,6 +105,20 @@ out=$(stop_run odd-session false); rc=$?
 out=$(stop_run bad-session false)
 [ $? -eq 0 ] && [ -z "$out" ] && ok || fail "continuation should fail open on unreadable task files"
 
+# --- Compact reminders (SessionStart, matcher compact) ---
+remind="$ROOT/claude/hooks/dd-compact-reminder.sh"
+start_input() { jq -cn --arg sid "$1" '{hook_event_name: "SessionStart", source: "compact", session_id: $sid}'; }
+out=$(start_input open-session | CLAUDE_CONFIG_DIR="$CFG" "$remind" | jq -r '.hookSpecificOutput.additionalContext')
+grep -q '2 open task' <<<"$out" && grep -q 'pending: task 2' <<<"$out" && grep -q 'in-progress: task 3' <<<"$out" && ok || fail "claude compact reminder should list the open tasks, got: $out"
+out=$(start_input done-session | CLAUDE_CONFIG_DIR="$CFG" "$remind")
+[ -z "$out" ] && ok || fail "claude compact reminder should stay silent when every task is done"
+out=$(start_input '../open-session' | CLAUDE_CONFIG_DIR="$CFG" "$remind")
+[ -z "$out" ] && ok || fail "claude compact reminder should ignore a session id with path characters"
+out=$(start_input bad-session | CLAUDE_CONFIG_DIR="$CFG" "$remind")
+[ $? -eq 0 ] && [ -z "$out" ] && ok || fail "claude compact reminder should fail open on unreadable task files"
+out=$(start_input any | "$ROOT/codex/hooks/dd-compact-reminder.sh" | jq -r '.hookSpecificOutput | .hookEventName + " " + .additionalContext')
+grep -q '^SessionStart .*update_plan' <<<"$out" && ok || fail "codex compact reminder should emit SessionStart context about update_plan, got: $out"
+
 # --- Presets ---
 for preset in "$ROOT"/claude/presets/*.json; do
   name=$(basename "$preset" .json)

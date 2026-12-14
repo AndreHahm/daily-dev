@@ -19,7 +19,7 @@ git -C ~/.daily-dev/repo fetch <remote>
 
 ### Step 2: Run Migrations
 
-**Current version: 4**
+**Current version: 5**
 
 Read `codex.configVersion` from `~/.daily-dev/config.json` (default: `0` if missing). Migrations run before any head comparison so users on a current commit still pick up schema migrations.
 
@@ -354,11 +354,15 @@ Apply to <list of target files that need updating>?
 
 Never overwrite unrelated user instructions.
 
-### Step 5: Refresh Secret Protection
+### Step 5: Refresh Hooks
 
-Skip this step unless `codex.secretProtection.enabled` is `true` in `~/.daily-dev/config.json`.
+Skip this step unless `codex.secretProtection.enabled` or `codex.taskContinuation.enabled` is `true` in `~/.daily-dev/config.json`. Every command below is safe to repeat: the copy overwrites the scripts, and hooks that are already registered are skipped.
 
-Reinstall the hook scripts and re-register the hooks with the commands from [SETUP.md](SETUP.md) Step 7, items 1 and 2. Both are safe to repeat: the copy overwrites the scripts, and hooks that are already registered are skipped. If the update registered a new hook, or `/hooks` lists a Daily-Dev hook as modified, tell the user to trust it in `/hooks`; Codex skips it until then.
+1. Reinstall the hook scripts with the commands from [SETUP.md](SETUP.md) Step 7, item 1.
+2. If `codex.secretProtection.enabled` is `true`, re-register its hooks with the commands from SETUP.md Step 7, item 2.
+3. If `codex.taskContinuation.enabled` is `true`, re-register its hook with the commands from SETUP.md Step 8, item 2.
+
+If the update registered a new hook, or `/hooks` lists a Daily-Dev hook as modified, tell the user to trust it in `/hooks`; Codex skips it until then.
 
 ### Step 6: Save State
 
