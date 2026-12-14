@@ -103,7 +103,9 @@ Each perspective states its strongest objection and what would change its mind. 
 - **Conditional recommendations**: "if <condition>, then <approach>, because <reason>"
 - **Risks and blind spots**: concerns the earlier steps under-weighted
 
-Output the challenge and the trade-off summary as text. Then use `request_user_input` to confirm the final direction, offering the direction you recommend first, labeled "(Recommended)", and the runner-up direction from Step 4. The auto-appended "Other" lets the user pick a different direction or reshape one with a change the challenge surfaced.
+Output the challenge and the trade-off summary as text. Below it, add call-outs: one-sentence bullets for what the user has not yet seen stated, such as bets you made without asking, cuts headed for the Not Doing list that the user did not make, and consequences of combining their answers. Include only what would change the one-pager if it were wrong, and omit the call-outs when there are none.
+
+Then use `request_user_input` to confirm the final direction, offering the direction you recommend first, labeled "(Recommended)", and the runner-up direction from Step 4. The auto-appended "Other" lets the user pick a different direction or reshape one with a change the challenge surfaced. A reshape is not a confirmation: fold it in, show the changed direction and call-outs, and ask again. Write the one-pager only after the user confirms a direction.
 
 ## Step 6: Write the One-Pager
 
