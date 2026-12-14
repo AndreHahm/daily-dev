@@ -71,9 +71,13 @@ Always run this step even if the artifact looks polished.
 
 Run the `/dd-evaluate-findings` skill on the review findings from Step 2.
 
+From iteration 2 on, also pass the round ledger `.daily-dev/rounds/refine-plan.md`, so findings that earlier rounds already settled are not judged again.
+
 ## Step 4: Run `/dd-apply-findings` Skill
 
 Run the `/dd-apply-findings` skill on the evaluated results.
+
+Then record this round in the round ledger `.daily-dev/rounds/refine-plan.md`. In iteration 1, replace the file; in later iterations, append. Add a `## Round <N>` section that lists each evaluated finding with its location, a one-line issue, a short verbatim quote of the text it concerns, and its outcome: applied, skipped with the reason, or the user's decision on an escalation.
 
 ## Step 5: Re-run `/dd-refine-plan` Skill if Changed
 
