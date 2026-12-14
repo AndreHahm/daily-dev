@@ -28,6 +28,7 @@ Plans with `status: done` are finished; skip them.
 | A quick check that the app still works | `$dd-smoke-test` | `$dd-exploratory-test`, a much deeper multi-level session |
 | To commit and push changes they already staged | `$dd-commit-staged-push` | `$dd-stage-commit-push`, which also picks the files to stage |
 | Commit, push, and a PR in one go for changes they already staged | `$dd-ship` | `$dd-stage-commit-push`, which stages for you but opens no PR |
+| To write down the rules their reviews already enforce | `$dd-draft-standards` | `$dd-create-project-skills`, which captures conventions inferred from the code as skills |
 | To keep lessons from this session | `$dd-self-improve` | `$dd-note-improvement`, which parks one out-of-scope idea |
 | To find friction that repeats across many sessions | `$dd-retro` | `$dd-self-improve`, which reads only the current session |
 | A review of their changes | `$dd-review-code` | `$dd-peer-review`, a single second opinion from another model |
