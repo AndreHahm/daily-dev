@@ -77,13 +77,15 @@ for skill in ~/.daily-dev/repo/codex/skills/*; do
   [ -d "$skill" ] || continue
   name=$(basename "$skill")
   echo "$exclude" | grep -qxF "$name" && continue
+  # A link here is the user's own (or an earlier link-mode install); cp would write into its target.
+  [ -L ~/.agents/skills/"$name" ] && { echo "kept existing link: $name"; continue; }
   cp -R "$skill" ~/.agents/skills/
 done
 ```
 
 Many skills depend on each other, so installing only a subset can leave gaps in pipelines like `$dd-finalize`.
 
-**Maintainers (fork or source mode):** to work on Daily-Dev itself, link the skills instead of copying them, so edits in `~/.daily-dev/repo` take effect in the next session without an update. Ask the user whether to **Copy** (Recommended) or **Link**. For **Link**, first clear any copies from an earlier install, because `ln` would otherwise create the link inside the existing folder: compare each copied skill with the repo (`diff -rq`), ask about any skill the user customized, and move the copies to the system trash. Then run the loop above with `ln -sfn "$skill" ~/.agents/skills/"$name"` in place of the `cp` line, and set `codex.linkSkills` to `true` in `~/.daily-dev/config.json` (Initialize Config below). Linked skills cannot carry local customizations apart from the repo's own working tree.
+**Maintainers (fork or source mode):** to work on Daily-Dev itself, link the skills instead of copying them, so edits in `~/.daily-dev/repo` take effect in the next session without an update. Ask the user whether to **Copy** (Recommended) or **Link**. For **Link**, first clear any copies from an earlier install (real folders only; the loop keeps existing links), because `ln` would otherwise create the link inside the existing folder: compare each copied skill with the repo (`diff -rq`), ask about any skill the user customized, and move the copies to the system trash. Then run the loop above with `ln -sfn "$skill" ~/.agents/skills/"$name"` in place of the `cp` line, and set `codex.linkSkills` to `true` in `~/.daily-dev/config.json` (Initialize Config below). Linked skills cannot carry local customizations apart from the repo's own working tree.
 
 Verify installation by confirming the skill directories exist in `~/.agents/skills/`.
 
@@ -320,7 +322,7 @@ Present the user with a summary of how to get started:
 
 Remove the Codex edition of Daily-Dev when the user asks for it. This is not part of setup's plan. Confirm the plan with the user before removing anything, and prefer the system trash (`gio trash` on Linux, `trash` on macOS where installed) over `rm -rf` so mistakes can be undone. Never touch the `.daily-dev/` folders inside the user's projects; they hold the user's plans and notes.
 
-1. **Skills:** for each name in `~/.daily-dev/repo/codex/skills/`, remove `~/.agents/skills/<name>` (a folder, or a link in link mode). Before removing a copied folder, compare it with the repo (`diff -rq`) and ask about any skill the user customized.
+1. **Skills:** for each name in `~/.daily-dev/repo/codex/skills/`, remove `~/.agents/skills/<name>` (a folder, or a link that points into `~/.daily-dev/repo/codex/skills/`; leave a link that points elsewhere, since it is the user's own). Before removing a copied folder, compare it with the repo (`diff -rq`) and ask about any skill the user customized.
 2. **Hooks:** remove every hook registration in `~/.codex/hooks.json` that points into `~/.daily-dev/hooks/codex/`, dropping groups and events that end up empty, then remove that folder:
 
    ```bash

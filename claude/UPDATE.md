@@ -125,7 +125,7 @@ Then use `AskUserQuestion` to ask whether to proceed with the update. If the use
 
 ## Phase 2: Resolution
 
-**Link mode:** if `claude.linkSkills` is `true`, the installed skills are links into `~/.daily-dev/repo`, so the pull in Phase 3 Step 1 updates them and there are no installed copies to compare or merge. Skip Phase 2 and Phase 3 Steps 2 and 3. Before the pull, check `git -C ~/.daily-dev/repo status --short`: local edits are the maintainer's work in progress, so ask whether to commit or stash them first. After the pull, link every new skill folder (`ln -sfn ~/.daily-dev/repo/claude/skills/<name> ~/.claude/skills/<name>`, minus `claude.excludeSkills`) and remove links in `~/.claude/skills/` whose target no longer exists or whose name is now in `claude.excludeSkills` (remove only links, never a real folder the user placed there); then continue with Phase 3 Step 4.
+**Link mode:** if `claude.linkSkills` is `true`, the installed skills are links into `~/.daily-dev/repo`, so the pull in Phase 3 Step 1 updates them and there are no installed copies to compare or merge. Skip Phase 2 and Phase 3 Steps 2 and 3. Before the pull, check `git -C ~/.daily-dev/repo status --short`: local edits are the maintainer's work in progress, so ask whether to commit or stash them first. After the pull, link every new skill folder (`ln -sfn ~/.daily-dev/repo/claude/skills/<name> ~/.claude/skills/<name>`, minus `claude.excludeSkills`). When that name is already taken in `~/.claude/skills/` by a folder or by a link that points outside `~/.daily-dev/repo/claude/skills/`, leave it in place and report it instead of replacing it. Then remove the links in `~/.claude/skills/` that point into `~/.daily-dev/repo/claude/skills/` (check with `readlink`) and whose target no longer exists or whose name is now in `claude.excludeSkills`. Never remove a real folder or a link that points elsewhere; both are the user's own. Then continue with Phase 3 Step 4.
 
 ### Step 1: Build the Audit Matrix
 
@@ -154,6 +154,8 @@ git -C ~/.daily-dev/repo ls-tree -d --name-only <remote>/main -- claude/skills/ 
 ls -1 ~/.claude/skills/ 2>/dev/null
 ```
 
+**User-managed links:** an installed entry that is a symlink (`test -L ~/.claude/skills/<name>`) is the user's own link, for example to a fork of the skill, because copy mode installs only folders. Categorize it as **User-managed link** before rename detection and skip all flags for it. Never diff, merge, overwrite, migrate, or remove it: `git diff --no-index` compares the link rather than its content, so the skill would show as customized, and Merge or Overwrite would replace the link with a copy. List it in the summary so the user knows it was left alone.
+
 **Detect skill renames** before flag computation. A skill rename is signaled when `git diff --name-status -M` reports an `R` status on a `SKILL.md` between two skill directories:
 
 ```bash
@@ -166,7 +168,7 @@ git -C ~/.daily-dev/repo diff --name-status -M <lastUpdateHead>..<remote>/main -
   }'
 ```
 
-Build a map of `(old → new)` pairs. For names appearing as either side of a rename, categorize as **Renamed** and skip the standard 4-flag matrix below for both old and new names. A Renamed entry has two sub-cases:
+Build a map of `(old → new)` pairs. For names appearing as either side of a rename, categorize as **Renamed** and skip the standard 4-flag matrix below for both old and new names. A **User-managed link** at either name takes precedence: leave that name alone, and treat the other name as if it were not part of a rename. A Renamed entry has two sub-cases:
 
 | Sub-case | Detection | Default |
 |---|---|---|
@@ -204,7 +206,7 @@ When `old_exists` and `new_exists` are both true and the upstream content is ide
 
 ### Step 2: Resolve
 
-For each category that requires user input, use `AskUserQuestion`. Auto-handled categories (no prompt): **Modified, clean**, **Removed upstream, clean**, **Renamed, clean**, **New upstream**, **User-local**, **User-uninstalled**, **Already gone**, **No-op**.
+For each category that requires user input, use `AskUserQuestion`. Auto-handled categories (no prompt): **Modified, clean**, **Removed upstream, clean**, **Renamed, clean**, **New upstream**, **User-local**, **User-managed link**, **User-uninstalled**, **Already gone**, **No-op**.
 
 **Modified, customized**
 
@@ -303,7 +305,7 @@ For each skill in the audit matrix that is not excluded, execute the action dete
 | Renamed, customized + Migrate | `rm -rf ~/.claude/skills/<old-name>` then `cp -r ~/.daily-dev/repo/claude/skills/<new-name> ~/.claude/skills/<new-name>` (Step 3 then re-applies the saved customizations to the new path) |
 | Renamed, customized + Skip | no action |
 | New upstream | `cp -r ~/.daily-dev/repo/claude/skills/<name> ~/.claude/skills/<name>` |
-| User-local, User-uninstalled, Already gone, No-op | no action |
+| User-local, User-managed link, User-uninstalled, Already gone, No-op | no action |
 
 ### Step 3: Merge Customized Skills
 
