@@ -78,6 +78,7 @@ Full listing of skills in the Codex edition of Daily-Dev, grouped by category. S
 | [`$dd-stage`](skills/dd-stage/SKILL.md) | Stage implementation changes with precise file selection | |
 | [`$dd-stage-commit`](skills/dd-stage-commit/SKILL.md) | Stage files and commit in one step | [`$dd-stage`](skills/dd-stage/SKILL.md), [`$dd-commit-staged`](skills/dd-commit-staged/SKILL.md) |
 | [`$dd-stage-commit-push`](skills/dd-stage-commit-push/SKILL.md) | Stage, commit, and push in one step | [`$dd-stage-commit`](skills/dd-stage-commit/SKILL.md) |
+| [`$dd-rebase`](skills/dd-rebase/SKILL.md) | Rebase onto the target branch: stop at conflicts by default, resolve them on request, then run the tests | [`$dd-investigate`](skills/dd-investigate/SKILL.md) |
 | [`$dd-commit-staged`](skills/dd-commit-staged/SKILL.md) | Commit already-staged files with good message | [`$dd-commit-rules`](skills/dd-commit-rules/SKILL.md) |
 | [`$dd-commit-staged-push`](skills/dd-commit-staged-push/SKILL.md) | Commit already-staged files and push | [`$dd-commit-staged`](skills/dd-commit-staged/SKILL.md) |
 | [`$dd-ship`](skills/dd-ship/SKILL.md) | Commit, push, and optionally create or update a PR | [`$dd-create-pr`](skills/dd-create-pr/SKILL.md), [`$dd-update-pr`](skills/dd-update-pr/SKILL.md), [`$dd-commit-rules`](skills/dd-commit-rules/SKILL.md) |

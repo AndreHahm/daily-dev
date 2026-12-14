@@ -211,6 +211,10 @@ read @.daily-dev/audit.md and /dd-apply-findings  ← follow-up session
 # Resolving PR feedback
 /dd-resolve-pr-comments
 
+# Rebasing a branch
+/dd-rebase  ← stops at conflicts and reports them
+/dd-rebase onto main and resolve the conflicts  ← resolve mode, then runs the tests
+
 # Updating dependencies
 /dd-update-dependencies
 
