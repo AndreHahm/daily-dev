@@ -70,6 +70,7 @@ Full listing of skills in the Codex edition of Daily-Dev, grouped by category. S
 | [`$dd-evaluate-findings`](skills/dd-evaluate-findings/SKILL.md) | Triage review feedback with adversarial verification | |
 | [`$dd-apply-findings`](skills/dd-apply-findings/SKILL.md) | Apply findings from evaluations or reviews | [`$dd-note-improvement`](skills/dd-note-improvement/SKILL.md) |
 | [`$dd-resolve-findings`](skills/dd-resolve-findings/SKILL.md) | Choose implementation path (direct or plan) for evaluated findings and dispatch | [`$dd-code-style`](skills/dd-code-style/SKILL.md), [`$dd-apply-findings`](skills/dd-apply-findings/SKILL.md), [`$dd-finalize`](skills/dd-finalize/SKILL.md), [`$dd-planning`](skills/dd-planning/SKILL.md) |
+| [`$dd-create-issues`](skills/dd-create-issues/SKILL.md) | File findings from an audit, the improvements backlog, or the conversation as GitHub issues: check for existing issues, draft, confirm, create | [`$dd-github-voice`](skills/dd-github-voice/SKILL.md) |
 
 ## Git and GitHub
 

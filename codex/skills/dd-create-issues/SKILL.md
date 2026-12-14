@@ -1,0 +1,82 @@
+---
+name: dd-create-issues
+description: "File findings as GitHub issues: gather them from an audit, the improvements backlog, a suggested-features list, or the conversation, check each against existing issues, draft the issues, and create the ones the user confirms. Use when the user asks to \"create issues\", \"file issues\", \"open issues for these findings\", \"turn the audit into issues\", \"file the backlog as issues\", or \"create GitHub issues\"."
+---
+
+# Create Issues
+
+Turn findings into GitHub issues for the current repository. Issues are visible to everyone with access to the repository, so nothing is created without the user's confirmation, and drafts never contain secrets, credentials, or details from outside the repository.
+
+Optional: `$ARGUMENTS` names the source (a file path, "audit", "improvements", or "suggested features") or selects findings.
+
+## Task Tracking
+
+At the start, use `update_plan` to track each step:
+
+1. Gather findings
+2. Check for existing issues
+3. Run `$dd-github-voice` skill
+4. Draft issues
+5. Confirm
+6. Create issues
+7. Report
+
+## Step 1: Gather Findings
+
+Take the findings from the first source that applies:
+
+1. The source or findings named in `$ARGUMENTS`
+2. Findings in the conversation, such as review results or an analysis the user just discussed
+3. The local working files: `.daily-dev/audit.md`, `.daily-dev/improvements.md`, and a suggested-features list in the conversation or in `.daily-dev/`. When more than one exists, use `request_user_input` to ask which to file.
+
+For each finding, note its summary, evidence (file paths, symbols, observations), suggested direction, and where it came from. If no findings are available, tell the user, call `update_plan` with a shortened step list that omits the remaining steps, and skip to the continuation line at the end of Step 7.
+
+## Step 2: Check for Existing Issues
+
+Confirm the repository with `gh repo view --json nameWithOwner,visibility`. For each finding, search open and closed issues with a few distinctive keywords:
+
+```bash
+gh issue list --state all --search "<keywords>" --json number,title,state,url --limit 5
+```
+
+Classify each finding as **new**, **duplicate** (an open issue already covers it), **resolved** (a closed issue covers it and the evidence shows it is still fixed), or **related** (an issue touches it without covering it; link it in the draft).
+
+## Step 3: Run `$dd-github-voice` Skill
+
+Run the `$dd-github-voice` skill to load the writing style for GitHub text.
+
+## Step 4: Draft Issues
+
+For each new finding, draft:
+
+- **Title:** the problem or the change, in a short imperative or descriptive phrase
+- **Body:** what is wrong or missing and why it matters, the evidence with repository-relative file paths, a suggested direction, and links to related issues
+- **Labels:** only labels that already exist in the repository (`gh label list --json name --limit 100`); leave them out when none fit
+
+Leave out local working-file paths under `.daily-dev/` and anything that identifies the user's other projects. Write each body to `.daily-dev/issues/<slug>.md` with the Write tool.
+
+## Step 5: Confirm
+
+Output the drafts as text, followed by the duplicates and resolved findings with their issue links. Mention whether the repository is public. Then use `request_user_input` to ask what to create, with **Create all new issues** (Recommended), **Choose per issue**, and **Create none** as options. For **Choose per issue**, ask about each draft in turn, offering create, edit, and skip. If the user creates none, call `update_plan` with a shortened step list that omits the remaining steps and skip to the continuation line at the end of Step 7.
+
+## Step 6: Create Issues
+
+Create each confirmed issue:
+
+```bash
+gh issue create --title "<title>" --body-file .daily-dev/issues/<slug>.md [--label "<label>"]
+```
+
+If a finding came from an entry in `.daily-dev/improvements.md`, add the issue URL to that entry so it is not filed twice.
+
+## Step 7: Report
+
+List the created issues with their URLs, the findings skipped as duplicates or resolved with their existing issues, and the drafts the user declined.
+
+Then update or check the active plan and proceed to any remaining task.
+
+## Rules
+
+- Never create, edit, or close an issue without the user's confirmation in Step 5.
+- Never comment on or change existing issues; link them in the report instead.
+- Never put secrets, credentials, personal data, or local paths outside the repository into an issue.
