@@ -1,6 +1,6 @@
 ---
 name: dd-explain-this
-description: "Explain whatever the user is pointing at right now in plain language: a pending question, a piece of code, an error, a command output, or an artifact like a plan or findings report. Use when the user asks to \"explain this\", \"what am I being asked\", \"what's happening right now\", \"help me understand this\", \"what does this mean\", \"what does this error mean\", \"what is this code doing\", or \"what do these options mean\"."
+description: "Explain whatever the user is pointing at right now in plain language: a pending question, a piece of code, an error, a command output, or an artifact like a plan or findings report. Use when the user asks to \"explain this\", \"what am I being asked\", \"what's happening right now\", \"help me understand this\", \"what does this mean\", \"what does this error mean\", \"what is this code doing\", \"why is this code like this\", \"why was this done this way\", or \"what do these options mean\"."
 ---
 
 # Explain This
@@ -24,6 +24,7 @@ Read whatever makes the explanation concrete, no more:
 - The active skill's `SKILL.md` when a skill-specific question is being asked
 - `git status` and `git diff --stat` when the subject involves staged or unstaged changes
 - Any artifact cited (plan, spec, findings, test plan, audit, PR, commit)
+- The history of the code in question when the user asks why it is the way it is (see the why branch in Step 3)
 
 ## Step 3: Produce the Explanation
 
@@ -63,6 +64,8 @@ Apply these option-specific rules:
 **Free-form question** — restate the question plainly, say what the answer will be used for (which file gets written, which step consumes it), and call out what makes a good answer versus a problematic one. End by noting the question is still pending.
 
 **Code, error, or command output** — say what it does or means, likely cause or purpose, and what action is typically expected. Judge the design: is it clean and idiomatic, or are there smells like redundant guards, tangled control flow, or unnecessary abstraction?
+
+**Why the code is the way it is** — answer from the record, since code shows what it does, not why. Find the commits that introduced the lines and later changed them (`git blame -L <start>,<end> -- <file>` for the last change to each line, `git log -L <start>,<end>:<file>` for how the range evolved, `git log -S '<phrase>'` when the code moved between files). Then find the pull request each commit came from (`gh pr list --state merged --search <sha>`), and read its description and conversation (`gh pr view <number> --comments`), its inline review comments (`gh api repos/{owner}/{repo}/pulls/<number>/comments`), the issues it links, and the docs it cites. When the code came out of an agent session and the record says little about why, run the `$dd-recall-reasoning` skill for those commits. Quote what the authors wrote, with the commit hash, PR number, or file. Label each claim as documented (cited), your inference (say so), or unknown. A search that finds nothing does not show there was no reason, and a constraint from the past may no longer hold, so check it against the current code before presenting it as current.
 
 **Artifact (plan, findings, diff, PR)** — summarize its contents, the decisions it represents, and what step comes next. Flag strengths and weaknesses: over-engineering, missing cases, clear wins.
 
