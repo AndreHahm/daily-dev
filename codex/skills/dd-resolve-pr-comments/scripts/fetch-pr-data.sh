@@ -125,7 +125,10 @@ threads=$(gh api graphql --paginate \
   --jq '.data.repository.pullRequest.reviewThreads.nodes[]' \
   | jq -s '.')
 
-threads=$(jq -c '.[]' <<<"$threads" | while IFS= read -r thread; do
+# Bash turns off errexit inside command substitution, so a failed page fetch in
+# this loop would drop the thread and still exit 0. Turn it back on inside;
+# with pipefail, the failure then fails the assignment and the script.
+threads=$(set -e; jq -c '.[]' <<<"$threads" | while IFS= read -r thread; do
   has_next=$(jq -r '.comments.pageInfo.hasNextPage' <<<"$thread")
   if [ "$has_next" != "true" ]; then
     printf '%s\n' "$thread"
