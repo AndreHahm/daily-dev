@@ -22,7 +22,9 @@ A split plan must exist in the conversation. The plan specifies an ordered list 
 ## Step 1: Prepare Working Tree
 
 1. Detect the default branch: `gh repo view --json defaultBranchRef --jq '.defaultBranchRef.name'`
-2. Check the current branch and whether a PR already exists for it using `gh pr view`
+2. Check the current branch and whether it has an open PR:
+   - Current branch: `git symbolic-ref --short -q HEAD`. Empty output means a detached HEAD, which has no branch or PR to stay on, so every group gets a new branch in Step 2.
+   - Open PR: `gh pr list --head <current-branch> --state open --json number,url,headRepositoryOwner`. Exit 0 with `[]` means no PR. A non-zero exit means unknown, not "no PR". In a fork, count only a PR whose `headRepositoryOwner` owns the remote you push to.
 3. Save all staged changes, then unstage everything (`git reset`)
 4. Stash all changes including untracked files (`git stash --include-untracked`) so files can be selectively restored per group
 
@@ -34,7 +36,7 @@ Use `update_plan` to add two plan items per group: "Commit and push group <N>" a
 
 For each group:
 
-1. **Determine branch**: If the current branch already has a PR and this group's changes align with the PR's purpose, stay on the current branch. Otherwise, use `request_user_input` to confirm the proposed branch name and create it from the appropriate base:
+1. **Determine branch**: If Step 1 found an open PR for the current branch and this group's changes align with the PR's purpose, stay on the current branch. If the PR lookup failed, look it up again now; when it still fails, stop and report as the Rules below describe, because a new branch could duplicate an existing PR. Otherwise, use `request_user_input` to confirm the proposed branch name and create it from the appropriate base:
    - Independent group: branch from the default branch
    - Stacked group: branch from the previous group's branch
 2. **Restore and stage** this group's files from the stash. Files that were untracked when stashed live in the stash's third parent, not in the stash commit itself, so restore the two kinds separately (each command restores and stages in one operation):
@@ -43,7 +45,7 @@ For each group:
    - Files deleted in the stash: `git rm <files>` (checkout cannot restore a deletion).
 
    For files with hunks belonging to different groups, restore the file, use `apply_patch` to remove the hunks that belong to later groups, then re-stage it with `git add <file>`. The checkout already staged the full stashed version, so skipping the re-stage commits the later groups' hunks too. After committing, reset the working tree (`git checkout -- .`) to clean up before the next group.
-3. **Commit and push**: run the `$dd-commit-rules` skill to load commit message rules, commit the staged changes following them, then `git push`
+3. **Commit and push**: run the `$dd-commit-rules` skill to load commit message rules, commit the staged changes following them, then push. Check the upstream first (`git rev-parse --abbrev-ref --symbolic-full-name @{u}`, which exits non-zero when there is none): push a branch with an upstream with `git push`, and a branch without one with `git push -u origin HEAD`, which creates the branch on `origin` and sets it as the upstream
 4. **Create or update PR**:
    - Staying on existing branch with a PR: run the `$dd-update-pr` skill
    - New branch: run the `$dd-create-pr` skill targeting the appropriate base (default branch for independent groups, previous group's branch for stacked groups)
