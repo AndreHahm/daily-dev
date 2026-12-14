@@ -1,6 +1,6 @@
 # CLAUDE.md Additions
 
-Daily-Dev-recommended additions for `~/.claude/CLAUDE.md`. Managed during [setup](SETUP.md) and [`/update-daily-dev`](UPDATE.md).
+Daily-Dev-recommended additions for `~/.claude/CLAUDE.md`. Managed during [setup](SETUP.md) and [`/dd-update-daily-dev`](UPDATE.md).
 
 Each `##` section below maps to a `#` section in `~/.claude/CLAUDE.md`.
 

@@ -1,6 +1,6 @@
 # Migrations
 
-Versioned breaking change migrations for the Claude Code edition of Daily-Dev. Each migration runs once during `/update-daily-dev` when the user's `claude.configVersion` in `~/.daily-dev/config.json` is below the migration's version number.
+Versioned breaking change migrations for the Claude Code edition of Daily-Dev. Each migration runs once during `/dd-update-daily-dev` when the user's `claude.configVersion` in `~/.daily-dev/config.json` is below the migration's version number.
 
 Migrations are executed in ascending order. After all applicable migrations complete, `claude.configVersion` is set to the highest migration version.
 
@@ -14,12 +14,12 @@ Migrations are executed in ascending order. After all applicable migrations comp
 
 1. Ask the user: consume only (clone), contribute (fork), or maintain (source)?
 2. Clone the repo to `~/.daily-dev/repo/` (see SETUP.md Step 1 for the exact commands per mode)
-3. For each Daily-Dev skill (where `~/.claude/skills/<name>` is a symlink into `~/.agents/skills/` and has a matching directory in `~/.daily-dev/repo/claude/skills/`):
+3. For each Daily-Dev skill (where `~/.claude/skills/<name>` is a symlink into `~/.agents/skills/` and has a matching directory `dd-<name>` in `~/.daily-dev/repo/claude/skills/`):
    - Read the installed file at `~/.claude/skills/<name>/SKILL.md` (resolve symlink first)
-   - Read the upstream version at `~/.daily-dev/repo/claude/skills/<name>/SKILL.md`
+   - Read the upstream version at `~/.daily-dev/repo/claude/skills/dd-<name>/SKILL.md`
    - Note whether the user has customized this skill (contents differ)
 4. Remove old installations: `npx skills remove -g -y <name>` for each Daily-Dev skill
-5. Copy skills from the repo. For customized skills, copy the user's version instead
+5. Copy skills from the repo under their `dd-` names. For customized skills, copy the user's version to `~/.claude/skills/dd-<name>` instead
 6. Initialize `~/.daily-dev/config.json` with `repoMode`, `excludeSkills: []`, and `lastUpdateHead` set to `git -C ~/.daily-dev/repo rev-parse HEAD`
 7. Report migration complete
 
@@ -56,7 +56,7 @@ Example: `jq '. + {claude: {lastUpdateHead, excludeSkills: (.excludeSkills // []
 
 ## Version 4: Allow Daily-Dev Skills Outside Auto Mode
 
-Version 2 removed `Skill(...)` allow entries for every user. Outside auto mode, Claude Code then asks for permission the first time each skill is invoked, which interrupts nested pipelines such as `/finalize`.
+Version 2 removed `Skill(...)` allow entries for every user. Outside auto mode, Claude Code then asks for permission the first time each skill is invoked, which interrupts nested pipelines such as `/dd-finalize`.
 
 **Condition:** At least one installed Daily-Dev skill has no `Skill(<name>)` entry in `permissions.allow` of `~/.claude/settings.json`.
 
@@ -81,3 +81,18 @@ Daily-Dev workflow skills track their steps with `TaskCreate` and `TaskList`. Cl
 1. Read `~/.claude/settings.json` (treat a missing file as `{}`).
 2. Set `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` to `"1"`, creating the `env` object if missing. Keep every other entry and key unchanged, then write the file back.
 3. Tell the user the setting takes effect in new sessions.
+
+## Version 6: Prefix Daily-Dev Skills with `dd-`
+
+Every Daily-Dev skill now carries the `dd-` prefix (for example `/finalize` is now `/dd-finalize`). The update flow detects the folder renames and moves installed skills to the new names. This migration renames the config and permission entries that still use the old names.
+
+**Condition:** `claude.excludeSkills` in `~/.daily-dev/config.json`, or `permissions.allow` in `~/.claude/settings.json`, contains an old skill name `<name>` for which `dd-<name>` exists in the fetched remote's `claude/skills/`.
+
+**Skip if:** No such entry exists.
+
+### Steps
+
+1. List the new skill names from the fetched remote: `git -C ~/.daily-dev/repo ls-tree --name-only <remote>/main claude/skills/`. Each `dd-<name>` maps the old name `<name>` to the new one.
+2. In `~/.daily-dev/config.json`, replace each mapped old name in `claude.excludeSkills` with its `dd-` name. Keep every other key unchanged, then write the file back.
+3. In `~/.claude/settings.json`, replace each `Skill(<name>)` and `Skill(<name> *)` entry in `permissions.allow` whose `<name>` is mapped with `Skill(dd-<name>)` and `Skill(dd-<name> *)`. Keep every other entry and key unchanged, then write the file back.
+4. Tell the user that their own instructions, memory, or custom workflows that invoke Daily-Dev skills by their old names (such as `/finalize`) need updating to the `dd-` names.

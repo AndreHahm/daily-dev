@@ -1,0 +1,20 @@
+# Planning: Direct Mode
+
+Run `$dd-implement`. Direct mode goes straight to implementation; `.daily-dev/plans/` stays untouched.
+
+## Task Tracking
+
+Use `update_plan` to track each phase:
+
+1. Run `$dd-implement` skill
+
+## Phase 1: Run `$dd-implement` Skill
+
+Run the `$dd-implement` skill.
+
+Then update or check the active plan and proceed to any remaining task.
+
+## Rules
+
+- Direct mode applies the change via `$dd-implement` and leaves `.daily-dev/plans/` untouched.
+- If the work turns out to need writing down — unclear scope surfaces, the approach needs surveying first, or context risks being lost across sessions — stop and re-route through plan mode.

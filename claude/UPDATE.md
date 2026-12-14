@@ -19,7 +19,7 @@ git -C ~/.daily-dev/repo fetch <remote>
 
 ### Step 2: Run Migrations
 
-**Current version: 4**
+**Current version: 6**
 
 Read `configVersion` from `~/.daily-dev/config.json`, looking at `claude.configVersion` first and falling back to top-level `configVersion` for legacy installs (default: `0` if missing). Migrations run before any head comparison so legacy users on a current commit still pick up schema migrations.
 
@@ -39,7 +39,7 @@ For each migration where the version number is greater than `configVersion`, in 
 
 After all migrations are processed, set `claude.configVersion` to the current version in `~/.daily-dev/config.json`.
 
-If any migration initialized config and reported completion (e.g., a first-time migration that sets up the repo), stop here. The user can run `/update-daily-dev` again to continue with the normal update flow.
+If any migration initialized config and reported completion (e.g., a first-time migration that sets up the repo), stop here. The user can run `/dd-update-daily-dev` again to continue with the normal update flow.
 
 ### Step 3: Compare State
 
@@ -112,7 +112,7 @@ Renamed:
 
 Modified:
 - /skill-a — Now launches 4 review agents instead of 3, adds clarity review
-- /skill-b — Delegates to /review-code instead of running review inline
+- /skill-b — Delegates to /dd-review-code instead of running review inline
 
 ⚠ Breaking: /old-name renamed to /new-name — update any custom workflows
 
