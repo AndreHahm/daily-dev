@@ -36,7 +36,7 @@ Type-specific investigation strategies. Load the playbook matching the classifie
 
 ## Performance
 
-**First moves**: Establish a baseline measurement (time, memory, CPU). Identify the hot path — what operation is slow?
+**First moves**: Establish a baseline measurement (time, memory, CPU), and measure the unchanged code at least three times to learn the noise: a difference inside that spread is not evidence. Identify the hot path — what operation is slow? A timing explains slowness only when it names what bounds it (CPU, a lock, a connection pool, a network round trip, a rate limit); otherwise the claim is inconclusive.
 
 **Common root causes**: N+1 queries, missing index, unbounded loop, excessive re-rendering, large payload serialization, synchronous blocking on async path, memory leak from unclosed resources.
 
