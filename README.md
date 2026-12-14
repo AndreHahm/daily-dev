@@ -216,6 +216,9 @@ read @.daily-dev/audit.md and /dd-apply-findings  ← follow-up session
 # Resolving PR feedback
 /dd-resolve-pr-comments
 
+# Watching a PR until it is ready
+/dd-watch-pr  ← handles feedback and CI as they arrive for up to 2 hours; your call to merge
+
 # Rebasing a branch
 /dd-rebase  ← stops at conflicts and reports them
 /dd-rebase onto main and resolve the conflicts  ← resolve mode, then runs the tests

@@ -183,6 +183,8 @@ After processing all items, present a summary grouped by source.
 
 **Overall:** list of files modified, plus any pending findings (accepted but not fixed by a commit in this session, for example deferred to a plan) with their source and one-line summary.
 
+Then update or check the active plan and proceed to any remaining task.
+
 ## Rules
 
 - Process inline threads in file order to minimize context switching. Handle review-body and issue-comment findings after inline threads.
