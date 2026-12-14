@@ -209,6 +209,7 @@ SKILL.md serves as an overview that points Claude to detailed materials as neede
 **Practical guidance:**
 - Keep SKILL.md body under 500 lines for optimal performance
 - Split content into separate files when approaching this limit
+- Move content that only some runs need into a reference file loaded only on the branch that needs it, even when the body is well under the limit: the loaded body stays in context for the rest of the session and is resent with every later model call
 - Use the patterns below to organize instructions, code, and resources effectively
 
 A Skill can grow from a single SKILL.md to a directory of bundled content that Claude loads only when needed:
@@ -1023,6 +1024,10 @@ RETRIES = 5  # Why 5?
 ### Make Shell Failures Stop Dependent Commands
 
 Claude Code's shell does not stop at a failing line: in a multi-line command the agent runs, `set -e` does not abort the remaining lines, so a later line acts on the failed result, for example by writing an empty value into a config file. Chain dependent commands with `&&`, or end a command whose failure must stop the block with `|| exit 1`. In bundled scripts, `set -e` holds, but bash turns it off inside command substitution (`x=$(...)`), so a failing command in a loop there continues silently and the script still exits 0. Re-enable it inside the substitution (`x=$(set -e; ...)`, which reaches the assignment when `pipefail` is set) or check the status explicitly. `shopt -s inherit_errexit` is not an option for scripts that must run on macOS, whose bash 3.2 lacks it.
+
+### Choose Python for Scripts That Handle Tool Failures
+
+Write a bundled script in Python when its error policy is more than "abort on any failure": it retries, degrades gracefully when a tool is missing or fails, or must catch some failures and abort on others. Each of these is error-prone in bash: under `set -e`, a failed assignment such as `out=$(curl ...)` exits the script before any retry logic runs unless each such call is wrapped in `if` or followed by `|| rc=$?`; macOS bash 3.2 lacks negative array indexing; and integer division silently truncates. In Python, `subprocess.run(..., check=False)` with an explicit return-code branch, `shutil.which` for a missing tool, ordinary list indexing, and explicit `/` or `//` division avoid these. Bash stays the right choice for scripts where aborting on any failure is the whole error policy, for thin wrappers around a single tool, and for hooks that exit at the first unexpected input.
 
 ### Provide Utility Scripts
 

@@ -6,6 +6,8 @@ Bugs, logic errors, and correctness problems: incorrect control flow, off-by-one
 
 Also audit removed behavior: when the change deletes a line or block, identify the invariant, guard, validation, or cleanup it enforced and confirm the change re-establishes it elsewhere or proves it is no longer needed.
 
+When the change adds a guard that protects a resource (a file, a directory, a record, user-owned content) from one operation that deletes, moves, or overwrites it, find every other code path that deletes, moves, or overwrites the same resource and confirm each one is guarded too, ideally in a shared function they all pass through. Confirm the guard runs before any step that acts on the resource or inspects it in a way that can give a wrong answer, such as an existence check that follows a symbolic link. When the change fixes a reported case, trace that case through the code: if it reaches the resource by an unguarded path, the fix is unverified.
+
 ## Determination Criteria
 
 Flag an issue only when ALL of these hold:
