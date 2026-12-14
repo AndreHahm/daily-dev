@@ -33,6 +33,14 @@ Use `-F` (not `-f`) for owner and repo: only `-F` fills the `{owner}` and `{repo
 
 Drop threads whose `isResolved` is now true. Reviewers or bots such as CodeRabbit may resolve threads after the original fetch, and drafting replies for them is wasted work.
 
+Then check whether the user has an unsubmitted review on this PR. Only its author can see a pending review, so any result is the user's own:
+
+```bash
+gh api --paginate repos/{owner}/{repo}/pulls/<pr_number>/reviews --jq '.[] | select(.state == "PENDING") | .id'
+```
+
+If it prints an id, do not draft or post. A thread reply posted while the user holds a pending review lands in that draft: the call returns a comment id as if it succeeded, but the reviewer sees nothing until the draft is submitted. Tell the user they have an unsubmitted review on this PR that must be submitted or discarded before the replies can be posted, and report that nothing was posted. Skip Steps 3 to 5, then update or check the active plan and proceed to any remaining task. Never submit or discard the review yourself; it holds the user's unsent writing.
+
 ## Step 3: Draft Replies
 
 Use the processed-thread list from conversation context. Each entry has: thread id, file path, line, category (`fix`, `skip`, `answer`, or `clarify`), and per-category payload.
