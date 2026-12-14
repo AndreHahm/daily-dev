@@ -15,7 +15,7 @@ Use `TaskCreate` to create a task for each step:
 2. Run `/dd-survey-patterns` skill
 3. Consult task-specific skills and docs
 4. Escalate product decisions
-5. Deep-dive discussion
+5. Deep-dive discussion and scope check
 6. Draft and write the plan file
 7. Present summary and finalize
 
@@ -100,7 +100,19 @@ Interview the user relentlessly about every aspect of the implementation shape u
 - Walk down each branch of the design tree, resolving dependencies between decisions one-by-one.
 - When the user says "you decide," make the call and explain why.
 - Probe short answers before moving on.
-- When the shape is clear or the user signals readiness, confirm before drafting.
+- When the shape is clear or the user signals readiness, run the Scope Check.
+
+### Scope Check
+
+Before writing anything, play the scope back in your own words, as what you understood rather than the user's answers read back:
+
+- **The problem**: one or two sentences on who has it, what it costs them now, and what is true once it is solved. When the user never said why, give the reason you inferred so they can correct it.
+- **What we're building**: one to three sentences on the shape that emerged.
+- **Call-outs**: one-sentence bullets for what the user has not yet seen stated: bets you made without asking, deferrals the user did not make explicitly, and consequences of combining their answers that they are unlikely to have tracked.
+
+Include only what would change the plan if it were wrong. Leave out file paths, names, and mechanical choices with no real alternative, and omit an empty section. Before playing the scope back, escalate any product decision still open under Step 4's criteria, so the call-outs carry only the remaining bets and no open question sits beside them.
+
+Then use `AskUserQuestion` to offer **Confirm and write the plan** (Recommended) or **Change something**. A change is not a confirmation: fold it in and play the scope back again. Write the plan file only after an explicit confirm.
 
 ## Step 6: Draft and Write the Plan File
 

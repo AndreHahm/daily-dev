@@ -13,7 +13,7 @@ At the start, use `update_plan` to track each step:
 
 1. Capture the vision and pick a slug
 2. Consult task-specific skills and docs
-3. Deep-dive discussion
+3. Deep-dive discussion and scope check
 4. Draft the spec
 5. Resolve open questions
 6. Present and finalize
@@ -91,7 +91,19 @@ Interview the user relentlessly about every aspect of the project until you reac
 - Offer concrete suggestions and trade-off analysis — be a collaborator, not an interviewer
 - For each question, recommend an answer with reasoning
 - Walk down each branch of the design tree, resolving dependencies between decisions one-by-one
-- When all categories have sufficient depth or the user signals readiness, confirm before moving to drafting
+- When all categories have sufficient depth or the user signals readiness, run the Scope Check
+
+### Scope Check
+
+Before writing anything, play the scope back in your own words, as what you understood rather than the user's answers read back:
+
+- **The problem**: one or two sentences on who has it, what it costs them now, and what is true once it is solved. When the user never said why, give the reason you inferred so they can correct it.
+- **What we're building**: one to three sentences on the shape that emerged.
+- **Call-outs**: one-sentence bullets for what the user has not yet seen stated: bets you made without asking, deferrals the user did not make explicitly, and consequences of combining their answers that they are unlikely to have tracked.
+
+Include only what would change the spec if it were wrong. Leave out file paths, names, and mechanical choices with no real alternative, and omit an empty section. Before playing the scope back, resolve a question the user can answer now and that cannot be defaulted. Name a question that needs input not yet available as headed for Open Questions.
+
+Then use `request_user_input` to offer **Confirm and write the spec** (Recommended) or **Change something**. A change is not a confirmation: fold it in and play the scope back again. Write the spec file only after an explicit confirm.
 
 ## Step 4: Draft the Spec
 
