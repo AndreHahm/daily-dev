@@ -27,6 +27,7 @@ Detect the repository state:
 - Default branch: `gh repo view --json defaultBranchRef --jq '.defaultBranchRef.name'`
 - Current branch name, and whether it tracks an upstream
 - Whether a PR already exists for the current branch (`gh pr view`)
+- Whether the current branch is protected: `gh api "repos/{owner}/{repo}/branches/$(jq -rn --arg b '<current-branch>' '$b|@uri')" --jq .protected`, which URL-encodes branch names that contain `/` (treat an error, such as a branch that does not exist on the remote yet, as not protected)
 
 Sample the prevailing workflow from recent default-branch history (`git log --first-parent origin/<default-branch> -n 30 --pretty=%s`): judge whether changes mostly land through pull requests (merge-PR commits or `(#N)`-suffixed squash commits) or are committed directly to the default branch.
 
@@ -40,11 +41,13 @@ Recommend the option that fits this repo by listing it first and labeling it `(R
 
 When the repository root has a version file (`package.json` with a `version`, `Cargo.toml`, `pyproject.toml`, `VERSION`, or `version.txt`) and the staged changes do not already change the version, ask a second question in the same `AskUserQuestion` call: whether to bump the version before committing, with **No** (Recommended) and **Yes** as options.
 
+If the chosen option commits directly to a protected branch, or to the default branch of a repository whose history is PR-based, confirm before going on: use `AskUserQuestion` with **Create a feature branch and a PR instead** (Recommended) and **Commit to `<branch>` anyway**, and say for a protected branch that the push will likely be rejected. Switching to a feature branch changes the choice to the PR option, so Step 2 creates the branch.
+
 If the user declines (chooses the free-form "Other" option or asks to abort), leave the changes staged and do not commit.
 
 ## Step 2: Branch (if Needed)
 
-If the chosen option creates a PR and the current branch is the default branch:
+If the chosen option creates a new PR and the current branch is the default branch or a protected branch:
 
 1. Suggest a branch name based on the changes and use `AskUserQuestion` to confirm or adjust
 2. Create and switch to the new branch: `git checkout -b <branch-name>`
