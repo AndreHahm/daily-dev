@@ -1,0 +1,43 @@
+---
+name: dd-help
+description: "Recommend the next Daily-Dev skill from where the work stands (branch, uncommitted changes, open PR, plans, specs, handoffs) or from a stated goal, tell apart skills that sound alike, and point to fixes for common Daily-Dev problems. Recommends without running any skill. Use when the user asks \"which skill should I use\", \"what should I run next\", \"dd help\", \"what does daily-dev have for X\", or \"which dd skill does X\", or \"how do I use daily-dev\"."
+---
+
+# Daily-Dev Help
+
+Recommend the Daily-Dev skill that fits where the work stands, as one ready-to-run invocation, without running it: many skills launch subagents or other models, so starting one is the user's call.
+
+Optional: the invocation input (the text after the skill name, from the user or a calling skill) holds the user's goal or question.
+
+## Step 1: Read the Skill Catalog
+
+Read the live index rather than relying on memory: `~/.daily-dev/repo/codex/SKILL-INDEX.md` when it exists, otherwise the `description` lines of `~/.agents/skills/dd-*/SKILL.md`. Recommend only skills installed in `~/.agents/skills/`; for a skill listed in the index but not installed, name it and say it needs installing first (for an excluded skill, remove it from `codex.excludeSkills` in `~/.daily-dev/config.json` and run `$dd-update-daily-dev`).
+
+## Step 2: Read Where the Work Stands
+
+Skip this step when the question is only about what a skill does or how two skills differ.
+
+Run these read-only checks:
+
+- the current branch, the default branch, and uncommitted changes (`git status --short`);
+- the open PR for the branch (`gh pr list --head <branch> --state open --json number,url,reviewDecision`); a failing call means the PR state is unknown, not that there is no PR;
+- for an open PR, its checks (`gh pr checks <N>`, which exits 8 while checks are pending and non-zero when one fails, so read its output rather than its exit code) and its recent comments and reviews (`gh pr view <N> --json comments,reviews`);
+- the newest handoff in `.daily-dev/handoff/`, the `status:` frontmatter of each plan in `.daily-dev/plans/`, the specs in `.daily-dev/specs/`, which shells in `.daily-dev/shells/` have no plan of the same name, and whether `.daily-dev/improvements.md` has entries.
+
+## Step 3: Recommend
+
+Read [references/state-map.md](references/state-map.md). Match the question against it:
+
+- **A next-step question:** place the work with the "Where the Work Stands" table.
+- **A capability question:** find the skill in the catalog whose description covers it, and use the "Skills That Sound Alike" table when two could fit.
+- **A problem:** use the "Troubleshooting" table.
+
+Answer with:
+
+1. The recommended invocation, ready to paste, with the user's goal filled in, for example `$dd-planning add rate limiting to the upload endpoint`.
+2. One sentence on why it fits, naming the state that decided it.
+3. At most two alternatives, each with the condition under which it fits better.
+
+When no Daily-Dev skill fits, say so plainly rather than stretching one. Do not run the recommended skill; when the user asks for it, invoke it as a new request.
+
+Then update or check the active plan and proceed to any remaining task.
