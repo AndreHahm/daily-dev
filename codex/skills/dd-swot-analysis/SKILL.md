@@ -17,11 +17,11 @@ At the start, use `update_plan` to track each phase:
 
 ## Step 1: Scope and Baseline
 
-`$ARGUMENTS` may carry paths to analyze, a baseline, and focus areas. Treat an input as the baseline when the user names it as one ("against", "compared to", "baseline"); treat other paths as scope.
+The invocation input (the text after the skill name, from the user or a calling skill) may carry paths to analyze, a baseline, and focus areas. Treat an input as the baseline when the user names it as one ("against", "compared to", "baseline"); treat other paths as scope.
 
 **Scope:**
 
-- If `$ARGUMENTS` specifies paths, use those directly (skip the question).
+- If the invocation input specifies paths, use those directly (skip the question).
 - If you are a sub-agent and no paths were passed, analyze the entire codebase without asking: `request_user_input` is not available to sub-agents.
 - Otherwise, use `request_user_input` to confirm scope:
   - **Entire codebase** — analyze everything
@@ -29,7 +29,7 @@ At the start, use `update_plan` to track each phase:
 
 Once scope is determined, glob for files in the selected scope. Exclude generated and vendored directories (`node_modules/`, `dist/`, `build/`, `vendor/`, `__pycache__/`, `.build/`, `DerivedData/`, `target/`, `.tox/`, and others appropriate to the project). Build a file manifest grouped by top-level directory. Include configuration, CI, and documentation files alongside source: several dimensions depend on them.
 
-**Baseline:** A baseline is an expected target state the user supplies: a standard, checklist, requirements document, architecture decision, or target architecture, given inline or as a path. Look for one in `$ARGUMENTS` and the conversation; do not prompt for one. When a baseline exists, read it in full. When the user named a baseline that cannot be found, record that in the report's scope section and continue without the gap analysis.
+**Baseline:** A baseline is an expected target state the user supplies: a standard, checklist, requirements document, architecture decision, or target architecture, given inline or as a path. Look for one in the invocation input and the conversation; do not prompt for one. When a baseline exists, read it in full. When the user named a baseline that cannot be found, record that in the report's scope section and continue without the gap analysis.
 
 **Focus areas:** Record any focus areas or constraints the user gave. Pass them to every agent.
 

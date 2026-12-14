@@ -7,7 +7,7 @@ description: "Upgrade project dependencies with breaking change research for maj
 
 Upgrade project dependencies, researching breaking changes for major version updates.
 
-Optional filter: `$ARGUMENTS` (e.g., `react`, `Alamofire`, `serde tokio`)
+Optional filter: the invocation input (the text after the skill name, from the user or a calling skill), for example `react`, `Alamofire`, `serde tokio`
 
 ## Task Tracking
 

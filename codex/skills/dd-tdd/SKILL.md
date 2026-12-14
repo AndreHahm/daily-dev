@@ -7,7 +7,7 @@ description: "Build a feature or fix a bug test-first with a red-green-refactor 
 
 Build the change one behavior at a time: write one failing test, make it pass with minimal code, repeat, and refactor only on green. Tests verify behavior through public interfaces, so they survive internal refactors.
 
-Optional: `$ARGUMENTS` contains the feature or bug to build test-first.
+Optional: the invocation input (the text after the skill name, from the user or a calling skill) contains the feature or bug to build test-first.
 
 Work in vertical slices. Writing all tests first and then all the code (horizontal slicing) produces tests of imagined behavior that check the shape of things rather than what the code does:
 

@@ -70,3 +70,4 @@ When porting a Codex skill into this edition, translate Codex terms to Claude Co
 | `~/.agents/skills` | `~/.claude/skills` |
 | `AGENTS.md` (Codex project instructions) | `CLAUDE.md` |
 | `$skill-name` invocation | `/skill-name` invocation |
+| "the invocation input" | `$ARGUMENTS` (Claude Code substitutes it in skill bodies; Codex does not) |

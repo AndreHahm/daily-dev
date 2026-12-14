@@ -7,7 +7,7 @@ description: "File findings as GitHub issues: gather them from an audit, the imp
 
 Turn findings into GitHub issues for the current repository. Issues are visible to everyone with access to the repository, so nothing is created without the user's confirmation, and drafts never contain secrets, credentials, or details from outside the repository.
 
-Optional: `$ARGUMENTS` names the source (a file path, "audit", "improvements", or "suggested features") or selects findings.
+Optional: the invocation input (the text after the skill name, from the user or a calling skill) names the source (a file path, "audit", "improvements", or "suggested features") or selects findings.
 
 ## Task Tracking
 
@@ -25,7 +25,7 @@ At the start, use `update_plan` to track each step:
 
 Take the findings from the first source that applies:
 
-1. The source or findings named in `$ARGUMENTS`
+1. The source or findings named in the invocation input
 2. Findings in the conversation, such as review results or an analysis the user just discussed
 3. The local working files: `.daily-dev/audit.md`, `.daily-dev/improvements.md`, and a suggested-features list in the conversation or in `.daily-dev/`. When more than one exists, use `request_user_input` to ask which to file.
 

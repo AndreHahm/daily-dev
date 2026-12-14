@@ -7,7 +7,7 @@ description: "Systematically investigate bugs, test failures, build errors, perf
 
 Systematic methodology for finding the root cause of bugs, failures, and unexpected behavior. Cycle through characterize-isolate-hypothesize-test steps, with oracle escalation for hard problems. Diagnose the root cause — do not apply fixes.
 
-Optional: `$ARGUMENTS` contains the problem description or error message.
+Optional: the invocation input (the text after the skill name, from the user or a calling skill) contains the problem description or error message.
 
 ## Step 1: Characterize
 

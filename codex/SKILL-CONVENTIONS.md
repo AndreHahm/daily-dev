@@ -84,3 +84,4 @@ Use Codex vocabulary in `codex/skills/`:
 | `~/.claude/skills` | `~/.agents/skills` |
 | `CLAUDE.md` | `AGENTS.md` for Codex-facing project instructions |
 | `/skill-name` invocation | `$skill-name` invocation |
+| `$ARGUMENTS` in a skill body | "the invocation input (the text after the skill name, from the user or a calling skill)". Codex injects SKILL.md bodies verbatim and leaves `$ARGUMENTS` unsubstituted (verified with codex-cli 0.173.0 on 2026-12-14: the session log showed the literal token). |
