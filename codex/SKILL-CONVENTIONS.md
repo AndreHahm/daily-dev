@@ -45,7 +45,7 @@ Quick reference for the Codex CLI harness. The prescriptive rules above derive f
 
 **Sandbox modes:** `read-only`, `workspace-write`, `danger-full-access`. Bypass flag is `--dangerously-bypass-approvals-and-sandbox` (alias `--yolo`).
 
-**Approval policies:** `untrusted`, `on-request`, `never`, `granular`. Default is `on-request`; `on-failure` is accepted as an alias of `on-request`.
+**Approval policies:** `on-request` (default) and `never`, both also available as `--ask-for-approval`; `on-failure` is accepted as an alias of `on-request`. `granular` is configured in `config.toml` with per-category settings, not as a plain string. `untrusted` is no longer supported: Codex rejects it with an error.
 
 **Skill discovery:**
 
