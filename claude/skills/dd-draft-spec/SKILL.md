@@ -88,6 +88,7 @@ Interview the user relentlessly about every aspect of the project until you reac
 - When the user gives a short answer, probe deeper before moving on
 - When a requirement's necessity is unclear, ask **Why?**: challenge whether it is actually needed now, and drop it or defer it to MVP Scope when it is not (YAGNI)
 - When a simpler approach looks viable for a requirement, ask **Simpler?**: check whether it meets the same need, and prefer it when it does (KISS)
+- When challenging an answer, aim for the user's own precise statement of the point: quote their words back rather than paraphrasing, ask the sharper question without labeling their answer, and offer no recommended answer, since the reply should be theirs (they answer through "Other"). Repo evidence shows what exists, not what the user wants or means, so use it to sharpen a challenge ("the README says X; you said Y"), never to answer it for them. The challenge is done when the user states the point in one sentence; after two rounds without that, keep their answer as given and name your remaining concern as a call-out in the Scope Check
 - Offer concrete suggestions and trade-off analysis — be a collaborator, not an interviewer
 - For each question, recommend an answer with reasoning
 - Walk down each branch of the design tree, resolving dependencies between decisions one-by-one

@@ -27,7 +27,7 @@ Use the first source that exists:
 
 When the user asks for issue themes, use the repository's GitHub issues instead, clustered into themes (see Issue Themes below).
 
-State which source you are using. Also record any product goals, constraints, release horizon, or capacity the user gave in `$ARGUMENTS` or the conversation; they shape the ranking.
+State which source you are using. Also record any product goals, constraints, release horizon, or capacity the user gave in `$ARGUMENTS` or the conversation; they shape the ranking. When the repository root has a strategy or product document (such as `STRATEGY.md`, `PRODUCT.md`, or `VISION.md`), read it for its focus areas, boundaries, and success measures, and record those as goals and constraints too; what the user states in this session wins over the document.
 
 If no source exists, present this message: "No findings to build a backlog from. Run `/dd-swot-analysis` (or `/dd-audit`) first, then run `/dd-suggest-features` again, or ask it for issue themes to build the backlog from the repository's GitHub issues." Mark the remaining tasks completed without running them. Then use the TaskList tool and proceed to any remaining task.
 
@@ -75,7 +75,7 @@ Output the backlog as text using this template:
 - **Source:** <file or conversation>
 - **Main risks:** <top weaknesses, threats, and gaps, with IDs>
 - **Main opportunities:** <with IDs>
-- **Goals and constraints:** <as given, or "None stated">
+- **Goals and constraints:** <as given, with the document they come from, or "None stated">
 - **Notes:** <source caveats such as issues fetched and dropped, a fetch limit reached, or a verification that was not independent; or "None">
 
 ## Features
@@ -151,4 +151,4 @@ Then use the TaskList tool and proceed to any remaining task.
 ## Rules
 
 - Every backlog item traces to at least one source finding. Drop ideas that do not.
-- Steps 1-3 do not modify source code, stage files, or commit. `.daily-dev/` files are local working files; keep references to them out of source code and out of acceptance criteria that describe code.
+- Steps 1-3 create or modify no repository files outside `.daily-dev/`, stage files, or commit. `.daily-dev/` files are local working files; keep references to them out of source code and out of acceptance criteria that describe code.
