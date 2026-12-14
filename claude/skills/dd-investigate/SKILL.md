@@ -25,7 +25,7 @@ Gather the symptom and establish what is actually happening:
 | Slow response / high CPU / memory growth | Performance |
 | "It does X instead of Y" / no error | Unexpected behavior |
 
-3. **Establish reproduction** — run the failing command, test, or operation. If the problem cannot be reproduced (intermittent, environment-specific), document the constraints and proceed with historical evidence.
+3. **Establish reproduction** — run a named, repeatable check (a test, script, request, or CLI call) and see it fail on the exact symptom. An error somewhere nearby does not count, and neither does reading the code and seeing the problem. If no such check can be built (intermittent, environment-specific), record "cannot reproduce" with what was tried and what is missing, then proceed with historical evidence; a root cause found this way is at most "likely", never "confirmed". For an intermittent failure, run the check several times: a check that fails at a measured rate counts as reproduction. Then compare passing and failing runs one variable at a time.
 
 Record the exact reproduction command and its output for verification. For intermittent or long-running reproductions, use the Monitor tool to tail logs filtered for relevant signals (errors, stack traces, specific identifiers) so failures surface live while you work.
 
@@ -53,7 +53,9 @@ If a known-good state exists (e.g., "this worked yesterday"), consider `git bise
 
 ## Step 3: Hypothesize
 
-Generate 2-4 hypotheses ranked by likelihood. Each hypothesis must be **falsifiable** — specify what evidence would confirm or refute it.
+First list the beliefs your understanding rests on (for example, "the config loads before this runs" or "the caller never passes null") and mark each verified or assumed. Check an assumed belief before building a hypothesis on it; many refuted hypotheses were tested against a wrong assumption.
+
+Generate 2-4 hypotheses ranked by likelihood. Each hypothesis must be **falsifiable** — specify what evidence would confirm or refute it. The confirming evidence must be something not yet examined, such as another code path or scenario; a condition that only restates the hypothesis cannot fail.
 
 Format:
 
@@ -91,6 +93,8 @@ Verify each hypothesis with minimal, targeted actions:
 | Check dependency version | Bash (`npm ls`, `pip3 show`, etc.) |
 | Inspect runtime state | Bash (add temporary logging, run, check output) |
 
+Tag every temporary logging line with one shared marker, and before writing the report, remove them all and confirm with a search for the marker that none is left.
+
 Record each result:
 
 | Hypothesis | Verdict | Evidence |
@@ -110,12 +114,20 @@ If all hypotheses are refuted or inconclusive:
 
 ## Escalation
 
-After 2 failed hypothesis cycles, offer escalation to `/dd-consult-oracle` via `AskUserQuestion`:
+After 2 failed hypothesis cycles, first diagnose why the hypotheses failed, and put that diagnosis in the escalation:
+
+- **Hypotheses spread across subsystems:** the problem is likely a design issue, not a local bug. Recommend planning the redesign instead of more debugging.
+- **The evidence contradicts itself:** the mental model is wrong. Re-read the failing path from the start without the earlier assumptions.
+- **It works locally but fails elsewhere (CI, another machine):** compare the environments before the code.
+- **A fix worked although its prediction was wrong:** only the symptom was fixed; the cause is still open.
+
+Then offer escalation to `/dd-consult-oracle` via `AskUserQuestion`:
 
 ```
 Investigation stalled after [N] hypothesis cycles.
 
 Tested: [summary of hypotheses and evidence]
+Why they failed: [diagnosis from the list above]
 Remaining unknowns: [what is still unclear]
 
 Escalate to Oracle? (consults external model with full context)
@@ -132,12 +144,15 @@ Investigation Report:
 
 Problem: [one-line description]
 Type: [runtime error | test failure | build failure | type error | performance | unexpected behavior]
-Root cause: [confirmed cause, or "unresolved" with best hypothesis]
+Root cause: [confirmed cause, "likely" cause when the problem could not be reproduced, or "unresolved" with best hypothesis]
+Causal chain: [trigger → each step with file:line → symptom]
 
 Evidence:
 - [what confirmed the root cause]
 
 Suggested fix: [description of what to change, or "needs further investigation"]
+Other affected sites: [other code making the same root-cause mistake, with file:line, or "none found"]
+Recommended test: [the existing test that owns this behavior, or where a new one belongs; what it catches; why existing tests missed the bug]
 Reproduction command: [command to verify the fix once applied]
 
 Hypotheses tested:
@@ -146,6 +161,8 @@ Hypotheses tested:
 
 Escalation: [none | oracle]
 ```
+
+Mark the root cause "confirmed" only when the reproduction from Step 1 failed on the exact symptom and the causal chain has no gap: every step names its file:line, and no step reads like "somehow X leads to Y". Otherwise it is "likely" or "unresolved". A likely root cause still counts as identified: give its suggested fix as for a confirmed one, and say what would confirm it. Before concluding, search for other code that makes the same mistake (the same construct or the same wrong assumption) so the fix can cover every site; when three or more sites share it, suggest a structural fix, such as one shared helper or a type that cannot hold the bad state.
 
 Then use the TaskList tool and proceed to any remaining task.
 
