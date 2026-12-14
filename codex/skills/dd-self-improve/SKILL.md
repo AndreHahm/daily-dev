@@ -74,7 +74,7 @@ Keep only lessons that are:
 - **Stable** — likely to remain true across future sessions
 - **Non-obvious** — Codex would not already know this
 - **Actionable** — can be expressed as a rule or instruction
-- **Not already documented** — absent from the files read in Step 1. A lesson documented only in an unrelated subtree's AGENTS.md still counts as undocumented for the subtree it actually applies to.
+- **Not already documented** — absent from the files read in Step 1. A lesson documented only in an unrelated subtree's AGENTS.md still counts as undocumented for the subtree it actually applies to. A lesson that came back although a note already covers it is not "already documented": the note failed to prevent it. Keep it, and give it a stronger form in Step 4.
 - **Still a concern** — the issue is not already fixed by changes made in this session. If a bug was found and fixed, or a missing feature was added, future sessions will see the corrected code — they don't need a reminder about the old problem. **Exception: successful workflows and procedures are not "resolved" — they're skill candidates precisely because they worked and will need to be repeated.**
 
 Discard anything session-specific, speculative, one-off, or already resolved by code changes in this session (but not successful workflows — see exception above). If no lessons survive filtering, tell the user, call `update_plan` with a shortened step list that omits the remaining steps, then update or check the active plan and proceed to any remaining task.
@@ -106,6 +106,14 @@ Assign each surviving lesson to exactly one destination.
 | Knowledge/Research | Information discovery, schema definitions | Knowledge base, research process |
 | Orchestrated workflow | Stateful multi-step procedures | Process ticket, process income |
 
+**Choose the cheapest form that works.** Before writing new text for a lesson, check the cheaper forms in this order:
+
+1. **Remove or correct an existing instruction** that caused or allowed the problem. Stale or contradicting guidance is often the cause, and fixing it adds nothing to read.
+2. **Enforce it with a check the project already runs**, such as a test, a lint rule, or a hook. That is a code change, so route it to Project improvements via `$dd-note-improvement`, and add at most a one-line pointer elsewhere. This form is for lessons about the project's code and tooling; a skill correction stays with the skill under the skill-first rule, where form 1 still comes first.
+3. **Add text** at the destination from the table above.
+
+When a lesson recurred despite an existing note, do not add a second note next to it. Rewrite the note so it states the condition it missed, or move to form 2.
+
 **Splitting heuristic:** When a session creates scripts or multi-step procedures, split the lesson: a brief pointer goes to AGENTS.md (script names, purpose), and the full workflow goes to a skill. Don't collapse them into a single AGENTS.md entry.
 
 **Tiebreakers (in priority order):**
@@ -129,7 +137,7 @@ Output a table as text before making any changes:
 | 4 | User prefers short commit msgs | Auto memory | Append to MEMORY.md |
 ```
 
-For each lesson, show: concise summary, target file/skill, and whether it's an append, update-in-place, or new creation.
+For each lesson, show: concise summary, target file/skill, and whether it's an append, update-in-place, removal, or new creation.
 
 Then use `request_user_input` with these options: **Approve** or **Reject**. On Reject, make no changes, call `update_plan` with a shortened step list that omits the remaining steps, then update or check the active plan and proceed to any remaining task.
 
