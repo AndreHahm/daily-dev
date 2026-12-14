@@ -1,11 +1,11 @@
 ---
 name: dd-simplify-code
-description: "Run a multi-agent review of changed files for reuse, quality, efficiency, clarity, and altitude issues followed by automated fixes. Use when the user asks to \"simplify code\", \"review changed code\", \"check for code reuse\", \"review code quality\", \"review efficiency\", \"simplify changes\", \"clean up code\", \"refactor changes\", or \"run simplify\"."
+description: "Run a multi-agent review of changed files for reuse, quality, efficiency, clarity, altitude, and test-value issues followed by verified fixes. Use when the user asks to \"simplify code\", \"review changed code\", \"check for code reuse\", \"review code quality\", \"review efficiency\", \"simplify changes\", \"clean up code\", \"refactor changes\", \"prune tests\", \"review test value\", \"remove redundant tests\", or \"run simplify\"."
 ---
 
 # Simplify Code
 
-Review code for reuse, quality, efficiency, clarity, and altitude issues, then fix them.
+Review code for reuse, quality, efficiency, clarity, altitude, and test-value issues, then fix them and verify the fixes.
 
 ## Step 1: Determine the Scope
 
@@ -15,9 +15,9 @@ Determine what to review:
 - If a **file list or directory** was provided, review those files directly (read the full files, not a diff).
 - If **neither** was provided, determine the appropriate diff command (e.g., `git diff`, `git diff --cached`, `git diff HEAD`) based on the current git state. If there are no git changes, review the most recently modified files mentioned in the conversation.
 
-## Step 2: Launch Five Review Agents in Parallel
+## Step 2: Launch the Review Agents in Parallel
 
-Launch all five agents below in a single assistant message so they run concurrently. Pass the scope from Step 1 to each agent.
+Launch the agents below in a single assistant message so they run concurrently. Pass the scope from Step 1 to each agent.
 
 ### Agent 1: Code Reuse Review
 
@@ -71,10 +71,32 @@ Review the same changes for whether each is implemented at the right depth:
 2. **Shallow fix at the symptom**: a change applied at one call site that the same shape will require again at the next similar site. Prefer addressing the shared root.
 3. **Wrong layer**: logic placed in a caller, wrapper, or leaf when it belongs in the shared layer all paths flow through, or pushed into shared infrastructure when it is specific to one caller.
 
+### Agent 6: Test-Value Review
+
+Launch this agent only when the scope contains test files. Review the tests in scope for ones that cost upkeep without protecting anything:
+
+1. **Tests that cannot fail**: the expected value is computed by the code under test, a mock supplies the answer being asserted, or nothing the test asserts could break
+2. **Implementation-coupled tests**: assertions on private details, call counts, or internal structure that break under a refactor that keeps behavior
+3. **Duplicate coverage**: the same behavior asserted again at another layer with nothing new checked
+4. **Test-only production seams**: a parameter, flag, or export added to production code only so a test can reach it
+5. **Restated inventories**: a test that repeats a list from the code (every enum value, every config key) and changes only when the list does
+
+For each test proposed for deletion, name the remaining test that covers the same ground.
+
 ## Step 3: Fix Issues
 
-Wait for all five agents to complete. Aggregate their findings, then apply each fix directly, skipping false positives.
+Wait for all agents to complete and aggregate their findings, skipping false positives. Before editing anything, run the checks Step 4 uses and note what already fails, so Step 4 can tell new failures from old ones. Then apply each fix directly.
 
-When done, briefly summarize what was fixed (or confirm the code was already clean).
+Apply a fix only when it keeps the behavior a caller or user can observe (returned values, raised errors that callers handle, persisted or sent data, the order of effects others depend on), and skip it when that cannot be established. Treat a defensive check as live unless every path to it is shown to be already validated; that it never fires in the code in scope does not count, and validation at a trust boundary is the usual case. Keep the signature and behavior of an exported interface that existed before the reviewed change, even when no caller is visible; an export the reviewed change added may change or go.
+
+Delete a test only when its finding names a remaining test that asserts the same behavior through the same or a more public interface, and the test passed in the check run before any fix. A test that already fails may be catching a real defect, so report it instead.
+
+## Step 4: Verify the Fixes
+
+Skip this step when Step 3 changed nothing. Otherwise run whichever of the project's typecheck, linter, and tests are configured, with the tests matched to what changed: the tests for the touched files when the fixes are local, the full suite when a fix touches shared code. Take the commands from the project instructions, package scripts, or build files, and name any check the project does not have.
+
+For a failure the fixes introduced, fix the cause or undo the edit responsible. Undo only your own edit and leave the user's uncommitted changes intact; never restore a file from git to do it. Never weaken or delete a test to get a check passing. Report failures that were already present before the fixes as pre-existing.
+
+When done, briefly summarize what was fixed, what was undone and why, and which checks ran (or confirm the code was already clean).
 
 Then update or check the active plan and proceed to any remaining task.
