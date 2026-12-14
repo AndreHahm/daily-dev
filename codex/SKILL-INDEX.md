@@ -60,7 +60,7 @@ Full listing of skills in the Codex edition of Daily-Dev, grouped by category. S
 | [`$dd-review-dependencies`](skills/dd-review-dependencies/SKILL.md) | Detect outdated or vulnerable dependencies | |
 | [`$dd-update-dependencies`](skills/dd-update-dependencies/SKILL.md) | Smart dependency upgrades with breaking change research | [`$dd-review-dependencies`](skills/dd-review-dependencies/SKILL.md) |
 | [`$dd-review-tooling`](skills/dd-review-tooling/SKILL.md) | Detect dev tooling gaps across linters, formatters, hooks, test runners, and CI/CD | |
-| [`$dd-review-agentic-setup`](skills/dd-review-agentic-setup/SKILL.md) | Detect agentic coding infrastructure: CLAUDE.md, AGENTS.md, skills, MCP, hooks, cross-tool compatibility | |
+| [`$dd-review-agentic-setup`](skills/dd-review-agentic-setup/SKILL.md) | Detect agentic coding infrastructure: CLAUDE.md, AGENTS.md, skills, MCP, hooks, permissions, cross-tool compatibility | |
 
 ## Findings
 

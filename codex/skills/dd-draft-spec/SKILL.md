@@ -161,6 +161,7 @@ State decisions, not options. Where a decision was deferred, move it to Open Que
 - Use concrete details from the discussion, not vague generalizations.
 - Every Design element must trace to at least one requirement. If a design element has no requirement to justify it, either add the requirement or drop the element.
 - Every specified component (data model entity, API endpoint, utility, service) must trace to a consumer in the spec. If a component exists only to "support future work," either spec the future work as a requirement or defer the component.
+- Keep the spec mutually exclusive and collectively exhaustive. Together, the requirements must cover every part of the Overview's goal, with no gaps; add a requirement or narrow the Overview where they do not. Requirements, Design sections, and components must not overlap: each behavior is specified in one place, so merge or split entries that describe the same thing twice.
 - Where the user deferred a decision, capture it in Open Questions.
 - Where recommendations were accepted, state them in Design with brief rationale.
 
