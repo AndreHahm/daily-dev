@@ -37,6 +37,7 @@ Plans with `status: done` are finished; skip them.
 | Someone to keep a PR moving until ready | `/dd-watch-pr` | `/dd-resolve-pr-comments`, a single round |
 | To know whether something is outdated or vulnerable | `/dd-review-dependencies` | `/dd-update-dependencies`, which upgrades |
 | To decide whether to adopt X, or whether a CVE reaches them | `/dd-assess-adoption` | `/dd-review-dependencies`, which lists vulnerable packages without judging whether they reach the project |
+| To improve a number a command measures (time, size, memory, pass rate) | `/dd-optimize` | `/dd-investigate`, which diagnoses why something is slow without trying changes |
 | To find out why something fails | `/dd-investigate` | `/dd-explain-this`, which explains without diagnosing |
 | To try competing options for how something should look or work before building it | `/dd-prototype` | `/dd-preview`, which runs an already-built change, or `/dd-idea-refinement`, which decides what to build |
 | To learn a change deeply | `/dd-understand-change` | `/dd-explain-this`, a one-off explanation |
