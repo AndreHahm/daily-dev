@@ -36,6 +36,8 @@ Run [`/dd-update-daily-dev`](claude/skills/dd-update-daily-dev/SKILL.md) (Claude
 
 If something seems off, run [`/dd-check-daily-dev`](claude/skills/dd-check-daily-dev/SKILL.md) (Claude Code) or [`$dd-check-daily-dev`](codex/skills/dd-check-daily-dev/SKILL.md) (Codex). It checks prerequisites, the local repo, pending migrations, installed skills, settings, and optional hooks, reports what is wrong, and offers to fix it.
 
+To remove Daily-Dev, ask the agent to follow the Uninstall section of [`claude/SETUP.md`](claude/SETUP.md#uninstall) or [`codex/SETUP.md`](codex/SETUP.md#uninstall). It removes only what Daily-Dev installed and leaves your own settings and project `.daily-dev/` folders alone. Maintainers working in `~/.daily-dev/repo` can link the skills instead of copying them during setup, so their edits take effect without an update.
+
 ## Editions
 
 ```text

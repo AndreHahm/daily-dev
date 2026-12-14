@@ -83,6 +83,8 @@ done
 
 Many skills depend on each other, so installing only a subset will leave gaps in pipelines like `/dd-finalize`.
 
+**Maintainers (fork or source mode):** to work on Daily-Dev itself, link the skills instead of copying them, so edits in `~/.daily-dev/repo` take effect in the next session without an update. Use `AskUserQuestion` to offer **Copy** (Recommended) and **Link**. For **Link**, first clear any copies from an earlier install, because `ln` would otherwise create the link inside the existing folder: compare each copied skill with the repo (`diff -rq`), ask about any skill the user customized, and move the copies to the system trash. Then run the loop above with `ln -sfn "$skill" ~/.claude/skills/"$name"` in place of the `cp` line, and set `claude.linkSkills` to `true` in `~/.daily-dev/config.json` (Initialize Config below). Linked skills cannot carry local customizations apart from the repo's own working tree.
+
 Verify installation by confirming the skill directories exist in `~/.claude/skills/`.
 
 ### Allow Skills Outside Auto Mode
@@ -114,6 +116,7 @@ mkdir -p ~/.daily-dev
 Set:
 - `repoMode` (top-level) to `"clone"`, `"fork"`, or `"source"` based on the user's choice
 - `claude.excludeSkills` to the exclusion list
+- `claude.linkSkills` to `true` if the user chose to link the skills
 - `claude.lastUpdateHead` to the current HEAD: `git -C ~/.daily-dev/repo rev-parse HEAD`
 - `claude.configVersion` to the highest version number in `~/.daily-dev/repo/claude/MIGRATION.md`
 
@@ -366,3 +369,31 @@ Present the user with a summary of how to get started:
 7. **Artifacts:** Plans, specs, shells, audit reports, and improvements live under `.daily-dev/`.
 8. **Updating:** Run `/dd-update-daily-dev` to update all skills from the local repo with conflict detection and changelog.
 9. **Browser and UI testing:** For web app testing, enable the `claude-in-chrome` MCP via `/mcp` or start Claude Code with `--chrome`. For native app testing on macOS, enable the `computer-use` MCP via `/mcp`. Both are per-project settings. See [Browser and UI Testing](../README.md#browser-and-ui-testing) for details.
+
+## Uninstall
+
+Remove the Claude edition of Daily-Dev when the user asks for it. This is not part of setup's task list. Confirm the plan with `AskUserQuestion` before removing anything, and prefer the system trash (`gio trash` on Linux, `trash` on macOS where installed) over `rm -rf` so mistakes can be undone. Never touch the `.daily-dev/` folders inside the user's projects; they hold the user's plans and notes.
+
+1. **Skills:** for each name in `~/.daily-dev/repo/claude/skills/`, remove `~/.claude/skills/<name>` (a folder, or a link in link mode). Before removing a copied folder, compare it with the repo (`diff -rq`) and ask about any skill the user customized.
+2. **Hooks:** remove every hook registration that points into `~/.daily-dev/hooks/claude/`, dropping groups and events that end up empty, then remove that folder:
+
+   ```bash
+   s=~/.claude/settings.json
+   jq --arg p "$HOME/.daily-dev/hooks/claude/" 'if .hooks then .hooks |= (map_values(map(.hooks |= map(select((.command // "") | startswith($p) | not))) | map(select(.hooks | length > 0))) | with_entries(select(.value | length > 0))) else . end' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
+   ```
+
+3. **Managed permission rules:** remove the rules Daily-Dev recorded as managed, and only those:
+
+   ```bash
+   s=~/.claude/settings.json; cfg=~/.daily-dev/config.json
+   jq --slurpfile c "$cfg" '
+     ($c[0].claude.secretProtection.managedDeny // []) as $sd | ($c[0].claude.permissionPresets.managed // {}) as $pm
+     | def drop(k; managed): if .permissions[k] then .permissions[k] |= map(select(. as $r | managed | index($r) | not)) else . end;
+     drop("deny"; $sd + ($pm.deny // [])) | drop("allow"; $pm.allow // []) | drop("ask"; $pm.ask // [])' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
+   ```
+
+4. **Instructions:** remove the `~/.claude/CLAUDE.md` sections whose headings match the `##` sections of `~/.daily-dev/repo/claude/ADDITIONS.md`, after showing them to the user.
+5. **Shared settings:** ask before removing `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` and the `Skill(dd-...)` entries in `permissions.allow`; other tools may rely on the first.
+6. **Daily-Dev home:** if `~/.daily-dev/config.json` still has a `codex` object, the Codex edition is installed: remove only the `claude` object from the config. Otherwise ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups).
+7. Tell the user what was removed, and that the `.daily-dev` entry in the global gitignore was left in place because project folders may still exist.
+

@@ -30,7 +30,7 @@ For Codex skill conventions, see [`codex/SKILL-CONVENTIONS.md`](codex/SKILL-CONV
 
 ## Key Files
 
-- `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `codex.{excludeSkills, lastUpdateHead, configVersion, secretProtection, taskContinuation}`; the parallel `claude.*` object is present when the Claude edition is also installed.
+- `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `codex.{excludeSkills, lastUpdateHead, configVersion, secretProtection, taskContinuation, linkSkills}`; the parallel `claude.*` object is present when the Claude edition is also installed.
 - `~/.daily-dev/repo/` — Local clone or fork of the daily-dev repo (skill source for install/update)
 - `~/.agents/skills/` — Installed Codex skills
 - `~/.daily-dev/hooks/codex/` — Installed hook scripts, registered in `~/.codex/hooks.json` when the user enables secret protection or task continuation
