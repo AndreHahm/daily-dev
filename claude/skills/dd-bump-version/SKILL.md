@@ -1,0 +1,60 @@
+---
+name: dd-bump-version
+description: "Bump the project version: find the version files, propose a semantic version from the changes since the last release, update the files, and move the changelog's Unreleased entries under the new version. Does not commit or tag. Use when the user asks to \"bump the version\", \"bump version\", \"release a new version\", \"prepare a release\", \"cut a release\", or \"set the version to <x.y.z>\"."
+---
+
+# Bump Version
+
+Bump the project's version for a release. The result is a set of uncommitted file changes; committing, tagging, and publishing stay with the user or a shipping workflow.
+
+Optional: `$ARGUMENTS` names a bump level (`major`, `minor`, `patch`) or an exact version.
+
+## Task Tracking
+
+At the start, use `TaskCreate` to create a task for each step:
+
+1. Find the version files
+2. Choose the new version
+3. Run `/dd-changelog-rules` skill
+4. Update the files
+5. Report
+
+## Step 1: Find the Version Files
+
+Look in the repository root (`git rev-parse --show-toplevel`) and in any workspace packages the root manifest lists for files that hold the project's version:
+
+- `package.json` (`version`), with its lock file (`package-lock.json`, `pnpm-lock.yaml`, or `yarn.lock`)
+- `Cargo.toml` (`[package] version` or `[workspace.package] version`), with `Cargo.lock`
+- `pyproject.toml` (`[project] version` or `[tool.poetry] version`), or a `__version__` the build configuration points at
+- A plain `VERSION` or `version.txt` file
+- Any other version location the project's docs or agent instructions name
+
+If none exists, tell the user there is nothing to bump, mark the remaining tasks deleted with `TaskUpdate`, and skip to the TaskList line at the end of Step 5. If the files disagree on the current version, list them and use `AskUserQuestion` to ask which one is authoritative.
+
+## Step 2: Choose the New Version
+
+If `$ARGUMENTS` gives an exact version, use it. Otherwise find the changes since the last release: the latest tag (`git describe --tags --abbrev=0`) and the commits after it (`git log --oneline <tag>..HEAD`), plus the changelog's Unreleased section if one exists. Without a tag, use the whole history.
+
+Propose a level by Semantic Versioning: breaking changes bump the major version (the minor version while the major version is 0), new features bump the minor version, and fixes bump the patch version. Present the current version, the proposed version, and the changes that drove the choice. Then use `AskUserQuestion` to confirm, listing the proposed level first as (Recommended) and the other two levels as alternatives; a pre-release or exact version can come through the free-form option.
+
+## Step 3: Run `/dd-changelog-rules` Skill
+
+Run the `/dd-changelog-rules` skill to load the changelog conventions.
+
+## Step 4: Update the Files
+
+1. Set the new version in every file from Step 1. Prefer the ecosystem's own command when it is available, because it also updates the lock file (for example `npm version <version> --no-git-tag-version`, `poetry version <version>`, or `cargo set-version <version>`); otherwise edit the file and refresh the lock file entry with the package manager.
+2. If the changelog exists, move the entries of its Unreleased section under a new heading for the version and today's date (`date +%Y-%m-%d`), leave an empty Unreleased section, and update the comparison links, all as the loaded changelog rules describe. If the Unreleased section is empty, say so in the report instead of adding an empty release. Do not create a changelog that does not exist.
+3. Check the edits with `git diff -- <the files from Step 1, their lock files, and the changelog>` and confirm that they change only version entries and the changelog sections.
+
+## Step 5: Report
+
+Summarize the old and new version, each changed file, and the changelog section that moved. Say that nothing is committed or tagged, and suggest the tag name the project's existing tags follow (for example `v1.4.0`).
+
+Then use the TaskList tool and proceed to any remaining task.
+
+## Rules
+
+- Never commit, tag, push, or publish.
+- Change only version fields, lock file version entries, and the changelog.
+- Keep every version file at the same version.
