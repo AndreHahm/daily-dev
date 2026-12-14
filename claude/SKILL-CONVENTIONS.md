@@ -30,8 +30,8 @@ Quick reference for the Claude Code harness. The prescriptive rules above derive
 
 **Tools (canonical names):**
 
-- `TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet` — task tracking. Statuses: `pending`, `in_progress`, `completed`, plus `deleted` for removal. Tasks support `owner`, `blocks` / `blockedBy`, and arbitrary `metadata`.
-- `AskUserQuestion` — structured user prompts. 1-4 questions per call, 2-4 options per question, "Other" free-form option appended automatically, optional `multiSelect`. Not available inside subagents, so skills that can run as a subagent need a deterministic fallback.
+- `TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet` — task tracking. Statuses: `pending`, `in_progress`, `completed`; `TaskUpdate` with `status: "deleted"` removes a task. Enabled by default only on Opus 4.7, Sonnet 4.6, Haiku 4.5, and earlier models; newer models need `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` (set by `SETUP.md`). A subagent has these tools only when its session has them.
+- `AskUserQuestion` — structured user prompts. 1-4 questions per call, 2-4 options per question, "Other" free-form option appended automatically, optional `multiSelect`. Removed from every subagent's tool set, even when its `tools` field lists it (forks keep the parent's tools), so skills that can run as a subagent need a deterministic fallback.
 - `Edit` / `Write` / `Read` / `NotebookEdit` — file operations. `Edit` requires the file to be read first.
 - `Bash` — shell execution; supports `run_in_background` for long-running commands.
 - `Skill tool` — invoke an installed skill by name.
