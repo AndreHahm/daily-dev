@@ -76,6 +76,6 @@ Then use the TaskList tool and proceed to any remaining task.
 
 ## Rules
 
-- Every step must run in every iteration. `/dd-review-code` covers correctness, security, consistency, API usage, coverage, and simplicity across parallel internal reviewers plus peer review. `/dd-evaluate-findings` is a judgment gate that must run before `/dd-apply-findings`.
+- Every step must run in every iteration. `/dd-review-code` runs a full review across parallel internal reviewers plus peer review. `/dd-evaluate-findings` is a judgment gate that must run before `/dd-apply-findings`.
 - Each step must invoke its designated skill via the Skill tool, not be replaced by inline reasoning or agent calls.
 - Re-invocations from Step 7 are full runs with fresh task tracking and complete skill invocations.

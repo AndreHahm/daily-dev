@@ -76,6 +76,6 @@ Then update or check the active plan and proceed to any remaining task.
 
 ## Rules
 
-- Every step must run in every iteration. `$dd-review-code` covers correctness, security, consistency, API usage, coverage, and simplicity across parallel internal reviewers plus peer review. `$dd-evaluate-findings` is a judgment gate that must run before `$dd-apply-findings`.
+- Every step must run in every iteration. `$dd-review-code` runs a full review across parallel internal reviewers plus peer review. `$dd-evaluate-findings` is a judgment gate that must run before `$dd-apply-findings`.
 - Each step must invoke its designated skill by reading and following that installed skill's instructions, not by substituting inline reasoning.
 - Re-invocations from Step 7 are full runs with fresh task tracking and complete skill invocations.

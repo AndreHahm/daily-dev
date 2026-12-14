@@ -1,15 +1,15 @@
 ---
 name: dd-review-code
-description: "Review code for bugs, security vulnerabilities, API misuse, consistency issues, simplicity problems, or test coverage gaps by running internal reviews and a peer review in parallel and returning combined findings. Single-concern with a type argument, or full review with no argument. Use when the user asks to \"review my code\", \"full code review\", \"review my changes\", \"check for bugs\", \"scan for bugs\", \"review correctness\", \"security audit\", \"find vulnerabilities\", \"review security\", \"check API usage\", \"verify against docs\", \"check for cross-file duplication\", \"review consistency\", \"check for code reuse\", \"review simplicity\", \"find untested code\", or \"review test coverage\"."
+description: "Review code for bugs, security vulnerabilities, API misuse, consistency issues, simplicity problems, test coverage gaps, failure scenarios, or drift from its plan by running internal reviews and a peer review in parallel and returning combined findings. Single-concern with a type argument, or full review with no argument. Use when the user asks to \"review my code\", \"full code review\", \"review my changes\", \"check for bugs\", \"scan for bugs\", \"review correctness\", \"security audit\", \"find vulnerabilities\", \"review security\", \"check API usage\", \"verify against docs\", \"check for cross-file duplication\", \"review consistency\", \"check for code reuse\", \"review simplicity\", \"find untested code\", \"review test coverage\", \"adversarial review\", \"try to break this\", \"check against the plan\", or \"plan conformance\"."
 ---
 
 # Review Code
 
 Review code against type-specific criteria. Runs internal reviews and `/dd-peer-review` in parallel by default. Returns combined structured findings.
 
-**Types:** `correctness`, `security`, `api-usage`, `consistency`, `simplicity`, `coverage`
+**Types:** `correctness`, `security`, `api-usage`, `consistency`, `simplicity`, `coverage`, `adversarial`, `plan-conformance`
 
-With a type argument, runs a single-concern internal review plus the peer review. With no type argument, runs all six internal reviews plus the peer review.
+With a type argument, runs a single-concern internal review plus the peer review. With no type argument, runs every type except `plan-conformance`, which joins only when Step 1 found a plan, plus the peer review.
 
 ## Step 1: Determine the Scope
 
@@ -18,6 +18,8 @@ Determine what to review:
 - If a specific **diff command** was provided (e.g., `git diff --cached`, `git diff main...HEAD`), use that.
 - If a **file list or directory** was provided, review those files directly (read the full files, not a diff).
 - If **neither** was provided, default to diffing against the repository's default branch (detect via `gh repo view --json defaultBranchRef --jq '.defaultBranchRef.name'`). If there are no changes against the default branch, stop and state that there is nothing to review.
+
+In a full review, or when `plan-conformance` is asked for by name, find the plan the change implements: a plan path passed in, a plan named in the conversation, or else the single `.daily-dev/plans/*.md` file, not marked `status: done`, whose slug appears in the current branch name as whole hyphen- or slash-delimited segments. Branch matching applies only when the scope is a diff. Note how the plan was found; the reference rates findings by it. In a full review with no single plan found, leave out `plan-conformance` and say so in one line. When `plan-conformance` was asked for by name and no single plan is found, ask the user for the plan path; if you cannot ask, report that the type could not run.
 
 ## Step 2: Run Reviews in Parallel
 
@@ -29,13 +31,15 @@ Each active type maps to a criteria reference file:
 - **Consistency** — [references/consistency-review.md](references/consistency-review.md)
 - **Simplicity** — [references/simplicity-review.md](references/simplicity-review.md)
 - **Coverage** — [references/coverage-review.md](references/coverage-review.md)
+- **Adversarial** — [references/adversarial-review.md](references/adversarial-review.md)
+- **Plan conformance** — [references/plan-conformance-review.md](references/plan-conformance-review.md)
 
-Full review activates all six types; a single-concern argument activates one. Skip peer review when instructed (e.g., "without peer review", "no peer", "internal only").
+Full review activates every type except `plan-conformance`, which it adds when Step 1 found a plan; a single-concern argument activates one. Skip peer review when instructed (e.g., "without peer review", "no peer", "internal only").
 
-Use the Agent tool to launch all agents below in a single assistant message so they run concurrently. Each Agent call uses `model: "opus"` and does not set `run_in_background`. For full review that is seven Agent tool calls (six internal + one peer); for single-concern it is two (one internal + one peer).
+Use the Agent tool to launch all agents below in a single assistant message so they run concurrently. Each Agent call uses `model: "opus"` and does not set `run_in_background`. That is one Agent tool call per active type plus one for the peer review.
 
-- **Internal Agent (one per active type):** Launch a separate Agent tool call for each active type. The subagent's prompt must include the scope, the path to the type's reference file (`~/.claude/skills/dd-review-code/references/<type>-review.md`), the output format below, and this directive: read that reference file directly, apply its determination criteria as the bar for a real finding, then report every finding that clears that bar tagged with its priority. Coverage is the goal at this stage, so surface everything that qualifies and let the priority tags convey severity. The subagent must also return the Overall Verdict block for its type, using the verdict label from the reference file it read.
-- **Peer review Agent (unless skipping):** Launch an Agent tool call whose prompt instructs the subagent to invoke `/dd-peer-review` via the Skill tool with a request describing: (a) the scope to review; (b) each active type as a separate review dimension so they are reviewed independently; (c) for each dimension, the criteria live in `~/.claude/skills/dd-review-code/references/<type>-review.md` — the reviewer should read that file directly, use its priority scale and verdict label, quote the line each finding concerns verbatim in a `**Quote:**` line after `**File:**`, and include any extra metadata fields it specifies (e.g., `**Category:**`, `**Library:**`, `**Docs:**`) between the `**Reviewer:**` line and the paragraph. The prompt must also state explicitly that the subagent's final assistant message must contain the verbatim findings text `/dd-peer-review` produced.
+- **Internal Agent (one per active type):** Launch a separate Agent tool call for each active type. The subagent's prompt must include the scope, for `plan-conformance` the plan path and how it was found, the path to the type's reference file (`~/.claude/skills/dd-review-code/references/<type>-review.md`), the output format below, and this directive: read that reference file directly, apply its determination criteria as the bar for a real finding, then report every finding that clears that bar tagged with its priority. Coverage is the goal at this stage, so surface everything that qualifies and let the priority tags convey severity. The subagent must also return the Overall Verdict block for its type, using the verdict label from the reference file it read.
+- **Peer review Agent (unless skipping):** Launch an Agent tool call whose prompt instructs the subagent to invoke `/dd-peer-review` via the Skill tool with a request describing: (a) the scope to review; (b) each active type as a separate review dimension so they are reviewed independently, with the plan path and how it was found for `plan-conformance`; (c) for each dimension, the criteria live in `~/.claude/skills/dd-review-code/references/<type>-review.md` — the reviewer should read that file directly, use its priority scale and verdict label, quote the line each finding concerns verbatim in a `**Quote:**` line after `**File:**`, and include any extra metadata fields it specifies (e.g., `**Category:**`, `**Library:**`, `**Docs:**`) between the `**Reviewer:**` line and the paragraph. The prompt must also state explicitly that the subagent's final assistant message must contain the verbatim findings text `/dd-peer-review` produced.
 
 Aggregate the findings and per-type verdicts the subagents return, with attribution (reviewer: "internal" or "peer"; type; file path). Present them in the output format below.
 
@@ -59,7 +63,7 @@ Copy the quote from a read of the file in this review, not from memory, a summar
 
 The reference file may specify additional metadata fields (e.g., `**Category:**`, `**Library:**`, `**Docs:**`). Include them between the `**Reviewer:**` line and the paragraph.
 
-After all findings, place the Overall Verdict block each internal subagent returned for its type (each uses the verdict label from its reference file). For single-concern, that is one verdict block; for full review, six. After the per-type verdicts, add a single combined `## Peer Review Verdict` block summarizing what the peer review returned.
+After all findings, place the Overall Verdict block each internal subagent returned for its type (each uses the verdict label from its reference file). That is one verdict block per active type. After the per-type verdicts, add a single combined `## Peer Review Verdict` block summarizing what the peer review returned.
 
 ```
 ## Overall Verdict — <type>
