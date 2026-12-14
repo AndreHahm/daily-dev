@@ -29,13 +29,14 @@ State the chosen path before continuing.
 
 ## Step 2: Gather Session State
 
-Run `git status --short` to see uncommitted changes in the working tree.
+Run `git status --short` to see uncommitted changes in the working tree, and record where the work stands so the next session can check it: the branch (`git branch --show-current`), the commit (`git rev-parse HEAD`), and, when this is a linked worktree (`git rev-parse --path-format=absolute --git-dir` differs from `git rev-parse --path-format=absolute --git-common-dir`), the worktree path (`git rev-parse --show-toplevel`).
 
 Survey the conversation context for:
 
 - **Current task**: what is being worked on, in one or two sentences
 - **Workflow status**: where in the workflow this session is (drafting, refining iteration N, applying findings, implementing step M of K, investigating, blocked on Q, etc.)
 - **Active artifact**: path to the plan, shell, spec, or other file at the center of the work, if one exists
+- **Decisions made**: the choices that shape the remaining work, each marked as the user's decision, your inference from what the user said, or your own call, so the next session knows which ones to confirm.
 - **Open decisions**: questions raised but not resolved, choices the user is still weighing, escalations awaiting input
 - **In-flight changes**: staged or unstaged edits that are not yet committed; what each change is doing and what is missing
 - **Next step**: the first concrete action the new session should take
