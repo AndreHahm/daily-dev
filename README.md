@@ -170,6 +170,10 @@ Setup offers optional, user-level protection that keeps the agent from reading, 
 
 These are guard rails, not a security boundary: shell rules match command text, and the scrubber only redacts what it recognizes. See [Claude setup](claude/SETUP.md#step-6-secret-protection) and [Codex setup](codex/SETUP.md#step-7-secret-protection).
 
+## Task Continuation
+
+Workflow skills track their steps with Claude Code's task tools, and child skills end by telling the agent to check the task list and continue. Setup also offers an optional `Stop` hook for the Claude Code edition, [`dd-task-continuation.sh`](claude/hooks/dd-task-continuation.sh), that backs this up: when the agent ends its turn while the session still has open tasks, the hook blocks the stop once and tells it to continue, delete tasks that no longer apply, or ask you. It never blocks twice in a row. Codex has no equivalent yet. See [Claude setup](claude/SETUP.md#step-7-task-continuation).
+
 ## Prompt Examples
 
 These are prompts you can type directly into Claude Code or Codex (use `$skill-name` in Codex). Skill names work as natural words in your sentences.

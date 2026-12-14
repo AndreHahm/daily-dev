@@ -19,7 +19,7 @@ git -C ~/.daily-dev/repo fetch <remote>
 
 ### Step 2: Run Migrations
 
-**Current version: 7**
+**Current version: 8**
 
 Read `configVersion` from `~/.daily-dev/config.json`, looking at `claude.configVersion` first and falling back to top-level `configVersion` for legacy installs (default: `0` if missing). Migrations run before any head comparison so legacy users on a current commit still pick up schema migrations.
 
@@ -350,12 +350,14 @@ Apply to ~/.claude/CLAUDE.md?
 
 Never overwrite unrelated user instructions.
 
-### Step 5: Refresh Secret Protection
+### Step 5: Refresh Hooks and Rules
 
-Skip this step unless `claude.secretProtection.enabled` is `true` in `~/.daily-dev/config.json`.
+Skip this step unless `claude.secretProtection.enabled` or `claude.taskContinuation.enabled` is `true` in `~/.daily-dev/config.json`. Every command below is safe to repeat: the copy overwrites the scripts, and hooks that are already registered are skipped.
 
-1. Reinstall the hook scripts and re-register the hooks with the commands from [SETUP.md](SETUP.md) Step 6, items 1 and 2. Both are safe to repeat: the copy overwrites the scripts, and hooks that are already registered are skipped.
-2. Reconcile the deny rules with the presets listed in `claude.secretProtection.presets`. Rules the presets gained are added and recorded as managed; managed rules the presets dropped are removed. Rules that are not managed are never touched:
+1. Reinstall the hook scripts with the commands from [SETUP.md](SETUP.md) Step 6, item 1.
+2. If `claude.secretProtection.enabled` is `true`, re-register its hooks with the commands from SETUP.md Step 6, item 2.
+3. If `claude.taskContinuation.enabled` is `true`, re-register its hook with the commands from SETUP.md Step 7, item 2.
+4. If `claude.secretProtection.enabled` is `true`, reconcile the deny rules with the presets listed in `claude.secretProtection.presets`. Rules the presets gained are added and recorded as managed; managed rules the presets dropped are removed. Rules that are not managed are never touched:
 
    ```bash
    s=~/.claude/settings.json; cfg=~/.daily-dev/config.json

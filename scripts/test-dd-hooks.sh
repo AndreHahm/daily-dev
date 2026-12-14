@@ -77,6 +77,34 @@ mcp=$(jq -cn '{hook_event_name: "PostToolUse", tool_name: "mcp__s__t", tool_resp
 echo 'not json' | "$scrub" >/dev/null 2>&1
 [ $? -eq 0 ] && ok || fail "claude scrub should fail open on unreadable input"
 
+# --- Claude task continuation (Stop) ---
+cont="$ROOT/claude/hooks/dd-task-continuation.sh"
+CFG=$(mktemp -d) && [ -d "$CFG" ] || { echo "FAIL: cannot create a temporary folder"; exit 1; }
+trap 'rm -rf "$CFG"' EXIT
+task() { mkdir -p "$CFG/tasks/$1"; jq -cn --arg id "$2" --arg s "$3" '{id: $id, subject: ("task " + $id), status: $s, blocks: [], blockedBy: []}' > "$CFG/tasks/$1/$2.json"; }
+stop_input() { jq -cn --arg sid "$1" --argjson active "$2" '{hook_event_name: "Stop", session_id: $sid, stop_hook_active: $active}'; }
+stop_run() { stop_input "$1" "$2" | CLAUDE_CONFIG_DIR="$CFG" "$cont" 2>&1; }
+task done-session 1 completed
+task open-session 1 completed
+task open-session 2 pending
+task open-session 3 in_progress
+out=$(stop_run open-session false); rc=$?
+[ $rc -eq 2 ] && grep -q '2 task(s)' <<<"$out" && grep -q 'task 2' <<<"$out" && ok || fail "continuation should block with the open tasks listed, got rc=$rc: $out"
+out=$(stop_run open-session true)
+[ $? -eq 0 ] && [ -z "$out" ] && ok || fail "continuation must not block twice in a row (stop_hook_active)"
+out=$(stop_run done-session false)
+[ $? -eq 0 ] && [ -z "$out" ] && ok || fail "continuation should allow the stop when every task is done"
+out=$(stop_run no-such-session false)
+[ $? -eq 0 ] && [ -z "$out" ] && ok || fail "continuation should allow the stop without a task folder"
+out=$(stop_run '../open-session' false)
+[ $? -eq 0 ] && [ -z "$out" ] && ok || fail "continuation should ignore a session id with path characters"
+mkdir -p "$CFG/tasks/bad-session"; echo 'not json' > "$CFG/tasks/bad-session/1.json"
+task odd-session 1 pending; jq '.subject = 42' "$CFG/tasks/odd-session/1.json" > "$CFG/x" && mv "$CFG/x" "$CFG/tasks/odd-session/1.json"
+out=$(stop_run odd-session false); rc=$?
+[ $rc -eq 2 ] && grep -q -- '- 42' <<<"$out" && ok || fail "continuation should list a non-string subject, got rc=$rc: $out"
+out=$(stop_run bad-session false)
+[ $? -eq 0 ] && [ -z "$out" ] && ok || fail "continuation should fail open on unreadable task files"
+
 # --- Presets ---
 for preset in "$ROOT"/claude/presets/*.json; do
   name=$(basename "$preset" .json)

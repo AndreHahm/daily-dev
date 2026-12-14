@@ -32,9 +32,9 @@ Each skill is self-contained. Skills compose other skills to any depth via `/ski
 
 ## Key Files
 
-- `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `claude.{excludeSkills, lastUpdateHead, configVersion, secretProtection}`; the parallel `codex.*` object is present when the Codex edition is also installed.
+- `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `claude.{excludeSkills, lastUpdateHead, configVersion, secretProtection, taskContinuation}`; the parallel `codex.*` object is present when the Codex edition is also installed.
 - `~/.daily-dev/repo/` — Local clone or fork of the daily-dev repo (skill source for install/update)
 - `~/.claude/skills/` — Installed Claude Code skills
-- `~/.daily-dev/hooks/claude/` — Installed hook scripts, registered in `~/.claude/settings.json` when the user enables secret protection
+- `~/.daily-dev/hooks/claude/` — Installed hook scripts, registered in `~/.claude/settings.json` when the user enables secret protection or task continuation
 
 When working inside `claude/`, also see [`claude/CLAUDE.md`](claude/CLAUDE.md) for edition-specific rules.
