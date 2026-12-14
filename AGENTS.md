@@ -19,7 +19,7 @@ codex/                    # Codex edition (canonical Codex tree)
 └── CLAUDE.md, AGENTS.md  # Edition-specific agent instructions
 claude/                   # Claude Code edition (parallel tree)
 assets/                   # Pipeline diagrams used by the README
-scripts/                  # Repo-maintenance scripts: test-dd-hooks.sh, check-dd-repo.py
+scripts/                  # Repo-maintenance scripts: test-dd-hooks.sh, test-dd-setup-blocks.py, check-dd-repo.py
 .github/workflows/        # CI running the scripts on pull requests
 README.md, CONTRIBUTING.md, SETUP.md, UPDATE.md, MIGRATION.md, SKILL-CONVENTIONS.md  # Root docs; the last four route to the editions
 ```

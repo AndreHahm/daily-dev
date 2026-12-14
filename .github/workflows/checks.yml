@@ -17,5 +17,7 @@ jobs:
         run: python3 scripts/check-dd-repo.py
       - name: Hook and preset tests
         run: scripts/test-dd-hooks.sh
+      - name: Setup and update block tests
+        run: scripts/test-dd-setup-blocks.py
       - name: Shellcheck
         run: shellcheck claude/hooks/*.sh codex/hooks/*.sh scripts/*.sh claude/skills/*/scripts/*.sh codex/skills/*/scripts/*.sh
