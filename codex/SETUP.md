@@ -84,6 +84,17 @@ Many skills depend on each other, so installing only a subset can leave gaps in 
 
 Verify installation by confirming the skill directories exist in `~/.agents/skills/`.
 
+### Enable the Plan Tool
+
+Daily-Dev workflow skills track their steps with `update_plan`. Since Codex 0.152.0 the tool is off by default, so without this setting the skills lose the task tracking that keeps nested pipelines on course. Enable it in `~/.codex/config.toml`. If the setting already exists, either in a `[tools.update_plan]` table or as `update_plan` under `[tools]`, set `enabled = true` there; otherwise append the table at the end of the file. Keep every other setting unchanged:
+
+```toml
+[tools.update_plan]
+enabled = true
+```
+
+The setting takes effect in new sessions.
+
 ### Initialize Config
 
 Create or update `~/.daily-dev/config.json`:
@@ -109,7 +120,7 @@ Example shape:
   "codex": {
     "excludeSkills": [],
     "lastUpdateHead": "<HEAD>",
-    "configVersion": 3
+    "configVersion": 4
   }
 }
 ```

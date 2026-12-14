@@ -46,3 +46,16 @@ Daily-Dev now ships optional hooks that keep the agent from printing credentials
 1. Read the Secret Protection step from the fetched remote (`git -C ~/.daily-dev/repo show <remote>/main:codex/SETUP.md`, Step 7). Explain the feature and its limits to the user, and ask whether to enable the hooks.
 2. Record the answer in `~/.daily-dev/config.json` as `codex.secretProtection`, without running the step's commands: `{"enabled": true}` or `{"enabled": false}`.
 3. Phase 3 Step 5 (Refresh Secret Protection) of the update then installs and registers the hooks. Tell the user to trust both hooks in `/hooks` in the next Codex session; Codex skips them until then.
+
+## Version 4: Enable the Plan Tool
+
+Daily-Dev workflow skills track their steps with `update_plan`. Since Codex 0.152.0 the tool is off by default, so the skills lose the task tracking that keeps nested pipelines on course.
+
+**Condition:** `~/.codex/config.toml` does not set `tools.update_plan.enabled` to `true`.
+
+**Skip if:** the plan tool is already enabled.
+
+### Steps
+
+1. In `~/.codex/config.toml`, set the plan tool's `enabled` to `true` where it is already defined (a `[tools.update_plan]` table, or `update_plan` under `[tools]`); if it is not defined, append a `[tools.update_plan]` table with `enabled = true` at the end of the file. Keep every other setting unchanged.
+2. Tell the user the setting takes effect in new sessions.
