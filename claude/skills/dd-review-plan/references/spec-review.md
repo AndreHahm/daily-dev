@@ -14,7 +14,7 @@ Read project context (CLAUDE.md and any existing codebase) to understand constra
 - **Scope** — Spec focuses on a coherent system. No unconnected components or features that serve no specified consumer
 - **YAGNI** — Unrequested features, over-engineering, or premature abstractions that add complexity without clear value
 - **Design Direction** — Whether the proposed system design is the simplest safe option. Challenge assumptions about users, environment, or dependencies and flag when a different approach would be safer or simpler
-- **Failure Modes** — Scenarios the spec does not account for: partial failure, race conditions, stale state, rollback, data loss, and degraded dependencies
+- **Failure Modes** — Failures the system will actually meet in use that the spec leaves unaddressed: who depends on it, what they see when it fails, and who notices. What the change itself does to existing data, callers, or public contracts is always in scope, so a migration that can lose data is a finding. Any other failure nothing in the spec's use makes likely is not a finding, and neither is a failure the spec names as out of scope with a reason
 
 ## Determination Criteria
 
