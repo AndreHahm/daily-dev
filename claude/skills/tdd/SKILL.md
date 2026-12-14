@@ -1,0 +1,101 @@
+---
+name: tdd
+description: "Build a feature or fix a bug test-first with a red-green-refactor loop, one vertical slice at a time, testing behavior through public interfaces. Use when the user asks to \"use TDD\", \"do this test-first\", \"write the test first\", \"red-green-refactor\", \"test-driven development\", \"start with a failing test\", or \"TDD this feature\"."
+---
+
+# Test-Driven Development
+
+Build the change one behavior at a time: write one failing test, make it pass with minimal code, repeat, and refactor only on green. Tests verify behavior through public interfaces, so they survive internal refactors.
+
+Optional: `$ARGUMENTS` contains the feature or bug to build test-first.
+
+Work in vertical slices. Writing all tests first and then all the code (horizontal slicing) produces tests of imagined behavior that check the shape of things rather than what the code does:
+
+```
+WRONG (horizontal):        RIGHT (vertical):
+  RED:   test1..test5        test1 -> impl1
+  GREEN: impl1..impl5        test2 -> impl2
+                             test3 -> impl3
+```
+
+Each test responds to what the previous cycle taught you.
+
+## Task Tracking
+
+At the start, use `TaskCreate` to create a task for each step:
+
+1. Detect the test command
+2. Plan the behaviors
+3. Tracer bullet
+4. Incremental loop
+5. Refactor on green
+6. Report
+
+## Step 1: Detect the Test Command
+
+Find how the project runs its tests. Check, in order: project instructions (`CLAUDE.md`, `README`, contributing docs), task-runner and build files (`Makefile`, package manifests and their script entries, build-tool configs), and CI workflow files. Note both the full-suite command and how to run a single test file or test name.
+
+Run the full suite once to record the baseline. If tests already fail, note which ones so new failures can be told apart from pre-existing ones. If no test setup exists, use `AskUserQuestion` to choose how to proceed: offer setting up the language's conventional test runner first, marked "(Recommended)", and stopping to let the user set it up.
+
+## Step 2: Plan the Behaviors
+
+Read the code the change touches and its existing tests. Then draft, as text:
+
+- **Interface** — the public functions, methods, or endpoints the change adds or modifies. Prefer a small interface over a deep implementation; see [references/interface-design.md](references/interface-design.md).
+- **Behaviors** — an ordered list of observable behaviors to test, stated as capabilities ("rejects an expired token"), not implementation steps. Put the tracer bullet first: the simplest behavior that exercises the path end to end. Prioritize critical paths and complex logic over exhaustive edge cases.
+- **Boundaries** — any external systems (network, clock, randomness, third-party services) that tests will need to substitute; see [references/mocking.md](references/mocking.md).
+
+Then use `AskUserQuestion` to get approval: **Approve** (Recommended) first, then **Adjust behaviors** and **Adjust interface**. Revise and ask again until approved. Skip the question if the user already approved a plan with these behaviors in this conversation.
+
+## Step 3: Tracer Bullet
+
+Take the first behavior through one full cycle:
+
+1. **Red** — write one test for that behavior through the public interface. Run it and confirm it fails for the expected reason (missing behavior, not a typo, import error, or broken setup).
+2. **Green** — write the minimal code that makes it pass. Run the test, then the full suite (or only the affected tests when the full suite is slow; see Step 4).
+
+This proves the path from test to code works before more behaviors build on it. See [references/tests.md](references/tests.md) for what separates a good test from a brittle one.
+
+## Step 4: Incremental Loop
+
+Repeat the red-green cycle for each remaining behavior, one test at a time:
+
+- Write only the next test; do not anticipate later ones.
+- Write only enough code to pass the current test; add no speculative features.
+- Run the full suite after each green so regressions surface at the cycle that caused them. When the full suite is slow, run the tests affected by the change instead; the full suite still runs before Step 5 and for the Step 6 report.
+- If a new behavior emerges mid-loop, add it to the list rather than writing extra tests now.
+
+Check each cycle against:
+
+```
+[ ] Test describes behavior, not implementation
+[ ] Test uses the public interface only
+[ ] Test would survive an internal refactor
+[ ] Code is minimal for this test
+```
+
+If a test fails for an unexpected reason and the cause is not obvious, run the `/investigate` skill before changing more code.
+
+## Step 5: Refactor on Green
+
+Run the full suite and confirm every test passes before the first refactor, even if the loop ran only the affected tests. With every test passing, look for refactor candidates:
+
+- Duplication — extract a function or module
+- Long functions — split into private helpers, keeping tests on the public interface
+- Shallow modules — combine or deepen so complexity sits behind a simpler interface
+- Logic far from its data — move it to where the data lives
+- Existing code the new code reveals as awkward
+
+Make one refactor at a time and run the full suite after each. Refactor only while green: if a step turns the suite red, revert or fix it before the next step.
+
+## Step 6: Report
+
+Output, as text: the behaviors covered (one line each, with the test name), the files changed, the final full-suite result against the Step 1 baseline (run the full suite now if the last run covered only the affected tests), and any behaviors deferred from the plan.
+
+Then use the TaskList tool and proceed to any remaining task.
+
+## Rules
+
+- Never refactor while red. Get to green first.
+- Change a test only when the intended behavior changed, never to make broken code pass.
+- Mock only at system boundaries. Use real collaborators for code the project owns.

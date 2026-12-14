@@ -1,0 +1,36 @@
+# Daily-Dev
+
+Daily-Dev is a modular collection of agentic coding skills with sibling editions for Claude Code and Codex. Skills connect into larger pipelines like `/finalize` and `/review-pr`. See [README.md](README.md) for the full overview; each edition's `SKILL-INDEX.md` lists which skills every skill uses.
+
+## Project Structure
+
+```
+claude/                   # Claude Code edition (canonical Claude tree)
+├── skills/<skill-name>/
+│   ├── SKILL.md          # Skill definition (YAML frontmatter + markdown body)
+│   ├── scripts/          # Optional supporting scripts
+│   ├── references/       # Optional reference documentation
+│   └── assets/           # Optional templates or boilerplate
+├── docs/                 # Claude-edition docs (incl. reasoning behind the additions)
+├── mcp.json              # Example MCP server config
+├── SKILL-INDEX.md        # Skill listing by category, with each skill's dependencies
+├── SKILL-CONVENTIONS.md  # Edition skill rules and harness reference
+├── ADDITIONS.md          # Rules installed into the user's global instructions
+├── SETUP.md, UPDATE.md, MIGRATION.md
+└── CLAUDE.md, AGENTS.md  # Edition-specific agent instructions
+codex/                    # Codex edition (parallel tree)
+assets/                   # Pipeline diagrams used by the README
+README.md, CONTRIBUTING.md, SETUP.md, UPDATE.md, MIGRATION.md, SKILL-CONVENTIONS.md  # Root docs; the last four route to the editions
+```
+
+Each skill is self-contained. Skills compose other skills to any depth via `/skill-name` invocations. The key distinction is between analysis skills (return structured findings without acting) and workflow skills (compose analysis skills and act on results).
+
+@claude/SKILL-CONVENTIONS.md
+
+## Key Files
+
+- `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `claude.{excludeSkills, lastUpdateHead, configVersion}`; the parallel `codex.*` object is present when the Codex edition is also installed.
+- `~/.daily-dev/repo/` — Local clone or fork of the daily-dev repo (skill source for install/update)
+- `~/.claude/skills/` — Installed Claude Code skills
+
+When working inside `claude/`, also see [`claude/CLAUDE.md`](claude/CLAUDE.md) for edition-specific rules.

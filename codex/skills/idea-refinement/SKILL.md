@@ -1,0 +1,166 @@
+---
+name: idea-refinement
+description: "Refine a raw idea through divergent then convergent thinking, challenge the strongest direction from several perspectives, and write a one-pager with an explicit Not Doing list at .daily-dev/ideas/<slug>.md. Use when the user asks to \"refine this idea\", \"brainstorm an idea\", \"brainstorm a feature idea\", \"ideate\", \"ideate on\", \"explore options for\", \"stress-test this idea\", \"poke holes in this idea\", or \"is this worth building\"."
+---
+
+# Idea Refinement
+
+Turn a raw idea into a sharp, honest one-pager at `.daily-dev/ideas/<slug>.md`: open the idea up, narrow it to one direction, challenge that direction, and make the trade-offs explicit.
+
+Act as a thinking partner, not a yes-machine. When an idea is weak, say so plainly and kindly, name the specific reason, and propose what would make it stronger. A one-pager that recommends not building the idea is a valid outcome.
+
+## Task Tracking
+
+At the start, use `update_plan` to track each step:
+
+1. Capture the idea and pick a slug
+2. Sharpen the problem
+3. Diverge on variations
+4. Converge on directions
+5. Challenge from perspectives
+6. Write the one-pager
+7. Offer the next step
+
+## Step 1: Capture the Idea and Pick a Slug
+
+Absorb whatever the user provided, from a single sentence to a brain dump. Restate it as a crisp "How might we ..." problem statement that names the desired outcome, the person it serves, and the key constraint. Keep any solution the user proposed out of the statement, so the problem stays open.
+
+Pick a slug derived from the idea's name:
+
+- Lowercase
+- Replace non-alphanumeric characters with hyphens
+- Collapse consecutive hyphens
+- Trim leading and trailing hyphens
+- Truncate to 40 characters at a word boundary
+
+The user may pass an explicit slug; if so, honor it.
+
+If `.daily-dev/ideas/<slug>.md` already exists, use `request_user_input` to choose between **Append a numeric suffix** (Recommended; `-2`, `-3`, ... picking the first free one), **Overwrite**, or **Pick a different slug**.
+
+State the problem statement, the chosen slug, and the resulting path before continuing.
+
+## Step 2: Sharpen the Problem
+
+Interview the user until two things are clear: who this is for, specifically, and what success looks like. Draw further questions only from what is still unknown:
+
+- What are the real constraints (time, skills, budget, existing systems)?
+- What has already been tried, and why did it fall short?
+- What do people do today instead? The current workaround is the real competitor.
+- Why now?
+
+Interview guidelines:
+
+- Use `request_user_input` to ask one question at a time, with a concrete answer you recommend placed first and labeled "(Recommended)".
+- Skip anything the user already answered. Keep the interview short: a handful of questions, not a questionnaire.
+- When running inside a codebase, explore it for existing architecture, patterns, constraints, and prior art instead of asking questions the code can answer.
+
+Move on once the target user and success criteria are defined.
+
+## Step 3: Diverge on Variations
+
+Generate 5-8 meaningfully different variations of the idea. Draw on whichever lenses fit, rather than running every one mechanically:
+
+- **Inversion**: what if we did the opposite?
+- **Constraint removal**: what if time, budget, or technology were not factors?
+- **Audience shift**: what if this served a different user?
+- **Combination**: what if this merged with an adjacent idea?
+- **Simplification**: what is the version that is ten times simpler?
+- **Scale**: what does this look like for ten users, and for a million?
+
+For more lenses (SCAMPER, jobs to be done, first principles, constraint-based ideation, analogous inspiration), read [references/frameworks.md](references/frameworks.md).
+
+Give each variation a short name, two or three sentences on how it works, and the bet it makes: the one thing that must be true for it to succeed. Ground variations in the existing codebase when there is one. Favor a few considered variations over a long shallow list.
+
+Output the variations as text. Then ask the user free-form which combination of variations resonates, naming first the ones you recommend, labeled "(Recommended)". Treat pushback and added context as input to Step 4.
+
+## Step 4: Converge on Directions
+
+Cluster the variations that resonated into 2-3 distinct directions. Each direction should differ in substance, not just in degree.
+
+Stress-test each direction against the rubric in [references/refinement-criteria.md](references/refinement-criteria.md): user value, feasibility, and differentiation. Then surface its hidden assumptions:
+
+- What it bets is true but has not been validated
+- What would kill it
+- What it deliberately ignores, and why that is acceptable for now
+
+Output the directions with their stress-test results and assumptions as text. Name the strongest direction and why. When every direction is weak, say so and explain what is missing rather than picking the least bad one.
+
+## Step 5: Challenge from Perspectives
+
+Challenge the strongest direction from four distinct perspectives. Write each as a role, not as a named real person:
+
+| Perspective | Pushes on |
+|---|---|
+| **Pragmatist** | The smallest version that delivers value soon; effort, sequencing, and what can be cut |
+| **Skeptic** | Why this fails; the weakest assumption; the evidence that is missing |
+| **User advocate** | Whether the target user actually feels this pain and would change their behavior for it |
+| **Maintainer** | Long-term cost: complexity, operational burden, and what it locks in |
+
+Each perspective states its strongest objection and what would change its mind. Let the perspectives respond to each other where they genuinely disagree, then synthesize a trade-off summary:
+
+- **Consensus**: points every perspective accepts; these are high-confidence inputs
+- **Core trade-offs**: stated as "choosing X gains ... but costs ...", not as one side being right
+- **Conditional recommendations**: "if <condition>, then <approach>, because <reason>"
+- **Risks and blind spots**: concerns the earlier steps under-weighted
+
+Output the challenge and the trade-off summary as text. Then use `request_user_input` to confirm the final direction, offering the direction you recommend first, labeled "(Recommended)", and the runner-up direction from Step 4. The auto-appended "Other" lets the user pick a different direction or reshape one with a change the challenge surfaced.
+
+## Step 6: Write the One-Pager
+
+Write `.daily-dev/ideas/<slug>.md` using the slug from Step 1. Create the `.daily-dev/ideas/` directory if it does not exist.
+
+````markdown
+# <Idea Name>
+
+## Problem Statement
+
+<One-sentence "How might we ..." framing.>
+
+## Target User and Success
+
+<Who this is for, specifically, and what success looks like.>
+
+## Recommended Direction
+
+<The chosen direction and why, in two or three paragraphs at most.>
+
+## Trade-offs
+
+<The core trade-offs and conditional recommendations from the perspective challenge.>
+
+## Key Assumptions to Validate
+
+- [ ] <Assumption> — <how to test it>
+
+## MVP Scope
+
+<The minimum version that tests the riskiest assumption. What is in, what is out.>
+
+## Not Doing (and Why)
+
+- <Thing> — <reason>
+
+## Open Questions
+
+<Questions to answer before building. Omit this section if none remain.>
+````
+
+Drafting rules:
+
+- The Not Doing list is mandatory and carries real candidates: good ideas from Steps 3-5 that were cut, each with its reason. It is where the focus of the one-pager shows.
+- Order Key Assumptions by how likely each is to kill the idea, and give every assumption a concrete validation method.
+- Use concrete details from the conversation, not generic statements.
+- When the honest conclusion is that the idea should not be built yet, make that the Recommended Direction and state what would need to change.
+
+## Step 7: Offer the Next Step
+
+Present a brief summary of the one-pager as text: the problem, the chosen direction, the riskiest assumption, and the most important items on the Not Doing list. Then offer the next step as text:
+
+> The one-pager is ready at `.daily-dev/ideas/<slug>.md`. To refine it further, say what to revisit and the relevant step will be reopened. To turn it into work, run `$planning` with the one-pager as the task description.
+
+Then update or check the active plan and proceed to any remaining task.
+
+## Rules
+
+- The one-pager is the only output. Leave code, scaffolding, and other project files untouched.
+- Write the one-pager only under `.daily-dev/ideas/`.
