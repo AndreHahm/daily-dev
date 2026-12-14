@@ -203,6 +203,7 @@ tests are failing in the auth module, can you please /dd-investigate?
 # Auditing project health
 /dd-audit
 read @.daily-dev/audit.md and /dd-apply-findings  ← follow-up session
+/dd-create-issues from the audit  ← file findings as GitHub issues after checking for duplicates
 
 # Onboarding to a new project
 /dd-onboard
