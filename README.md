@@ -210,6 +210,9 @@ tests are failing in the auth module, can you please /dd-investigate?
 read @.daily-dev/audit.md and /dd-apply-findings  ← follow-up session
 /dd-create-issues from the audit  ← file findings as GitHub issues after checking for duplicates
 
+# Not sure which skill to run
+/dd-help  ← reads the branch, PR, plans, and handoffs, and recommends one next skill
+
 # Onboarding to a new project
 /dd-onboard
 /dd-map-codebase  ← architecture report only
