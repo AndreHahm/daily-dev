@@ -118,6 +118,7 @@ Full listing of skills in the Codex edition of Daily-Dev, grouped by category. S
 | Skill | What It Does | Uses |
 |---|---|---|
 | [`$dd-self-improve`](skills/dd-self-improve/SKILL.md) | Extract session learnings to CLAUDE.md/AGENTS.md, memory, or skills | [`$dd-note-improvement`](skills/dd-note-improvement/SKILL.md), [`$dd-create-skill`](skills/dd-create-skill/SKILL.md), [`$dd-contribute-daily-dev`](skills/dd-contribute-daily-dev/SKILL.md) |
+| [`$dd-retro`](skills/dd-retro/SKILL.md) | Retrospective over several past sessions: find friction that repeats, propose the few fixes worth making, commit each approved one alone, and grade earlier fixes through a ledger | [`$dd-commit-staged`](skills/dd-commit-staged/SKILL.md), [`$dd-note-improvement`](skills/dd-note-improvement/SKILL.md) |
 | [`$dd-note-improvement`](skills/dd-note-improvement/SKILL.md) | Capture out-of-scope improvement ideas to `.daily-dev/improvements.md` | |
 | [`$dd-implement-improvements`](skills/dd-implement-improvements/SKILL.md) | Validate improvements and run one lane per session (direct, investigate, or plan) | [`$dd-implement`](skills/dd-implement/SKILL.md), [`$dd-investigate`](skills/dd-investigate/SKILL.md), [`$dd-planning`](skills/dd-planning/SKILL.md) |
 | [`$dd-recall-reasoning`](skills/dd-recall-reasoning/SKILL.md) | Recall implementation reasoning from past Codex session history for a commit or file location | |

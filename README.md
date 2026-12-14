@@ -233,6 +233,9 @@ read @.daily-dev/audit.md and /dd-apply-findings  ← follow-up session
 the error messages in this module are inconsistent, /dd-note-improvement
 /dd-implement-improvements  ← dedicated session
 
+# Learning from past sessions
+/dd-retro  ← finds friction that repeats across the last 10 sessions; you approve each fix
+
 # Testing manually
 /dd-smoke-test
 /dd-exploratory-test
