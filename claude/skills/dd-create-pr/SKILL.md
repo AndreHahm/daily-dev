@@ -15,19 +15,23 @@ Look for a PR template: `pull_request_template.md` or `.txt` in `.github/`, `doc
 
 Collect issue references from the branch name, the commit messages, and the conversation (see Issue References below).
 
+Collect screenshots to offer: image or video files the user names, and the files in the newest run folder under `.daily-dev/screenshots/<branch>/` (the current branch name with `/` replaced by `-`; run folders are named by their UTC start time).
+
 ## Step 2: Draft Title and Description
 
 Run `/dd-github-voice` to load writing style rules before drafting.
 
-Draft a title and description, embedding any diagrams in the body. When a template exists, its headings, fields, and checklists are the minimum structure: fill the draft into them in their order, and follow any PR rules the contribution guide sets. When the template, the guide, or the project instructions ask for exactly the template, add no other sections, and put any diagram inside the closest template section or leave it out. Output the drafted title and description as chat text so the user can review it.
+Draft a title and description, embedding any diagrams in the body. When a template exists, its headings, fields, and checklists are the minimum structure: fill the draft into them in their order, and follow any PR rules the contribution guide sets. When the template, the guide, or the project instructions ask for exactly the template, add no other sections, and put any diagram inside the closest template section or leave it out. Output the drafted title and description as chat text so the user can review it. List the screenshots Step 1 found below the draft, each with its proposed alt text.
 
 ## Step 3: Confirm and Create
 
-Use `AskUserQuestion` for confirmation only. Write the drafted body to `.daily-dev/pr/body.md` with the Write tool, then make sure the branch is on the remote (if it has no upstream, run `git push -u origin HEAD`; if it has unpushed commits, run `git push`) and create the PR with `gh pr create --body-file`:
+Use `AskUserQuestion` for confirmation and the attachment choice only. Write the drafted body to `.daily-dev/pr/body.md` with the Write tool, then make sure the branch is on the remote (if it has no upstream, run `git push -u origin HEAD`; if it has unpushed commits, run `git push`) and create the PR with `gh pr create --body-file`:
 
 ```bash
 gh pr create --title "<TITLE>" --body-file .daily-dev/pr/body.md
 ```
+
+When Step 1 found screenshots, ask which to attach in the same `AskUserQuestion` call, as multi-select questions with at most four options each; spread the files over further questions in that call, and group them by view when they still do not fit. Attaching uploads a file to GitHub, where anyone who can see the PR can open it, so attach only the files the user picked; when you cannot ask, attach only files the user already asked to attach. Pass each picked file as `--attach '<path>#<alt text>'`, with alt text that says what the view shows; gh appends the attachments to the body. If the command exits non-zero but prints the PR URL, some uploads failed: the PR exists, so do not run `gh pr create` again, and name the files that failed.
 
 Do not set `--assignee` unless the user explicitly asks to assign someone.
 

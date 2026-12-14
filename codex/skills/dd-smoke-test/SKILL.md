@@ -83,6 +83,14 @@ Core verification loop per test:
 3. Re-capture and verify the expected outcome
 4. Record pass/fail
 
+### Screenshots
+
+On the web and UI/native paths, when a test passes on a view whose look the change in scope alters, save one screenshot of that view to `.daily-dev/screenshots/<branch>/<run>/after-<NN>-<view>.png`, where `<branch>` is the current branch name with `/` replaced by `-` and `<run>` is this run's start time in UTC as `YYYYMMDD-HHMMSSZ`.
+
+Save `before-<NN>-<view>.png` shots of the same views in the same folder only when the user asks for before-and-after screenshots. Check out the commit where this branch left the branch it will merge into (the merge base with the PR base, or with the default branch) as a detached temporary worktree outside this checkout, start its dev server on a port no other process holds, and repeat the same steps on it. Then stop that server and remove the worktree.
+
+Look at each screenshot, before and after, before keeping it, and delete it if it shows personal data, credentials, tokens, or internal URLs that should not leave this machine.
+
 ### CLI Path
 
 Run commands directly.
@@ -119,7 +127,7 @@ Smoke Test Results:
 Overall: X/Y passed
 ```
 
-If any test failed, include the relevant snapshot, screenshot, or output showing the failure.
+If any test failed, include the relevant snapshot, screenshot, or output showing the failure. List the screenshots saved under `.daily-dev/screenshots/`, and the ones deleted for what they showed.
 
 When Step 3 read existing coverage, add **Existing coverage** after the results, and **Recommended regression tests**. For each live finding about new or changed behavior that no automated test would catch breaking, whether it passed or failed, name where the test belongs in the existing suite, at the cheapest level that exercises the real behavior, and what it should assert. When an existing test asserted a behavior that failed live, name what hid the failure: the test double where coverage stopped, or how the test's setup differs from the live run. Write these as text only.
 
@@ -127,7 +135,7 @@ Then update or check the active plan and proceed to any remaining task.
 
 ## Rules
 
-- Always clean up: close browser sessions, stop dev servers started by this skill.
+- Always clean up: close browser sessions, stop dev servers started by this skill, and remove any worktree it created.
 - Never modify code. This skill is read-only verification. If a test fails, report the failure — do not attempt to fix it.
 - If the dev server fails to start, report the error and stop.
 - Keep tests focused on the determined scope.
