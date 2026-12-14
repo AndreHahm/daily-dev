@@ -125,6 +125,8 @@ Then use `AskUserQuestion` to ask whether to proceed with the update. If the use
 
 ## Phase 2: Resolution
 
+**Link mode:** if `claude.linkSkills` is `true`, the installed skills are links into `~/.daily-dev/repo`, so the pull in Phase 3 Step 1 updates them and there are no installed copies to compare or merge. Skip Phase 2 and Phase 3 Steps 2 and 3. Before the pull, check `git -C ~/.daily-dev/repo status --short`: local edits are the maintainer's work in progress, so ask whether to commit or stash them first. After the pull, link every new skill folder (`ln -sfn ~/.daily-dev/repo/claude/skills/<name> ~/.claude/skills/<name>`, minus `claude.excludeSkills`) and remove links in `~/.claude/skills/` whose target no longer exists or whose name is now in `claude.excludeSkills` (remove only links, never a real folder the user placed there); then continue with Phase 3 Step 4.
+
 ### Step 1: Build the Audit Matrix
 
 Detection runs over **every** skill in the union of installed, old upstream, and new upstream — independent of the changelog. Phase 3's destructive operations gate strictly on the matrix, so any deviation between an installed skill and its old upstream baseline surfaces here, not in Phase 3.
