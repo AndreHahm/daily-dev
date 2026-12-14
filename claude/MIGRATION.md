@@ -124,3 +124,17 @@ Daily-Dev now ships an optional `Stop` hook that keeps multi-step workflows goin
 1. Read the Task Continuation step from the fetched remote (`git -C ~/.daily-dev/repo show <remote>/main:claude/SETUP.md`, Step 7). Explain the hook and its trade-off to the user, and ask whether to enable it.
 2. Record the answer in `~/.daily-dev/config.json` as `claude.taskContinuation`, without running the step's commands: `{"enabled": true}` or `{"enabled": false}`.
 3. Phase 3 Step 5 (Refresh Hooks and Rules) of the update then installs and registers the hook. Tell the user it takes effect in new sessions.
+
+## Version 9: Offer Permission Presets
+
+Daily-Dev now ships optional permission presets that cut down on prompts for routine read-only and test commands.
+
+**Condition:** `~/.daily-dev/config.json` has no `claude.permissionPresets` object.
+
+**Skip if:** `claude.permissionPresets` already exists (the user enabled or declined it before).
+
+### Steps
+
+1. Read the Permission Presets step from the fetched remote (`git -C ~/.daily-dev/repo show <remote>/main:claude/SETUP.md`, Step 8). Explain the presets and their trade-off to the user, and ask the same question it asks.
+2. Record the answer in `~/.daily-dev/config.json` as `claude.permissionPresets`, without running the step's commands: `{"presets": [...], "managed": {"allow": [], "ask": [], "deny": []}}`, with `presets` holding `dd-readonly` and, if chosen, `dd-dev-tools`, or empty for a decline.
+3. Phase 3 Step 5 (Refresh Hooks and Rules) of the update then adds the preset rules, recording them as managed. Tell the user they take effect in new sessions.

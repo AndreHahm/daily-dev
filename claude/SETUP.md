@@ -13,8 +13,9 @@ At the start, use `TaskCreate` to create a task for each step:
 5. Add CLAUDE.md additions
 6. Secret protection
 7. Task continuation
-8. Oracle setup
-9. Quick onboarding
+8. Permission presets
+9. Oracle setup
+10. Quick onboarding
 
 ## Step 1: Install Daily-Dev Skills
 
@@ -126,7 +127,7 @@ Example shape:
   "claude": {
     "excludeSkills": [],
     "lastUpdateHead": "<HEAD>",
-    "configVersion": 8
+    "configVersion": 9
   }
 }
 ```
@@ -293,7 +294,40 @@ Use `AskUserQuestion` to ask whether to enable it, with **Enable** (Recommended)
 
 4. Tell the user the hook takes effect in new sessions.
 
-## Step 8: Oracle Setup
+## Step 8: Permission Presets
+
+Optional permission rules that cut down on prompts for routine commands outside auto mode. They are written to `~/.claude/settings.json`, so they apply to every project.
+
+- [`presets/dd-readonly.json`](presets/dd-readonly.json): allows read-only git inspection (`status`, `log`, `diff`, `show`, branch listing), `ls`, and `pwd`; asks before git commands that write an output file (`--output`), force-pushing, `git reset --hard`, and `git clean`.
+- [`presets/dd-dev-tools.json`](presets/dd-dev-tools.json): allows test, lint, format, and type-check commands (`npm test`, `pnpm test`, `cargo test`/`check`/`clippy`/`fmt`, `pytest`, `ruff`, `mypy`); asks before `npm run`, `pnpm run`, `make`, and package installs.
+
+Allowed test commands run project code without a prompt, so only enable `dd-dev-tools` for projects whose tests you trust. Deny rules, including the secret protection rules from Step 6, still take precedence over these allow rules. Codex has no equivalent: its exec-policy `allow` rules would also run the command outside the sandbox, and Codex already runs sandboxed commands without prompting.
+
+Use `AskUserQuestion` to ask which presets to enable, with **Read-only only** (Recommended), **Read-only and dev tools**, and **Skip** as options. If the user skips, set `claude.permissionPresets` to `{"presets": []}` in `~/.daily-dev/config.json` and continue with the next step.
+
+1. Record the choice, keeping presets and managed rules from an earlier run:
+
+   ```bash
+   cfg=~/.daily-dev/config.json
+   jq '.claude.permissionPresets = ((.claude.permissionPresets // {}) | .presets //= [] | .managed //= {allow: [], ask: [], deny: []})' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
+   ```
+
+2. For each chosen preset, add its rules to `~/.claude/settings.json`. Only the rules Daily-Dev added are recorded as managed, so rules the user already had stay theirs:
+
+   ```bash
+   preset=~/.daily-dev/repo/claude/presets/dd-readonly.json   # repeat for each chosen preset
+   s=~/.claude/settings.json; cfg=~/.daily-dev/config.json; [ -f "$s" ] || echo '{}' > "$s"
+   for kind in allow ask deny; do
+     new=$(jq -c --slurpfile p "$preset" --arg k "$kind" '(.permissions[$k] // []) as $have | [($p[0][$k] // [])[] | select(. as $r | $have | index($r) | not)]' "$s")
+     jq --argjson n "$new" --arg k "$kind" '.permissions[$k] = ((.permissions[$k] // []) + $n)' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
+     jq --argjson n "$new" --arg k "$kind" '.claude.permissionPresets.managed[$k] = ((.claude.permissionPresets.managed[$k] // []) + $n | unique)' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
+   done
+   jq --arg name "$(jq -r .name "$preset")" '.claude.permissionPresets.presets = (.claude.permissionPresets.presets + [$name] | unique)' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
+   ```
+
+3. Tell the user the rules take effect in new sessions, and that `/dd-update-daily-dev` keeps them current.
+
+## Step 9: Oracle Setup
 
 Use `AskUserQuestion` to ask whether the user wants to set up oracle. Explain that `/dd-consult-oracle` consults ChatGPT when completely stuck on a problem, but everything works without it. If the user declines, skip this step.
 
@@ -315,7 +349,7 @@ It requires:
 
 Merge these values into the existing `~/.daily-dev/config.json`. See the [dd-consult-oracle skill](skills/dd-consult-oracle/SKILL.md) for details.
 
-## Step 9: Quick Onboarding
+## Step 10: Quick Onboarding
 
 Present the user with a summary of how to get started:
 

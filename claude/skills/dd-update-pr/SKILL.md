@@ -85,6 +85,8 @@ After confirmation, write the drafted body to `.daily-dev/pr/<PR_NUMBER>-body.md
 gh pr edit <PR_NUMBER> --title "<TITLE>" --body-file .daily-dev/pr/<PR_NUMBER>-body.md
 ```
 
+Then use the TaskList tool and proceed to any remaining task.
+
 ## Diagrams
 
 GitHub renders Mermaid natively in PR descriptions via ` ```mermaid ` code blocks. Include diagrams only when they add clarity a text description can't.

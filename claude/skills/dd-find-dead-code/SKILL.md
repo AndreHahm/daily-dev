@@ -169,6 +169,8 @@ Include:
 - Estimated removable lines
 - Suggested removal order (leaf dependencies first)
 
+Then use the TaskList tool and proceed to any remaining task.
+
 ## Rules
 
 - If more than 8 top-level source directories are identified, ask the user to narrow scope or group related directories into fewer subagent batches.

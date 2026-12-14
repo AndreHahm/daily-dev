@@ -1,0 +1,21 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Repository consistency
+        run: python3 scripts/check-dd-repo.py
+      - name: Hook and preset tests
+        run: scripts/test-dd-hooks.sh
+      - name: Shellcheck
+        run: shellcheck claude/hooks/*.sh codex/hooks/*.sh scripts/*.sh

@@ -169,6 +169,8 @@ Include:
 - Estimated removable lines
 - Suggested removal order (leaf dependencies first)
 
+Then update or check the active plan and proceed to any remaining task.
+
 ## Rules
 
 - If no dead code is found, report that explicitly and note any scope limitations or analysis caveats.
