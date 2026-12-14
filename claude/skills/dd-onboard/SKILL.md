@@ -27,7 +27,7 @@ Launch one Agent tool call per row. Each agent's prompt instructs it to invoke i
 |---|---|
 | `/dd-map-codebase` | Architecture understanding: structure, tech stack, entry points, patterns, data flow, dependencies, testing |
 | `/dd-review-tooling` | Development workflow: linters, formatters, pre-commit hooks, test runners, CI/CD |
-| `/dd-review-agentic-setup` | Agentic coding: CLAUDE.md, AGENTS.md, skills, MCP servers, hooks, cross-tool compatibility |
+| `/dd-review-agentic-setup` | Agentic coding: CLAUDE.md, AGENTS.md, skills, MCP servers, hooks, permissions, cross-tool compatibility |
 
 ### Inline Agents
 

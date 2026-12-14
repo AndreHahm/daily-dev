@@ -1,6 +1,6 @@
 ---
 name: dd-review-agentic-setup
-description: "Detect agentic coding infrastructure in a project: CLAUDE.md, AGENTS.md, installed skills, MCP servers, hooks, and cross-tool compatibility (Claude Code and Codex CLI). Returns structured findings about agentic readiness without applying changes. Use when the user asks to \"review agentic setup\", \"check agentic setup\", \"agentic readiness\", \"is this project set up for AI coding\", or \"review AI coding setup\"."
+description: "Detect agentic coding infrastructure in a project: CLAUDE.md, AGENTS.md, installed skills, MCP servers, hooks, permission rules, and cross-tool compatibility (Claude Code and Codex CLI). Returns structured findings about agentic readiness without applying changes. Use when the user asks to \"review agentic setup\", \"check agentic setup\", \"agentic readiness\", \"is this project set up for AI coding\", or \"review AI coding setup\"."
 ---
 
 # Review Agentic Setup
@@ -15,7 +15,7 @@ When called standalone, use the git repository root as the project root (fall ba
 
 ## Step 1: Detect Infrastructure
 
-Search for agentic coding configuration in the project. Classify findings into five categories:
+Search for agentic coding configuration in the project. Classify findings into six categories:
 
 ### Agent Instructions
 
@@ -75,6 +75,16 @@ List each detected server by name, type, and which tool configuration it belongs
 
 List each detected hook with its trigger event, command, and which tool configuration it belongs to.
 
+### Permissions
+
+| File | Used by | What to check |
+|---|---|---|
+| `.claude/settings.json` | Claude Code | Shared `permissions.allow`, `ask`, and `deny` rules |
+| `.claude/settings.local.json` | Claude Code | Personal permission rules (gitignored) |
+| `.codex/config.toml` | Codex | `approval_policy` and `sandbox_mode` for the project (Codex loads project config only for trusted projects) |
+
+List the rules in each file. For `.claude/settings.local.json`, note which allow rules are reusable by every contributor: rules for the project's own build, test, and lint commands, or for local read-only tools, whose full text you have checked and found free of absolute or home paths, user names, hosts, URLs, environment variables, and values that look like secrets. Rules that deploy, publish, reach the network, delete data, or read personal data are never reusable. When in doubt, treat a rule as personal.
+
 ### Documentation References
 
 Search CLAUDE.md and AGENTS.md content for file paths, URLs, or section headings that reference documentation. Also check the project root for:
@@ -113,6 +123,10 @@ After detection, assess which agentic tools the project supports:
 | Skill directories are symlinked | Both tools supported. Shared skill set. |
 | MCP configured in one tool's config only | MCP servers available to that tool only. |
 
+### Permission Promotion
+
+Reusable allow rules that exist only in `.claude/settings.local.json` make every contributor approve the same safe commands again. Flag them as one finding that lists the rules to move into the shared `.claude/settings.json`. Propose only rules that meet every reusability criterion above, never a broad wildcard such as `Bash(*)`. Promotion covers `allow` rules only; `ask` and `deny` rules are out of its scope.
+
 Flag any compatibility gaps as findings. A project that invests in one tool's config but not the other has a portability gap that may matter for teams using both.
 
 Present the findings in the output format below.
@@ -126,7 +140,7 @@ Return findings as a numbered list. For each finding:
 ```
 ### [P<N>] <title (imperative, <=80 chars)>
 
-**Category:** <Agent Instructions | Installed Skills | MCP Servers | Hooks | Documentation References | Compatibility>
+**Category:** <Agent Instructions | Installed Skills | MCP Servers | Hooks | Permissions | Documentation References | Compatibility>
 
 <one paragraph: what is missing or underdeveloped and why it matters for agentic workflows>
 ```
@@ -142,6 +156,7 @@ After all findings, add:
 | Installed Skills | <Present/Partial/Missing> | <N skills or "—"> |
 | MCP Servers | <Present/Partial/Missing> | <detected servers or "—"> |
 | Hooks | <Present/Partial/Missing> | <detected hooks or "—"> |
+| Permissions | <Present/Partial/Missing> | <rule counts per file or "—"> |
 | Documentation References | <Present/Partial/Missing> | <referenced docs or "—"> |
 
 ## Tool Support
@@ -165,4 +180,4 @@ If all categories are adequately covered, report that and highlight what the pro
 - **P0** — No agent instruction files (CLAUDE.md, AGENTS.md) in a project with meaningful source code
 - **P1** — CLAUDE.md exists but missing build/test commands or project structure
 - **P2** — No installed skills, or agent instructions don't reference available documentation
-- **P3** — No MCP servers, no hooks, or minor coverage gaps
+- **P3** — No MCP servers, no hooks, reusable permission rules kept only in local settings, or minor coverage gaps
