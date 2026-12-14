@@ -1,6 +1,6 @@
 ---
 name: dd-suggest-features
-description: "Turn SWOT or audit findings into a ranked, evidence-traced backlog of features and chores, scored by impact, effort, risk reduction, and confidence, then record chosen items as backlog entries or plan the top item. Reads .daily-dev/swot.md or .daily-dev/audit.md (the more recently modified one when both exist), else findings in the conversation. Use when the user asks to \"suggest features\", \"what should we build next\", \"turn the SWOT into a backlog\", or \"recommend improvements from the audit\"."
+description: "Turn SWOT or audit findings into a ranked, evidence-traced backlog of features and chores, scored by impact, effort, risk reduction, and confidence, then record chosen items as backlog entries or plan the top item. Reads .daily-dev/swot.md or .daily-dev/audit.md (the more recently modified one when both exist), else findings in the conversation. On request, it can instead cluster the repository's GitHub issues into themes as its findings. Use when the user asks to \"suggest features\", \"what should we build next\", \"turn the SWOT into a backlog\", \"recommend improvements from the audit\", \"issue themes\", or \"what do our issues say\"."
 ---
 
 # Suggest Features
@@ -25,26 +25,43 @@ Use the first source that exists:
 2. `.daily-dev/swot.md` or `.daily-dev/audit.md`. When both exist, use the more recently modified one and say which you picked.
 3. Findings already in the conversation (a SWOT, audit, review, or gap analysis)
 
+When the user asks for issue themes, use the repository's GitHub issues instead, clustered into themes (see Issue Themes below).
+
 State which source you are using. Also record any product goals, constraints, release horizon, or capacity the user gave in the invocation input or the conversation; they shape the ranking.
 
-If no source exists, present this message: "No findings to build a backlog from. Run `$dd-swot-analysis` (or `$dd-audit`) first, then run `$dd-suggest-features` again." Mark the remaining plan steps completed without running them. Then update or check the active plan and proceed to any remaining task.
+If no source exists, present this message: "No findings to build a backlog from. Run `$dd-swot-analysis` (or `$dd-audit`) first, then run `$dd-suggest-features` again, or ask it for issue themes to build the backlog from the repository's GitHub issues." Mark the remaining plan steps completed without running them. Then update or check the active plan and proceed to any remaining task.
+
+### Issue Themes
+
+Fetch the open issues and the issues closed in the last 30 days, where `<since>` is the date 30 days ago as `YYYY-MM-DD`:
+
+```bash
+gh issue list --state open --limit 200 --json number,title,labels,createdAt
+gh issue list --state closed --search "closed:>=<since>" --limit 200 --json number,title,labels,closedAt,stateReason
+```
+
+Read an issue's body (`gh issue view <N> --json body`) only when its title leaves the problem unclear. Drop issues closed as not planned and duplicates, recognized by their close reason or label first and by content otherwise. Cluster the rest by root cause or system area, not by symptom, into at most 8 themes, each with an ID (`IT1`, `IT2`, ...) and its issue numbers. Closed issues alone never make a theme. A theme with both open and recently closed issues suggests earlier fixes did not hold; weigh it heavily when they describe the same failure. Judge each theme's severity, breadth, and recurrence from what the issues describe, not from reaction or comment counts: severity and breadth inform Impact in Step 2, and recurrence informs Risk reduction. Theme IDs serve as finding IDs in Step 2.
+
+When the fetch fails or no theme forms, say why and stop the way the no-source case above does.
 
 ## Step 2: Build and Score the Backlog
 
-1. Extract weaknesses, threats, opportunities, and gap findings, keeping each finding's ID. For sources without IDs (an audit report, conversation findings), cite the category and file path instead. Strengths are context: use them to spot opportunities that build on what already works.
+1. Extract weaknesses, threats, opportunities, gap findings, and issue themes, keeping each finding's ID. For sources without IDs (an audit report, conversation findings), cite the category and file path instead. Strengths are context: use them to spot opportunities that build on what already works.
 2. Group related findings into candidate items. One item may resolve several findings.
 3. Remove duplicates, and drop findings that do not support an actionable item.
-4. Classify each item:
+4. Note what already does each item's job today: an existing feature, tool, or workaround.
+5. Spawn one Codex sub-agent (inherited model defaults), instructing the subagent to read `references/idea-verifier.md` from this skill's directory. Pass only the source findings with their IDs and evidence (for issue themes, each theme's issue numbers and titles), the repository root path, and the candidate items with the findings each cites and what already does each one's job, not the reasoning that grouped them. The subagent works read-only and returns the verdict table the reference describes, with sound, weak, or refuted for each item. You may overrule a verdict, but say so and why. Drop refuted items. When the subagent cannot run or fails, check each item against its findings yourself and say in the Input Summary's Notes that the check was not independent.
+6. Classify each item:
    - **Feature** — adds or changes behavior that users or maintainers will notice.
    - **Chore** — refactor, cleanup, tooling, test, or documentation work that does not change behavior. Keep a chore in the backlog when it reduces real risk or enables a feature; record that dependency.
-5. Score each item qualitatively:
+7. Score each item qualitatively:
    - **Impact:** Low / Medium / High
    - **Effort:** S / M / L / XL
    - **Risk reduction:** Low / Medium / High
-   - **Confidence:** Low / Medium / High — inherit the confidence of the source findings; an item resting on assumption-labeled findings is Low.
-6. Identify dependencies between items.
-7. Rank: high impact and risk reduction first, small and high-confidence items ahead of large or speculative ones at comparable value. Do not rank a speculative threat above an observed weakness without stating why.
-8. Move items that are not worth doing now (low value, low confidence, blocked, or out of the user's stated scope) to the "Not recommended right now" table with a reason.
+   - **Confidence:** Low / Medium / High — inherit the confidence the source findings carry, one level lower when the verifier rated the item weak; when the source carries none, judge it from how directly the evidence shows the problem. An item resting on assumption-labeled findings is Low.
+8. Identify dependencies between items.
+9. Rank: high impact and risk reduction first, small and high-confidence items ahead of large or speculative ones at comparable value. Do not rank a speculative threat above an observed weakness without stating why.
+10. Move items that are not worth doing now (low value, low confidence, blocked, or out of the user's stated scope) to the "Not recommended right now" table with a reason.
 
 ## Step 3: Present the Backlog and Choose an Action
 
@@ -59,6 +76,7 @@ Output the backlog as text using this template:
 - **Main risks:** <top weaknesses, threats, and gaps, with IDs>
 - **Main opportunities:** <with IDs>
 - **Goals and constraints:** <as given, or "None stated">
+- **Notes:** <source caveats such as issues fetched and dropped, a fetch limit reached, or a verification that was not independent; or "None">
 
 ## Features
 
@@ -80,6 +98,7 @@ Output the backlog as text using this template:
 - **Why now:** ...
 - **Expected value:** ...
 - **Evidence:** <source finding IDs and their evidence>
+- **Already done by:** <what does this job today, or "Nothing">
 - **Risks / trade-offs:** ...
 - **Dependencies:** ...
 - **Suggested acceptance criteria:** ...

@@ -257,7 +257,7 @@ remove the AI tells from this draft, /dd-plain-prose  ← edits only the sentenc
 
 # Assessing strengths and choosing what to build
 /dd-swot-analysis
-/dd-suggest-features  ← ranked backlog from the SWOT or audit
+/dd-suggest-features  ← ranked backlog from the SWOT, audit, or issue themes
 
 # Test-first development
 /dd-tdd add rate limiting to the login endpoint

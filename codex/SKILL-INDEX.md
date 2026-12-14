@@ -25,7 +25,7 @@ Full listing of skills in the Codex edition of Daily-Dev, grouped by category. S
 | [`$dd-implement-plan`](skills/dd-implement-plan/SKILL.md) | Execute a plan file: pre-implementation prep, hand off to `$dd-implement` | [`$dd-implement`](skills/dd-implement/SKILL.md) |
 | [`$dd-pick-next-shell`](skills/dd-pick-next-shell/SKILL.md) | Pick the next shell and carry it through planning: expand, refine, self-improve, halt | [`$dd-expand-shell`](skills/dd-expand-shell/SKILL.md), [`$dd-refine-plan`](skills/dd-refine-plan/SKILL.md), [`$dd-self-improve`](skills/dd-self-improve/SKILL.md) |
 | [`$dd-pick-next-issue`](skills/dd-pick-next-issue/SKILL.md) | Pick the most popular open GitHub issue and plan it | [`$dd-planning`](skills/dd-planning/SKILL.md) |
-| [`$dd-suggest-features`](skills/dd-suggest-features/SKILL.md) | Turn SWOT or audit findings into a ranked feature backlog, then record or plan the chosen items | [`$dd-note-improvement`](skills/dd-note-improvement/SKILL.md), [`$dd-planning`](skills/dd-planning/SKILL.md) |
+| [`$dd-suggest-features`](skills/dd-suggest-features/SKILL.md) | Turn SWOT, audit, or GitHub issue-theme findings into a ranked feature backlog, then record or plan the chosen items | [`$dd-note-improvement`](skills/dd-note-improvement/SKILL.md), [`$dd-planning`](skills/dd-planning/SKILL.md) |
 | [`$dd-survey-patterns`](skills/dd-survey-patterns/SKILL.md) | Survey the codebase for analogous features, reusable utilities, and convention anchors | |
 
 ## Code
