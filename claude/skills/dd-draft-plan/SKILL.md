@@ -89,7 +89,7 @@ Interview the user relentlessly about every aspect of the implementation shape u
 | **Reuse vs new** | Which survey findings should the new work build on? Which should it deliberately not follow, and why? |
 | **File placement** | Where do new files live? Which existing files are modified? |
 | **Data flow** | How does data move through the change? Any new boundaries or contracts? |
-| **Edge cases** | Partial failure, empty states, backward compatibility, concurrency |
+| **Edge cases** | Which failures and edge states the change's users will actually meet, and who notices when one happens; handling follows the unrequested-safeguards rule in Step 6 |
 | **Tests** | Which existing test patterns apply? Where do new tests live? |
 | **Scope cut** | Anything to explicitly defer? |
 
@@ -123,6 +123,10 @@ status: draft
 
 <Insert the structured findings from `/dd-survey-patterns`: Analogous Features, Reusable Utilities, Convention Anchors, Proposed Alignment. Use the same format the survey returned.>
 
+## Key Decisions
+
+- **<Decision>** — chosen over <the alternative(s)> because <reason>. <*Settled by the user.* when it is>
+
 ## Implementation Steps
 
 1. **<Step 1 title>**
@@ -140,6 +144,10 @@ How to verify the change works end-to-end after implementation:
 - **Failure cases** — <invalid input, missing dependency, or failing operation, with the expected error and the state it leaves behind>
 - **Behavioral invariants** — <properties that must always hold, such as no writes in preview mode or deterministic output>
 
+## Considered and Not Built
+
+- <Guard, retry, option, or abstraction that was considered> — <why it is not built>
+
 ## Context Files
 
 Files to read in full before starting implementation:
@@ -152,7 +160,9 @@ Files to read in full before starting implementation:
 ### Content Rules for the Plan
 
 - **Implementation Steps**: Use concrete `file_path` references and named functions or symbols. Reference existing functions and utilities from the Pattern Survey instead of reinventing them. Each step describes a discrete unit of work that can be tracked independently during execution.
-- **Verification**: Describe how to know the change actually works. Prefer specific test commands, named test files, or named smoke checks over vague phrases like "run the tests." Cover success cases, failure cases, and behavioral invariants; omit a group only when it does not apply. If the change has no observable behavior, say so explicitly.
+- **Verification**: Describe how to know the change actually works. Prefer specific test commands, named test files, or named smoke checks over vague phrases like "run the tests." Cover success cases, failure cases, and behavioral invariants; omit a group only when it does not apply. Failure cases cover the failure behavior the plan builds; a failure listed under Considered and Not Built needs no failure case. If the change has no observable behavior, say so explicitly.
+- **Key Decisions**: List each decision that shapes the implementation, with what it was chosen over and why. Mark a decision *Settled by the user* only when the user made it in Step 4 or Step 5 with the trade-off in view. A proposal of yours that the user did not object to, or a call the user left to you ("you decide"), is not settled.
+- **Unrequested safeguards**: Add a guard, retry, fallback, option, or abstraction the request did not ask for only when an existing contract requires it, when leaving it out causes harm that would go unnoticed until it is costly to undo (lost or corrupted data, a silently wrong result), or when adding it later is expensive (stored data, a public interface, money, security). List every other one you considered under Considered and Not Built with the reason. This rule never trims requested scope.
 - **Context Files**: Curate the minimum set needed to become productive. Do not dump every file touched — only the ones that anchor understanding.
 - **Scope**: Plan content describes what to build. Do not embed task tracking, skill loading, `/dd-finalize` invocation, or commit instructions in the plan content — those are execution-wrapper concerns. Test commands belong in Verification only, not in Implementation Steps.
 
