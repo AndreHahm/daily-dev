@@ -243,8 +243,9 @@ the error messages in this module are inconsistent, /dd-note-improvement
 # Extracting session learnings
 /dd-self-improve
 
-# Saving session state before compacting
+# Saving session state before compacting, and resuming later
 /dd-create-handoff
+/dd-resume-handoff  ← fresh session: verify the handoff against the repo, rebuild tasks, continue
 
 # Creating a new skill
 /dd-create-skill for a skill that <description>
