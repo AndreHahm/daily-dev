@@ -60,7 +60,7 @@ If a project-specific testing skill or MCP tool was identified in Step 2, use th
 
 ### Web App Path
 
-Start the dev server if not already running. Wait for it to be ready. If `/agent-browser` is available, run the `/agent-browser` skill. Otherwise, use `claude-in-chrome` MCP to interact with the app.
+Start the dev server unless one is already running that serves this working tree's current code: it runs from this checkout's directory and reloads on change, or it started after the change. Take the port from the project's dev script, framework config, or environment, or the framework's default. When another process holds the port, or the server would move to another port on its own, leave that process running and report blocked in Step 5, naming the process, or the port when its owner is not visible. Wait for the server to be ready. If `/agent-browser` is available, run the `/agent-browser` skill. Otherwise, use `claude-in-chrome` MCP to interact with the app.
 
 Core verification loop per test:
 
@@ -70,7 +70,7 @@ Core verification loop per test:
 4. Re-snapshot and verify the expected outcome
 5. Record pass/fail
 
-Close the browser session and stop the dev server when done.
+Close the browser session and stop the dev server if this skill started it.
 
 ### UI/Native App Path
 

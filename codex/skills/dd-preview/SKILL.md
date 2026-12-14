@@ -27,6 +27,8 @@ Check for a project-specific skill or plugin that launches the app, and use it i
 
 ## Step 3: Bring Up the Stack
 
+Before starting any server, find the port each one will bind (from the project's dev script, framework config, or environment, or the framework's default when none is set) and check whether it is taken (`lsof -i :<port>` or `ss -ltnp`). Reuse a running process only when it serves this working tree's current code: it runs from this checkout's directory and reloads on change, or it started after the change. Its command line, working directory, or a container's compose project directory is the usual evidence. Otherwise output what holds the port (PID, command, and working directory, or only the port when its owner is not visible), then use `request_user_input` with **Use another port** (Recommended), **Stop that process**, and **Stop here**. Never kill the holder or start past it without asking, and a server that would move to another port on its own counts as starting past it. On **Stop here**, nothing has started yet, so update or check the active plan and proceed to any remaining task.
+
 Start backend services and frontend together — a frontend-only change still needs the backend running to be exercised. Build first if the project requires a build step.
 
 Start long-running processes in a background shell and wait until each reports ready. Tail their logs in a background shell so backend errors and warnings surface while the user is trying the app.
@@ -37,7 +39,7 @@ If a required service cannot be stood up in this session (missing auth provider,
 
 Output as text:
 
-- The access point — the local URL and port for a web app, or confirmation that the window is open for a native app
+- The access point — the local URL and port for a web app, after confirming that the URL gets a response and that its listener (`lsof -i :<port>`) is the process you started, one of its children, or the one you chose to reuse, or confirmation that the window is open for a native app
 - What changed and where to look
 - Any specific interaction worth checking
 
