@@ -42,7 +42,9 @@ query($owner: String!, $repo: String!, $pr: Int!) {
 }' --jq '.data.repository.pullRequest | .lastEditedAt // .createdAt'
 ```
 
-Compare that time against the `committedDate` of each entry in the Step 1 `commits` list. If no commit is newer than the last body edit, the description is already up to date — say so and stop.
+Also collect new screenshots to offer: image or video files the user names, and the files in the newest run folder under `.daily-dev/screenshots/<branch>/` (the current branch name with `/` replaced by `-`; run folders are named by their UTC start time) when that run started after the last body edit.
+
+Compare that time against the `committedDate` of each entry in the Step 1 `commits` list. If no commit is newer than the last body edit and no new screenshots were found, the PR is already up to date — say so and stop. If no commit is newer but there are new screenshots, keep the current title and body unchanged and go to Step 6 to offer them.
 
 Otherwise, check the incremental diff from the parent of the oldest newer commit to assess significance:
 
@@ -52,7 +54,7 @@ git diff <oldest_newer_commit>^ HEAD --diff-filter=d --stat
 
 If that commit has no parent (a root commit), diff from the empty tree instead: `git diff $(git hash-object -t tree /dev/null) HEAD --stat`.
 
-Skip the update if the incremental changes are trivial (formatting, typos, config-only). Proceed if they add, remove, or modify meaningful behavior.
+Skip the update if the incremental changes are trivial (formatting, typos, config-only); when there are new screenshots, keep the title and body unchanged and go to Step 6 instead. Proceed if they add, remove, or modify meaningful behavior.
 
 ## Step 4: Analyze the Full Diff
 
@@ -80,7 +82,7 @@ Write an updated title and body that:
 
 ## Step 6: Confirm with User
 
-Output the drafted title and description as text, alongside the original for comparison. Then use `AskUserQuestion` for confirmation.
+Output the drafted title and description as text, alongside the original for comparison, and list the screenshots Step 3 found, each with its proposed alt text. Then use `AskUserQuestion` for confirmation. When Step 3 found screenshots, ask which to attach in the same `AskUserQuestion` call, as multi-select questions with at most four options each; spread the files over further questions in that call, and group them by view when they still do not fit.
 
 ## Step 7: Apply the Update
 
@@ -89,6 +91,8 @@ After confirmation, write the drafted body to `.daily-dev/pr/<PR_NUMBER>-body.md
 ```bash
 gh pr edit <PR_NUMBER> --title "<TITLE>" --body-file .daily-dev/pr/<PR_NUMBER>-body.md
 ```
+
+Attaching uploads a file to GitHub, where anyone who can see the PR can open it, so attach only the files the user picked; when you cannot ask, attach only files the user already asked to attach. Pass each picked file as `--attach '<path>#<alt text>'`, with alt text that says what the view shows; gh appends the attachments to the body. If the command exits non-zero but prints the PR URL, some uploads failed: the title and body are already updated, so do not attach the uploaded files again, and name the files that failed.
 
 Then use the TaskList tool and proceed to any remaining task.
 
