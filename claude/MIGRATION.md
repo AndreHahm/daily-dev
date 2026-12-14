@@ -96,3 +96,17 @@ Every Daily-Dev skill now carries the `dd-` prefix (for example `/finalize` is n
 2. In `~/.daily-dev/config.json`, replace each mapped old name in `claude.excludeSkills` with its `dd-` name. Keep every other key unchanged, then write the file back.
 3. In `~/.claude/settings.json`, replace each `Skill(<name>)` and `Skill(<name> *)` entry in `permissions.allow` whose `<name>` is mapped with `Skill(dd-<name>)` and `Skill(dd-<name> *)`. Keep every other entry and key unchanged, then write the file back.
 4. Tell the user that their own instructions, memory, or custom workflows that invoke Daily-Dev skills by their old names (such as `/finalize`) need updating to the `dd-` names.
+
+## Version 7: Offer Secret Protection
+
+Daily-Dev now ships optional hooks and deny rules that keep the agent from reading, printing, or changing credentials.
+
+**Condition:** `~/.daily-dev/config.json` has no `claude.secretProtection` object.
+
+**Skip if:** `claude.secretProtection` already exists (the user enabled or declined it before).
+
+### Steps
+
+1. Read the Secret Protection step from the fetched remote (`git -C ~/.daily-dev/repo show <remote>/main:claude/SETUP.md`, Step 6). Explain the feature and its trade-offs to the user, and ask the same questions it asks.
+2. Record the answer in `~/.daily-dev/config.json`, without running the step's commands: `{"enabled": false}` for a decline; otherwise `{"enabled": true, "presets": [...], "managedDeny": []}`, with `presets` holding `dd-security-baseline` and, if chosen, `dd-security-tripwires` (empty for hooks only).
+3. Phase 3 Step 5 (Refresh Secret Protection) of the update then installs the hooks and adds the preset rules, recording them as managed. Tell the user they take effect in new sessions.

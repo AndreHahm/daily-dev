@@ -19,7 +19,7 @@ git -C ~/.daily-dev/repo fetch <remote>
 
 ### Step 2: Run Migrations
 
-**Current version: 2**
+**Current version: 3**
 
 Read `codex.configVersion` from `~/.daily-dev/config.json` (default: `0` if missing). Migrations run before any head comparison so users on a current commit still pick up schema migrations.
 
@@ -137,7 +137,7 @@ git -C ~/.daily-dev/repo archive <lastUpdateHead> -- codex/skills/ 2>/dev/null |
 mkdir -p "$HOME/.daily-dev/update-tmp/codex/skills"
 ```
 
-Each shell command runs in a fresh shell, so the old upstream tree lives at the fixed path `$HOME/.daily-dev/update-tmp` rather than in a variable. Every later step refers to that path directly; Phase 3 Step 5 removes it.
+Each shell command runs in a fresh shell, so the old upstream tree lives at the fixed path `$HOME/.daily-dev/update-tmp` rather than in a variable. Every later step refers to that path directly; Phase 3 Step 6 removes it.
 
 The trailing `mkdir -p` handles the case where `<lastUpdateHead>` predates the `codex/skills/` path: the archive emits no entries and the directory wouldn't otherwise exist, which would cause the diff step below to error on a missing path. With an empty old-upstream tree, every installed skill routes into the **Collision** category (old absent, new present, installed present) and the user is asked once per skill whether to overwrite with the fresh upstream.
 
@@ -354,7 +354,13 @@ Apply to <list of target files that need updating>?
 
 Never overwrite unrelated user instructions.
 
-### Step 5: Save State
+### Step 5: Refresh Secret Protection
+
+Skip this step unless `codex.secretProtection.enabled` is `true` in `~/.daily-dev/config.json`.
+
+Reinstall the hook scripts and re-register the hooks with the commands from [SETUP.md](SETUP.md) Step 7, items 1 and 2. Both are safe to repeat: the copy overwrites the scripts, and hooks that are already registered are skipped. If the update registered a new hook, or `/hooks` lists a Daily-Dev hook as modified, tell the user to trust it in `/hooks`; Codex skips it until then.
+
+### Step 6: Save State
 
 Write the new HEAD to `codex.lastUpdateHead`:
 

@@ -11,8 +11,9 @@ At the start, use `TaskCreate` to create a task for each step:
 3. Install prerequisites
 4. Configure context tracking
 5. Add CLAUDE.md additions
-6. Oracle setup
-7. Quick onboarding
+6. Secret protection
+7. Oracle setup
+8. Quick onboarding
 
 ## Step 1: Install Daily-Dev Skills
 
@@ -124,7 +125,7 @@ Example shape:
   "claude": {
     "excludeSkills": [],
     "lastUpdateHead": "<HEAD>",
-    "configVersion": 6
+    "configVersion": 7
   }
 }
 ```
@@ -214,7 +215,58 @@ Read [`ADDITIONS.md`](ADDITIONS.md) from `~/.daily-dev/repo/claude/` and add eac
 
 These additions are kept in sync by `/dd-update-daily-dev` for future updates.
 
-## Step 6: Oracle Setup
+## Step 6: Secret Protection
+
+Optional hooks and permission rules that keep the agent from reading, printing, or changing credentials. Everything is written to user-level files, so it covers every project.
+
+- `dd-secret-guard.sh` (`PreToolUse`, shell): blocks full environment dumps, printing secret-looking variables, reading process environments, and HTTP requests with a secret variable in a header.
+- `dd-secret-scrub.sh` (`PostToolUse`, shell and MCP tools): replaces known token formats, private keys, and secret-looking `KEY=value` lines and JSON fields with `[REDACTED]` in tool output before the agent reads it.
+- [`presets/dd-security-baseline.json`](presets/dd-security-baseline.json): deny rules for credential stores (`~/.aws`, `~/.ssh`, `~/.kube`, registry tokens, and more), credential files (`.env` files, `*.pem`, `secrets/`, SSH keys, `credentials.json`, and more), and process environments.
+- [`presets/dd-security-tripwires.json`](presets/dd-security-tripwires.json) (opinionated): deny rules for commands that mention production profiles or names, and for `ssh`, `scp`, and `sftp`. Expect false positives.
+
+Before asking, tell the user the trade-offs: deny rules have no exceptions, so `.env.example` is blocked along with real `.env` files; shell rules match command text only, so they are a convenience rather than a security boundary; and the scrubber cannot redact secrets it does not recognize.
+
+Use `AskUserQuestion` to ask which parts to enable, with **Hooks and baseline rules** (Recommended), **Hooks only**, and **Skip** as options. If the user chose the baseline rules, ask separately whether to add the tripwires, with **No** (Recommended) and **Yes** as options. If the user skips, set `claude.secretProtection` to `{"enabled": false}` in `~/.daily-dev/config.json` and continue with the next step.
+
+1. Install the hook scripts. Updates overwrite them, so local edits are not kept:
+
+   ```bash
+   mkdir -p ~/.daily-dev/hooks/claude
+   cp ~/.daily-dev/repo/claude/hooks/dd-*.sh ~/.daily-dev/hooks/claude/
+   chmod +x ~/.daily-dev/hooks/claude/dd-*.sh
+   ```
+
+2. Register the hooks in `~/.claude/settings.json`, skipping any that are already registered:
+
+   ```bash
+   s=~/.claude/settings.json; [ -f "$s" ] || echo '{}' > "$s"
+   jq --arg g "$HOME/.daily-dev/hooks/claude/dd-secret-guard.sh" --arg c "$HOME/.daily-dev/hooks/claude/dd-secret-scrub.sh" '
+     def add(ev; m; cmd): .hooks[ev] = ((.hooks[ev] // []) | if any(.[]; any(.hooks[]?; .command == cmd)) then . else . + [{matcher: m, hooks: [{type: "command", command: cmd, timeout: 10}]}] end);
+     add("PreToolUse"; "Bash"; $g) | add("PostToolUse"; "Bash|mcp__.*"; $c)' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
+   ```
+
+3. Record the choice in `~/.daily-dev/config.json`, keeping any presets and managed rules from an earlier run:
+
+   ```bash
+   cfg=~/.daily-dev/config.json
+   jq '.claude.secretProtection = ((.claude.secretProtection // {}) | .enabled = true | .presets //= [] | .managedDeny //= [])' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
+   ```
+
+4. For each enabled preset (`dd-security-baseline`, and `dd-security-tripwires` if chosen), add its deny rules to `permissions.deny`. Only the rules Daily-Dev added are recorded as managed, so rules the user already had stay theirs:
+
+   ```bash
+   preset=~/.daily-dev/repo/claude/presets/dd-security-baseline.json   # repeat for each enabled preset
+   s=~/.claude/settings.json; cfg=~/.daily-dev/config.json
+   new=$(jq -c --slurpfile p "$preset" '(.permissions.deny // []) as $have | [$p[0].deny[] | select(. as $r | $have | index($r) | not)]' "$s")
+   jq --argjson n "$new" '.permissions.deny = ((.permissions.deny // []) + $n)' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
+   jq --argjson n "$new" --arg name "$(jq -r .name "$preset")" '
+     .claude.secretProtection.presets = (.claude.secretProtection.presets + [$name] | unique)
+     | .claude.secretProtection.managedDeny = (.claude.secretProtection.managedDeny + $n | unique)' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
+   ```
+
+5. Tell the user the hooks and rules take effect in new sessions, and that `/dd-update-daily-dev` keeps them current.
+
+## Step 7: Oracle Setup
 
 Use `AskUserQuestion` to ask whether the user wants to set up oracle. Explain that `/dd-consult-oracle` consults ChatGPT when completely stuck on a problem, but everything works without it. If the user declines, skip this step.
 
@@ -236,7 +288,7 @@ It requires:
 
 Merge these values into the existing `~/.daily-dev/config.json`. See the [dd-consult-oracle skill](skills/dd-consult-oracle/SKILL.md) for details.
 
-## Step 7: Quick Onboarding
+## Step 8: Quick Onboarding
 
 Present the user with a summary of how to get started:
 
