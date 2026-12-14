@@ -67,3 +67,17 @@ Version 2 removed `Skill(...)` allow entries for every user. Outside auto mode, 
 1. Use `AskUserQuestion` to ask whether the user runs Claude Code in auto mode, with **No, add skill permissions** (Recommended) and **Yes, auto mode** as options. If Version 2 already asked this in the same update run, reuse that answer instead of asking again. If the user runs auto mode, skip the remaining steps.
 2. List the installed Daily-Dev skills: directories in `~/.claude/skills/` that also exist in `~/.daily-dev/repo/claude/skills/`, minus `claude.excludeSkills`.
 3. Read `~/.claude/settings.json`. For each listed skill, add `Skill(<name>)` and `Skill(<name> *)` to `permissions.allow` if missing. The first matches an invocation without arguments, the second one with arguments. Keep every other entry and key unchanged, then write the file back.
+
+## Version 5: Enable Task Tools
+
+Daily-Dev workflow skills track their steps with `TaskCreate` and `TaskList`. Claude Code enables these tools by default only on Opus 4.7, Sonnet 4.6, Haiku 4.5, and earlier models, so newer models skip the task tracking that keeps nested pipelines on course.
+
+**Condition:** `~/.claude/settings.json` does not set `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` to `"1"`.
+
+**Skip if:** `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` is already `"1"`.
+
+### Steps
+
+1. Read `~/.claude/settings.json` (treat a missing file as `{}`).
+2. Set `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` to `"1"`, creating the `env` object if missing. Keep every other entry and key unchanged, then write the file back.
+3. Tell the user the setting takes effect in new sessions.

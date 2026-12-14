@@ -86,6 +86,20 @@ Verify installation by confirming the skill directories exist in `~/.claude/skil
 
 Outside auto mode, Claude Code asks for permission the first time each skill is invoked, which interrupts nested pipelines such as `/finalize`. Use `AskUserQuestion` to ask whether the user runs Claude Code in auto mode, with **No, add skill permissions** (Recommended) and **Yes, auto mode** as options. If not, add `Skill(<name>)` and `Skill(<name> *)` to `permissions.allow` in `~/.claude/settings.json` for each installed Daily-Dev skill, keeping every other entry unchanged.
 
+### Enable Task Tools
+
+Daily-Dev workflow skills track their steps with `TaskCreate` and `TaskList`. Claude Code enables these tools by default only on Opus 4.7, Sonnet 4.6, Haiku 4.5, and earlier models, so newer models skip the task tracking that keeps nested pipelines on course. Set `CLAUDE_CODE_ENABLE_TODO_TOOLS` to `"1"` under `env` in `~/.claude/settings.json`, keeping every other entry unchanged:
+
+```json
+{
+  "env": {
+    "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"
+  }
+}
+```
+
+The setting takes effect in new sessions and is harmless on models that already have the tools.
+
 ### Initialize Config
 
 Create or update `~/.daily-dev/config.json`:
@@ -110,7 +124,7 @@ Example shape:
   "claude": {
     "excludeSkills": [],
     "lastUpdateHead": "<HEAD>",
-    "configVersion": 4
+    "configVersion": 5
   }
 }
 ```
