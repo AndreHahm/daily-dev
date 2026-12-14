@@ -16,7 +16,7 @@ When a ledger of earlier review rounds was passed in, first match each finding a
 
 Assess every other finding as follows. For each finding:
 
-1. **Read the referenced code** at the mentioned location — include the full function or logical block, not just the flagged line
+1. **Read the referenced code** at the mentioned location — include the full function or logical block, not just the flagged line. When the finding quotes code, confirm that the quote appears there. A quote that is not in the file, or a symbol the code does not have, marks the finding as likely false; check whether the code moved before deciding. When the finding gives no quote and its location is vague, find the code it describes first, and Skip it as unverifiable if you cannot.
 2. **Check whether the code has diverged** — if the finding references code that no longer exists or has since changed, skip it and note the divergence.
 3. **Determine scope** — clarify whether the issue was introduced by the PR/changeset or is pre-existing.
    - Pre-existing issues in earlier commits on the same feature branch are in-scope by default — the entire branch is one coherent unit of work. Judge these on their merits like any in-scope finding.

@@ -35,7 +35,7 @@ Full review activates all six types; a single-concern argument activates one. Sk
 Use the Agent tool to launch all agents below in a single assistant message so they run concurrently. Each Agent call uses `model: "opus"` and does not set `run_in_background`. For full review that is seven Agent tool calls (six internal + one peer); for single-concern it is two (one internal + one peer).
 
 - **Internal Agent (one per active type):** Launch a separate Agent tool call for each active type. The subagent's prompt must include the scope, the path to the type's reference file (`~/.claude/skills/dd-review-code/references/<type>-review.md`), the output format below, and this directive: read that reference file directly, apply its determination criteria as the bar for a real finding, then report every finding that clears that bar tagged with its priority. Coverage is the goal at this stage, so surface everything that qualifies and let the priority tags convey severity. The subagent must also return the Overall Verdict block for its type, using the verdict label from the reference file it read.
-- **Peer review Agent (unless skipping):** Launch an Agent tool call whose prompt instructs the subagent to invoke `/dd-peer-review` via the Skill tool with a request describing: (a) the scope to review; (b) each active type as a separate review dimension so they are reviewed independently; (c) for each dimension, the criteria live in `~/.claude/skills/dd-review-code/references/<type>-review.md` — the reviewer should read that file directly, use its priority scale and verdict label, and include any extra metadata fields it specifies (e.g., `**Category:**`, `**Library:**`, `**Docs:**`) between the `**Reviewer:**` line and the paragraph. The prompt must also state explicitly that the subagent's final assistant message must contain the verbatim findings text `/dd-peer-review` produced.
+- **Peer review Agent (unless skipping):** Launch an Agent tool call whose prompt instructs the subagent to invoke `/dd-peer-review` via the Skill tool with a request describing: (a) the scope to review; (b) each active type as a separate review dimension so they are reviewed independently; (c) for each dimension, the criteria live in `~/.claude/skills/dd-review-code/references/<type>-review.md` — the reviewer should read that file directly, use its priority scale and verdict label, quote the line each finding concerns verbatim in a `**Quote:**` line after `**File:**`, and include any extra metadata fields it specifies (e.g., `**Category:**`, `**Library:**`, `**Docs:**`) between the `**Reviewer:**` line and the paragraph. The prompt must also state explicitly that the subagent's final assistant message must contain the verbatim findings text `/dd-peer-review` produced.
 
 Aggregate the findings and per-type verdicts the subagents return, with attribution (reviewer: "internal" or "peer"; type; file path). Present them in the output format below.
 
@@ -49,10 +49,13 @@ Return findings as a numbered list. For each finding:
 ### [P<N>] <title (imperative, ≤80 chars)>
 
 **File:** `<file path>` (lines <start>-<end>)
+**Quote:** `<the line or lines the finding is about, copied verbatim>`
 **Reviewer:** <internal | peer> (<type>)
 
 <one paragraph explaining the issue and its impact>
 ```
+
+Copy the quote from a read of the file in this review, not from memory, a summary, or the diff's description; a claim that cannot be tied to a quoted line is not a finding. When the issue is something missing, quote the existing line nearest to where it belongs, such as the signature of the function that lacks it.
 
 The reference file may specify additional metadata fields (e.g., `**Category:**`, `**Library:**`, `**Docs:**`). Include them between the `**Reviewer:**` line and the paragraph.
 
