@@ -12,8 +12,9 @@ At the start, use `TaskCreate` to create a task for each step:
 4. Configure context tracking
 5. Add CLAUDE.md additions
 6. Secret protection
-7. Oracle setup
-8. Quick onboarding
+7. Task continuation
+8. Oracle setup
+9. Quick onboarding
 
 ## Step 1: Install Daily-Dev Skills
 
@@ -125,7 +126,7 @@ Example shape:
   "claude": {
     "excludeSkills": [],
     "lastUpdateHead": "<HEAD>",
-    "configVersion": 7
+    "configVersion": 8
   }
 }
 ```
@@ -266,7 +267,33 @@ Use `AskUserQuestion` to ask which parts to enable, with **Hooks and baseline ru
 
 5. Tell the user the hooks and rules take effect in new sessions, and that `/dd-update-daily-dev` keeps them current.
 
-## Step 7: Oracle Setup
+## Step 7: Task Continuation
+
+An optional `Stop` hook, `dd-task-continuation.sh`, that keeps multi-step workflows going. When the agent ends its turn while the session's task list still has pending or in-progress tasks, the hook blocks the stop once and tells it to use the TaskList tool and continue, or to mark tasks that no longer apply as deleted, or to ask the user. It never blocks twice in a row, so it cannot loop. It relies on the task tools enabled in Step 1.
+
+The hook reads the task files Claude Code keeps under `~/.claude/tasks/`. That layout is not a documented interface, so the hook does nothing if it changes. A session with leftover tasks the user no longer cares about gets one extra reminder per turn until they are completed or deleted.
+
+Use `AskUserQuestion` to ask whether to enable it, with **Enable** (Recommended) and **Skip** as options. If the user skips, set `claude.taskContinuation` to `{"enabled": false}` in `~/.daily-dev/config.json` and continue with the next step.
+
+1. Install the hook scripts with the commands from Step 6, item 1.
+2. Register the hook in `~/.claude/settings.json`, unless it is already registered:
+
+   ```bash
+   s=~/.claude/settings.json; [ -f "$s" ] || echo '{}' > "$s"
+   jq --arg t "$HOME/.daily-dev/hooks/claude/dd-task-continuation.sh" '
+     .hooks.Stop = ((.hooks.Stop // []) | if any(.[]; any(.hooks[]?; .command == $t)) then . else . + [{hooks: [{type: "command", command: $t, timeout: 10}]}] end)' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
+   ```
+
+3. Record the choice:
+
+   ```bash
+   cfg=~/.daily-dev/config.json
+   jq '.claude.taskContinuation = {enabled: true}' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
+   ```
+
+4. Tell the user the hook takes effect in new sessions.
+
+## Step 8: Oracle Setup
 
 Use `AskUserQuestion` to ask whether the user wants to set up oracle. Explain that `/dd-consult-oracle` consults ChatGPT when completely stuck on a problem, but everything works without it. If the user declines, skip this step.
 
@@ -288,7 +315,7 @@ It requires:
 
 Merge these values into the existing `~/.daily-dev/config.json`. See the [dd-consult-oracle skill](skills/dd-consult-oracle/SKILL.md) for details.
 
-## Step 8: Quick Onboarding
+## Step 9: Quick Onboarding
 
 Present the user with a summary of how to get started:
 

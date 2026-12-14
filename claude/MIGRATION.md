@@ -109,4 +109,18 @@ Daily-Dev now ships optional hooks and deny rules that keep the agent from readi
 
 1. Read the Secret Protection step from the fetched remote (`git -C ~/.daily-dev/repo show <remote>/main:claude/SETUP.md`, Step 6). Explain the feature and its trade-offs to the user, and ask the same questions it asks.
 2. Record the answer in `~/.daily-dev/config.json`, without running the step's commands: `{"enabled": false}` for a decline; otherwise `{"enabled": true, "presets": [...], "managedDeny": []}`, with `presets` holding `dd-security-baseline` and, if chosen, `dd-security-tripwires` (empty for hooks only).
-3. Phase 3 Step 5 (Refresh Secret Protection) of the update then installs the hooks and adds the preset rules, recording them as managed. Tell the user they take effect in new sessions.
+3. Phase 3 Step 5 (Refresh Hooks and Rules) of the update then installs the hooks and adds the preset rules, recording them as managed. Tell the user they take effect in new sessions.
+
+## Version 8: Offer Task Continuation
+
+Daily-Dev now ships an optional `Stop` hook that keeps multi-step workflows going while the session's task list has open tasks.
+
+**Condition:** `~/.daily-dev/config.json` has no `claude.taskContinuation` object.
+
+**Skip if:** `claude.taskContinuation` already exists (the user enabled or declined it before).
+
+### Steps
+
+1. Read the Task Continuation step from the fetched remote (`git -C ~/.daily-dev/repo show <remote>/main:claude/SETUP.md`, Step 7). Explain the hook and its trade-off to the user, and ask whether to enable it.
+2. Record the answer in `~/.daily-dev/config.json` as `claude.taskContinuation`, without running the step's commands: `{"enabled": true}` or `{"enabled": false}`.
+3. Phase 3 Step 5 (Refresh Hooks and Rules) of the update then installs and registers the hook. Tell the user it takes effect in new sessions.
