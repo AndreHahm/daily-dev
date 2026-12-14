@@ -174,7 +174,7 @@ These are guard rails, not a security boundary: shell rules match command text, 
 
 ## Task Continuation
 
-Workflow skills track their steps with Claude Code's task tools, and child skills end by telling the agent to check the task list and continue. Setup also offers an optional `Stop` hook for the Claude Code edition, [`dd-task-continuation.sh`](claude/hooks/dd-task-continuation.sh), that backs this up: when the agent ends its turn while the session still has open tasks, the hook blocks the stop once and tells it to continue, delete tasks that no longer apply, or ask you. It never blocks twice in a row. Codex has no equivalent yet. See [Claude setup](claude/SETUP.md#step-7-task-continuation).
+Workflow skills track their steps with Claude Code's task tools, and child skills end by telling the agent to check the task list and continue. Setup also offers an optional `Stop` hook for the Claude Code edition, [`dd-task-continuation.sh`](claude/hooks/dd-task-continuation.sh), that backs this up: when the agent ends its turn while the session still has open tasks, the hook blocks the stop once and tells it to continue, delete tasks that no longer apply, or ask you. It never blocks twice in a row. A second hook, `dd-compact-reminder.sh`, lists the open tasks again right after the conversation is compacted. Codex gets its own compact reminder, which tells the agent to restore its plan with `update_plan`; Codex keeps no plan state a hook could check, so it has no stop hook. See [Claude setup](claude/SETUP.md#step-7-task-continuation) and [Codex setup](codex/SETUP.md#step-8-task-continuation).
 
 ## Permission Presets
 

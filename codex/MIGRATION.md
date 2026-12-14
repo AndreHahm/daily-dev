@@ -45,7 +45,7 @@ Daily-Dev now ships optional hooks that keep the agent from printing credentials
 
 1. Read the Secret Protection step from the fetched remote (`git -C ~/.daily-dev/repo show <remote>/main:codex/SETUP.md`, Step 7). Explain the feature and its limits to the user, and ask whether to enable the hooks.
 2. Record the answer in `~/.daily-dev/config.json` as `codex.secretProtection`, without running the step's commands: `{"enabled": true}` or `{"enabled": false}`.
-3. Phase 3 Step 5 (Refresh Secret Protection) of the update then installs and registers the hooks. Tell the user to trust both hooks in `/hooks` in the next Codex session; Codex skips them until then.
+3. Phase 3 Step 5 (Refresh Hooks) of the update then installs and registers the hooks. Tell the user to trust both hooks in `/hooks` in the next Codex session; Codex skips them until then.
 
 ## Version 4: Enable the Plan Tool
 
@@ -59,3 +59,17 @@ Daily-Dev workflow skills track their steps with `update_plan`. Since Codex 0.15
 
 1. In `~/.codex/config.toml`, set the plan tool's `enabled` to `true` where it is already defined (a `[tools.update_plan]` table, or `update_plan` under `[tools]`); if it is not defined, append a `[tools.update_plan]` table with `enabled = true` at the end of the file. Keep every other setting unchanged.
 2. Tell the user the setting takes effect in new sessions.
+
+## Version 5: Offer Task Continuation
+
+Daily-Dev now ships an optional hook that reminds Codex to restore its plan after the conversation is compacted.
+
+**Condition:** `~/.daily-dev/config.json` has no `codex.taskContinuation` object.
+
+**Skip if:** `codex.taskContinuation` already exists (the user enabled or declined it before).
+
+### Steps
+
+1. Read the Task Continuation step from the fetched remote (`git -C ~/.daily-dev/repo show <remote>/main:codex/SETUP.md`, Step 8). Explain the hook to the user and ask whether to enable it.
+2. Record the answer in `~/.daily-dev/config.json` as `codex.taskContinuation`, without running the step's commands: `{"enabled": true}` or `{"enabled": false}`.
+3. Phase 3 Step 5 (Refresh Hooks) of the update then installs and registers the hook. Tell the user to trust it in `/hooks` in the next Codex session; Codex skips it until then.

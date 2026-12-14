@@ -270,19 +270,23 @@ Use `AskUserQuestion` to ask which parts to enable, with **Hooks and baseline ru
 
 ## Step 7: Task Continuation
 
-An optional `Stop` hook, `dd-task-continuation.sh`, that keeps multi-step workflows going. When the agent ends its turn while the session's task list still has pending or in-progress tasks, the hook blocks the stop once and tells it to use the TaskList tool and continue, or to mark tasks that no longer apply as deleted, or to ask the user. It never blocks twice in a row, so it cannot loop. It relies on the task tools enabled in Step 1.
+Two optional hooks that keep multi-step workflows going. Both rely on the task tools enabled in Step 1.
 
-The hook reads the task files Claude Code keeps under `~/.claude/tasks/`. That layout is not a documented interface, so the hook does nothing if it changes. A session with leftover tasks the user no longer cares about gets one extra reminder per turn until they are completed or deleted.
+- `dd-task-continuation.sh` (`Stop`): when the agent ends its turn while the session's task list still has pending or in-progress tasks, the hook blocks the stop once and tells it to use the TaskList tool and continue, or to mark tasks that no longer apply as deleted, or to ask the user. It never blocks twice in a row, so it cannot loop.
+- `dd-compact-reminder.sh` (`SessionStart`, after compaction): when the conversation has just been compacted and the task list still has open tasks, the hook adds them to the agent's context, so it continues the task list after the summary.
 
-Use `AskUserQuestion` to ask whether to enable it, with **Enable** (Recommended) and **Skip** as options. If the user skips, set `claude.taskContinuation` to `{"enabled": false}` in `~/.daily-dev/config.json` and continue with the next step.
+The hooks read the task files Claude Code keeps under `~/.claude/tasks/`. That layout is not a documented interface, so the hooks do nothing if it changes. A session with leftover tasks the user no longer cares about gets one extra reminder per turn until they are completed or deleted.
+
+Use `AskUserQuestion` to ask whether to enable them, with **Enable** (Recommended) and **Skip** as options. If the user skips, set `claude.taskContinuation` to `{"enabled": false}` in `~/.daily-dev/config.json` and continue with the next step.
 
 1. Install the hook scripts with the commands from Step 6, item 1.
-2. Register the hook in `~/.claude/settings.json`, unless it is already registered:
+2. Register the hooks in `~/.claude/settings.json`, skipping any that are already registered:
 
    ```bash
    s=~/.claude/settings.json; [ -f "$s" ] || echo '{}' > "$s"
-   jq --arg t "$HOME/.daily-dev/hooks/claude/dd-task-continuation.sh" '
-     .hooks.Stop = ((.hooks.Stop // []) | if any(.[]; any(.hooks[]?; .command == $t)) then . else . + [{hooks: [{type: "command", command: $t, timeout: 10}]}] end)' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
+   jq --arg t "$HOME/.daily-dev/hooks/claude/dd-task-continuation.sh" --arg r "$HOME/.daily-dev/hooks/claude/dd-compact-reminder.sh" '
+     def add(ev; group; cmd): .hooks[ev] = ((.hooks[ev] // []) | if any(.[]; any(.hooks[]?; .command == cmd)) then . else . + [group + {hooks: [{type: "command", command: cmd, timeout: 10}]}] end);
+     add("Stop"; {}; $t) | add("SessionStart"; {matcher: "compact"}; $r)' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
    ```
 
 3. Record the choice:
@@ -292,7 +296,7 @@ Use `AskUserQuestion` to ask whether to enable it, with **Enable** (Recommended)
    jq '.claude.taskContinuation = {enabled: true}' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
    ```
 
-4. Tell the user the hook takes effect in new sessions.
+4. Tell the user the hooks take effect in new sessions.
 
 ## Step 8: Permission Presets
 

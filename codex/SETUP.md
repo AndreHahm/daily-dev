@@ -13,8 +13,9 @@ Track these setup phases with `update_plan`:
 5. Raise concurrent subagent limit
 6. Add AGENTS.md additions
 7. Secret protection
-8. Oracle setup
-9. Quick onboarding
+8. Task continuation
+9. Oracle setup
+10. Quick onboarding
 
 ## Step 1: Install Daily-Dev Codex Skills
 
@@ -120,7 +121,7 @@ Example shape:
   "codex": {
     "excludeSkills": [],
     "lastUpdateHead": "<HEAD>",
-    "configVersion": 4
+    "configVersion": 5
   }
 }
 ```
@@ -252,7 +253,31 @@ Ask the user whether to enable the hooks, with **Enable** (Recommended) and **Sk
 
 4. Tell the user that Codex skips new hooks until they are trusted: in the next Codex session, open `/hooks` and trust `dd-secret-guard.sh` and `dd-secret-scrub.sh`. Until then they do nothing. `$dd-update-daily-dev` keeps them current.
 
-## Step 8: Oracle Setup
+## Step 8: Task Continuation
+
+An optional hook that keeps multi-step workflows going after Codex compacts the conversation. `dd-compact-reminder.sh` runs as a `SessionStart` hook with the matcher `compact`, right after a compaction, and adds a reminder to the agent's context: if it was working through a multi-step workflow, restore the remaining steps with `update_plan` from the summary and continue. Codex keeps no plan state a hook can read, so the reminder is the same after every compaction.
+
+Ask the user whether to enable it, with **Enable** (Recommended) and **Skip** as options. If the user skips, set `codex.taskContinuation` to `{"enabled": false}` in `~/.daily-dev/config.json` and continue with the next step.
+
+1. Install the hook scripts with the commands from Step 7, item 1.
+2. Register the hook in `~/.codex/hooks.json`, unless it is already registered:
+
+   ```bash
+   h=~/.codex/hooks.json; [ -f "$h" ] || echo '{"hooks": {}}' > "$h"
+   jq --arg r "$HOME/.daily-dev/hooks/codex/dd-compact-reminder.sh" '
+     .hooks.SessionStart = ((.hooks.SessionStart // []) | if any(.[]; any(.hooks[]?; .command == $r)) then . else . + [{matcher: "compact", hooks: [{type: "command", command: $r, timeout: 10}]}] end)' "$h" > "$h.dd-tmp" && mv "$h.dd-tmp" "$h"
+   ```
+
+3. Record the choice:
+
+   ```bash
+   cfg=~/.daily-dev/config.json
+   jq '.codex.taskContinuation = {enabled: true}' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
+   ```
+
+4. Tell the user that Codex skips new hooks until they are trusted: in the next Codex session, open `/hooks` and trust `dd-compact-reminder.sh`. `$dd-update-daily-dev` keeps it current.
+
+## Step 9: Oracle Setup
 
 Ask the user whether they want to set up the oracle. Explain that `$dd-consult-oracle` consults ChatGPT when completely stuck on a problem, but everything works without it. If the user declines, skip this step.
 
@@ -274,7 +299,7 @@ It requires:
 
 Merge these values into the existing `~/.daily-dev/config.json`. The `oracle` object lives at the top level (shared across editions). See the [dd-consult-oracle skill](skills/dd-consult-oracle/SKILL.md) for details.
 
-## Step 9: Quick Onboarding
+## Step 10: Quick Onboarding
 
 Present the user with a summary of how to get started:
 
