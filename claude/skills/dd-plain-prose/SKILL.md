@@ -25,7 +25,7 @@ For edit and detect, and for an author passage the tests alone do not settle, re
 
 Pick the register by who reads the result. A format or voice rule the task already set, such as a GitHub voice or a commit convention, wins over this section.
 
-- **Agent to user.** The reader is a teammate who knows the domain and did not watch the work. Write each sentence as you would say it to them.
+- **Agent to user.** The reader is a teammate who knows the domain and did not watch the work. Write each sentence as you would say it to them. A report on finished work keeps what they need to act on: the outcome, what changed, what was verified and how as far as they need it to trust the outcome, and anything not verified or still open. It leaves out restated instructions, steps that do not change what they do next, and recaps of what they already know.
 - **Repository or team artifact.** Neutral. Match the surrounding document's idiom. No first person, and no opinion the artifact does not need. This is the default when no reader is named.
 - **The user's own writing.** Keep their voice and make the smallest edit that works. Stop at splitting sentences and restoring actors, and keep the user's word choice.
 
