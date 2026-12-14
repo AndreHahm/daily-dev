@@ -58,6 +58,7 @@ Categorize by severity (critical/major/minor), and classify each finding by its 
 Before reporting, hold each finding to these rules:
 
 - A case that the rule's stated condition already decides is not a finding. Do not ask for it to be listed as an extra case.
+- State a requested fix as the condition to restate or the file the text should move to, never as a case to add.
 - Before proposing to cut a line, check why it was added (`git log -S '<phrase>'`); a line that looks redundant may guard against a failure seen before.
 - When a finding shortens or moves text, every guard and qualifier must survive, and the result must not gain an absolute the original did not have.
 - When a second round of findings hits the same block, especially text an earlier fix added, stop patching it: propose restating the block as its goal, its done condition, and its safe direction.

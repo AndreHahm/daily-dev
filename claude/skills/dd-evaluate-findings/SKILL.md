@@ -12,7 +12,7 @@ Assess external feedback (code reviews, AI suggestions, PR comments) with advers
 When a ledger of earlier review rounds was passed in, first match each finding against it. A match is the same issue at the same location, however it is worded:
 
 - **Settled as rejected:** an earlier round skipped it, or the user declined it, and the text the ledger quotes is unchanged. Assign Skip with the reason "rejected in round <N>" and High confidence, without assessing it again. Assess it fresh when that text has changed, and when the finding concerns security defaults, permission escalation, or fail-open versus fail-closed behavior and the earlier rejection was not the user's own decision.
-- **Applied before:** an earlier round applied it, yet it is raised again. Assess it as below; if the issue is still present, start the issue with "Fix did not land:".
+- **Applied before:** an earlier round applied it, yet it is raised again. Assess it as below; if the issue is still present, start the issue with "Fix did not land:". On instruction prose, the finding instead joins the restatement under Instruction prose guidance.
 
 Assess every other finding as follows. For each finding:
 
@@ -48,6 +48,12 @@ Also assign an internal confidence level â€” **High**, **Medium**, or **Low** â€
 **Escalate guidance:** When a finding questions whether behavior is intentional and neither docs, specs, nor code comments clarify the intent, assign Escalate. Do not autonomously accept or reject findings that hinge on product intent. If a counterpart implementation exists elsewhere, suggest checking it for consistency.
 
 **Conflict guidance:** When two findings contradict each other (they suggest opposite changes to the same code), treat the conflict as input, not a reason to skip. Verify each against the code and judge each on its merits as usual. If both are defensible and the choice is a genuine trade-off, assign Escalate to both, naming the opposing options so the user can decide.
+
+**Instruction prose guidance:** When the flagged file is text an agent loads and follows as instructions (for example a skill file or its references, an agent or system prompt, a project instruction or rule file), a reviewer can raise a plausible new case against any rule without end, and appending each case dilutes the rule instead of strengthening it. This guidance decides when a finding on such text is real and how its fix is worded; every other rule in this step still applies, including the security and settled-decision rules under Verdict guidance.
+
+- When the rule's stated condition already decides the case the finding raises, assign Skip and quote the condition as the reason.
+- Assign Apply only when the condition itself is wrong or missing (the goal, the done state, or the safe direction when the condition cannot be established), or when the text sits in the wrong file: a mechanism spelled out in a skill that delegates it, or a rule placed where the agent will not read it when it applies. Word the issue as the condition to restate or the move to make, never as a case to add.
+- When findings hit text that an earlier review fix added, merge every finding on that block into one Apply finding: delete the additions and restate the block as its goal, done condition, and safe direction, checked against every path the additions served. An earlier fix shows as an applied ledger entry at the same location or as a branch commit that added the text (`git log -S '<phrase>'`); when neither shows one, judge the finding by the bullets above.
 
 **Verdict guidance:**
 
