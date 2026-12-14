@@ -13,11 +13,12 @@ At the start, use `update_plan` to track each phase:
 
 1. Determine intent
 2. Branch (if needed)
-3. Stage unstaged changes
-4. Run `$dd-commit-rules` skill
-5. Commit
-6. Push (if requested)
-7. Create or update PR (if requested)
+3. Run `$dd-bump-version` skill (if requested)
+4. Stage unstaged changes
+5. Run `$dd-commit-rules` skill
+6. Commit
+7. Push (if requested)
+8. Create or update PR (if requested)
 
 ## Step 1: Determine Intent
 
@@ -37,6 +38,8 @@ Output a one-line summary of the detected state as text. Then use `request_user_
 
 Recommend the option that fits this repo by listing it first and labeling it `(Recommended)`: when the current branch already has a PR, recommend updating it; otherwise follow the prevailing workflow — recommend the PR path for a PR-based history, or commit and push for a direct-commit history.
 
+When the repository root has a version file (`package.json` with a `version`, `Cargo.toml`, `pyproject.toml`, `VERSION`, or `version.txt`) and the staged changes do not already change the version, ask a second question in the same `request_user_input` call: whether to bump the version before committing, with **No** (Recommended) and **Yes** as options.
+
 If the user declines (chooses the free-form "Other" option or asks to abort), leave the changes staged and do not commit.
 
 ## Step 2: Branch (if Needed)
@@ -46,21 +49,25 @@ If the chosen option creates a PR and the current branch is the default branch:
 1. Suggest a branch name based on the changes and use `request_user_input` to confirm or adjust
 2. Create and switch to the new branch: `git checkout -b <branch-name>`
 
-## Step 3: Check for Unstaged Changes
+## Step 3: Run `$dd-bump-version` Skill (if Requested)
+
+If the user chose to bump the version in Step 1, run the `$dd-bump-version` skill. Step 4 stages the files it changes.
+
+## Step 4: Stage Unstaged Changes
 
 Run `git status` to check for unstaged changes. If any exist, stage them. This catches files modified by auto-formatters that were not re-staged.
 
-## Step 4: Run `$dd-commit-rules` Skill
+## Step 5: Run `$dd-commit-rules` Skill
 
 Run the `$dd-commit-rules` skill to load commit message rules and technical constraints.
 
-## Step 5: Commit
+## Step 6: Commit
 
 Commit the already-staged changes (do not stage additional files) with a message following the loaded rules.
 
 If the commit fails due to a pre-commit hook (formatter, linter), fix the issues — or run the project's format/lint script to auto-fix — then **re-stage all modified files** before retrying. Pre-commit hooks may modify files in the working tree without updating the staging area.
 
-## Step 6: Push (if Requested)
+## Step 7: Push (if Requested)
 
 If the chosen option includes pushing, push to the current branch's remote:
 
@@ -68,7 +75,7 @@ If the chosen option includes pushing, push to the current branch's remote:
 git push
 ```
 
-## Step 7: Create or Update PR (if Requested)
+## Step 8: Create or Update PR (if Requested)
 
 - **Create PR** — run the `$dd-create-pr` skill
 - **Update PR** — run the `$dd-update-pr` skill

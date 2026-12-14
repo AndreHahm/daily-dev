@@ -218,6 +218,9 @@ read @.daily-dev/audit.md and /dd-apply-findings  ← follow-up session
 # Updating dependencies
 /dd-update-dependencies
 
+# Preparing a release
+/dd-bump-version  ← proposes major/minor/patch from changes since the last tag; /dd-ship also offers it
+
 # Working through the improvements backlog
 the error messages in this module are inconsistent, /dd-note-improvement
 /dd-implement-improvements  ← dedicated session
