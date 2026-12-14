@@ -49,7 +49,18 @@ Review and improve skills for maximum effectiveness and reliability.
 
 ### 7. Identify Issues
 
-Categorize by severity (critical/major/minor).
+Categorize by severity (critical/major/minor), and classify each finding by its evidence:
+
+- **Change**: a reproduced failure, or the exact path that must fail. Only these are edited without further checks.
+- **Verify**: a risk that needs confirming before anyone edits.
+- **Consider**: an idea without a shown failure.
+
+Before reporting, hold each finding to these rules:
+
+- A case that the rule's stated condition already decides is not a finding. Do not ask for it to be listed as an extra case.
+- Before proposing to cut a line, check why it was added (`git log -S '<phrase>'`); a line that looks redundant may guard against a failure seen before.
+- When a finding shortens or moves text, every guard and qualifier must survive, and the result must not gain an absolute the original did not have.
+- When a second round of findings hits the same block, especially text an earlier fix added, stop patching it: propose restating the block as its goal, its done condition, and its safe direction.
 
 Anti-patterns to watch for:
 - Vague trigger descriptions
@@ -58,6 +69,8 @@ Anti-patterns to watch for:
 - Missing key triggers
 - No references when they'd be valuable
 - **Narrator prose**: meta-framing that explains the file to its own reader ("This SKILL.md is the router..."), cross-skill commentary ("This is the sibling of /other-skill"), marketing copy ("X is the structured alternative to Y"), architecture commentary that restates what the instructions already convey, historical rationale, and tautological boundary statements ("X is Y's job; this skill only does Z")
+- **One decision in several places**: the same rule restated at several steps or files. Name one owner and point to it from the others.
+- **Proxies for a condition**: a placement absolute ("never in the opening") or a keyword the judged text uses about itself ("critical") deciding what the underlying condition should decide. See "Let the Condition Decide" in `best-practices.md`.
 - **"Step 0" as mode detection**: a numbered step that only inspects caller input or picks a mode. Should be folded into the opening prose, not given a step heading
 
 ## Quality Standards
