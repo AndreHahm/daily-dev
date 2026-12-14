@@ -174,6 +174,10 @@ These are guard rails, not a security boundary: shell rules match command text, 
 
 Workflow skills track their steps with Claude Code's task tools, and child skills end by telling the agent to check the task list and continue. Setup also offers an optional `Stop` hook for the Claude Code edition, [`dd-task-continuation.sh`](claude/hooks/dd-task-continuation.sh), that backs this up: when the agent ends its turn while the session still has open tasks, the hook blocks the stop once and tells it to continue, delete tasks that no longer apply, or ask you. It never blocks twice in a row. Codex has no equivalent yet. See [Claude setup](claude/SETUP.md#step-7-task-continuation).
 
+## Permission Presets
+
+Outside auto mode, Claude Code asks before most shell commands. Setup can add two optional presets for the Claude Code edition: [`dd-readonly`](claude/presets/dd-readonly.json) allows read-only git inspection and directory listing and asks before git commands that write output files, force-pushing, hard resets, and `git clean`; [`dd-dev-tools`](claude/presets/dd-dev-tools.json) allows test, lint, format, and type-check commands and asks before script runners, `make`, and package installs. Codex needs no equivalent, because it already runs sandboxed commands without prompting. See [Claude setup](claude/SETUP.md#step-8-permission-presets).
+
 ## Prompt Examples
 
 These are prompts you can type directly into Claude Code or Codex (use `$skill-name` in Codex). Skill names work as natural words in your sentences.

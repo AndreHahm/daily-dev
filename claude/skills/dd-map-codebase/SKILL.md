@@ -121,6 +121,8 @@ Convert the markdown report into a styled, interactive HTML page.
    - Print-friendly styles via `@media print`
    - Responsive layout for mobile
 
+Then use the TaskList tool and proceed to any remaining task.
+
 ## Rules
 
 - If any agent fails, proceed with findings from the remaining agents and note the failure in the report.

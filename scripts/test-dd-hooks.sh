@@ -108,10 +108,10 @@ out=$(stop_run bad-session false)
 # --- Presets ---
 for preset in "$ROOT"/claude/presets/*.json; do
   name=$(basename "$preset" .json)
-  if jq -e '(.name | type == "string") and (.deny | type == "array") and (.deny | length == (unique | length))' "$preset" >/dev/null; then ok; else fail "$name: needs a name and a duplicate-free deny array"; fi
+  if jq -e '(.name | type == "string") and ([.allow, .ask, .deny] | map(select(. != null)) | length > 0 and all(type == "array" and length == (unique | length)))' "$preset" >/dev/null; then ok; else fail "$name: needs a name and duplicate-free allow/ask/deny arrays"; fi
   [ "$(jq -r .name "$preset")" = "$name" ] && ok || fail "$name: name must match the file name"
   # Claude Code never matches Write(path) rules; Edit(path) covers every file-writing tool.
-  if jq -e '[.deny[] | select(startswith("Write("))] | length == 0' "$preset" >/dev/null; then ok; else fail "$name: use Edit(path), not Write(path)"; fi
+  if jq -e '[(.allow // [])[], (.ask // [])[], (.deny // [])[] | select(startswith("Write("))] | length == 0' "$preset" >/dev/null; then ok; else fail "$name: use Edit(path), not Write(path)"; fi
 done
 
 echo "passed: $PASS, failed: $FAIL"

@@ -1,0 +1,24 @@
+{
+  "name": "dd-dev-tools",
+  "description": "Daily-Dev developer tools: allows test, lint, format, and type-check commands without a prompt, and asks before script runners, make, and package installs, which run arbitrary project code or change dependencies.",
+  "allow": [
+    "Bash(npm test *)",
+    "Bash(pnpm test *)",
+    "Bash(cargo test *)",
+    "Bash(cargo check *)",
+    "Bash(cargo clippy *)",
+    "Bash(cargo fmt *)",
+    "Bash(pytest *)",
+    "Bash(ruff *)",
+    "Bash(mypy *)"
+  ],
+  "ask": [
+    "Bash(npm run *)",
+    "Bash(pnpm run *)",
+    "Bash(make *)",
+    "Bash(npm install *)",
+    "Bash(pnpm install *)",
+    "Bash(cargo add *)",
+    "Bash(pip install *)"
+  ]
+}

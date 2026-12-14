@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Consistency checks for the Daily-Dev repository (both editions).
+
+Usage: scripts/check-dd-repo.py   (from anywhere; Python 3 standard library only)
+Prints one line per problem and exits non-zero when any check fails.
+
+Checks:
+  1. Skill frontmatter: `name` matches the folder, carries the dd- prefix, and a
+     `description` exists.
+  2. Skill index: every skill is listed in its edition's SKILL-INDEX.md, and
+     every skill link in the index points at an existing skill.
+  3. Edition parity: both editions ship the same skills and hooks, apart from
+     the documented edition-only ones below; shared hooks with identical
+     behavior stay byte-identical.
+  4. Continuation line: every skill that a task-tracked skill uses (per the
+     index "Uses" column) and that has numbered steps contains its edition's
+     continuation line, apart from the documented exceptions below.
+  5. Vocabulary: no Codex tool names in Claude skills and no Claude Code tool
+     names or /skill invocations in Codex skills.
+  6. Names: hooks, presets, and rule files carry the dd- prefix.
+  7. Relative Markdown links resolve.
+"""
+
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EDITIONS = ("claude", "codex")
+
+# Skills and hooks that exist in one edition only, by design.
+EDITION_ONLY_SKILLS = {
+    "claude": {"dd-codex-exec", "dd-codex-review", "dd-consult-codex"},
+    "codex": {"dd-claude-print", "dd-consult-claude"},
+}
+EDITION_ONLY_HOOKS = {
+    "claude": {"dd-task-continuation.sh"},  # Codex keeps no task state a hook can check
+    "codex": set(),
+}
+# Shared hooks whose behavior is identical, so the files must match.
+IDENTICAL_HOOKS = {"dd-secret-guard.sh"}
+
+CONTINUATION = {
+    "claude": "Then use the TaskList tool and proceed to any remaining task.",
+    "codex": "Then update or check the active plan and proceed to any remaining task.",
+}
+# Used skills that intentionally end without the continuation line.
+CONTINUATION_EXEMPT = {
+    "dd-update-daily-dev": "hands off to the fetched UPDATE.md, which runs to completion",
+}
+INVOKE = {"claude": "/", "codex": "$"}
+
+# Cross-edition vocabulary that must not appear in an edition's skills.
+FOREIGN_VOCAB = {
+    "claude": re.compile(r"\bupdate_plan\b|\brequest_user_input\b|~/\.agents/skills|\bapply_patch\b|(?<![\w$])\$dd-[a-z0-9-]+"),
+    "codex": re.compile(r"\bTask(Create|Update|List)\b|\bAskUserQuestion\b|~/\.claude/skills|(?<![\w/.~-])/dd-[a-z0-9-]+"),
+}
+
+# Files whose links are illustrative examples, not real targets.
+LINK_CHECK_SKIP = {
+    os.path.join("claude", "skills", "dd-create-skill", "references", "best-practices.md"),
+    os.path.join("codex", "skills", "dd-create-skill", "references", "best-practices.md"),
+}
+SKIP_DIRS = {".git", ".temp", ".claude", ".agentkit", ".daily-dev", ".idea", "plans", "node_modules"}
+
+problems = []
+
+
+def problem(msg):
+    problems.append(msg)
+
+
+def read(path):
+    with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+        return f.read()
+
+
+def frontmatter(text):
+    m = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    if not m:
+        return None
+    fields = {}
+    for line in m.group(1).splitlines():
+        kv = re.match(r"([A-Za-z_-]+):\s*(.*)$", line)
+        if kv:
+            fields[kv.group(1)] = kv.group(2).strip().strip('"')
+    return fields
+
+
+def skills(edition):
+    base = os.path.join(ROOT, edition, "skills")
+    return sorted(d for d in os.listdir(base) if os.path.isdir(os.path.join(base, d)))
+
+
+def index_rows(edition):
+    """Map each skill in SKILL-INDEX.md to the skills in its Uses column."""
+    rows = {}
+    for line in read(os.path.join(edition, "SKILL-INDEX.md")).splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 3:
+            continue
+        name = re.match(r"\[`.(dd-[a-z0-9-]+)`\]", cells[0])
+        if name:
+            rows[name.group(1)] = re.findall(r"`.(dd-[a-z0-9-]+)`", cells[-1])
+    return rows
+
+
+def check_editions():
+    names = {}
+    for ed in EDITIONS:
+        names[ed] = set(skills(ed))
+        texts = {}
+        for s in names[ed]:
+            path = os.path.join(ed, "skills", s, "SKILL.md")
+            if not os.path.isfile(os.path.join(ROOT, path)):
+                problem(f"{path}: missing")
+                continue
+            texts[s] = read(path)
+            fm = frontmatter(texts[s])
+            if fm is None:
+                problem(f"{path}: no YAML frontmatter")
+                continue
+            if fm.get("name") != s:
+                problem(f"{path}: frontmatter name '{fm.get('name')}' does not match the folder")
+            if not s.startswith("dd-"):
+                problem(f"{path}: skill folder lacks the dd- prefix")
+            if not fm.get("description"):
+                problem(f"{path}: frontmatter description is missing")
+            for m in FOREIGN_VOCAB[ed].finditer(texts[s]):
+                line = texts[s].count("\n", 0, m.start()) + 1
+                problem(f"{path}:{line}: other-edition vocabulary '{m.group(0)}'")
+
+        rows = index_rows(ed)
+        index_text = read(os.path.join(ed, "SKILL-INDEX.md"))
+        for s in sorted(names[ed]):
+            if f"skills/{s}/SKILL.md" not in index_text:
+                problem(f"{ed}/SKILL-INDEX.md: skill {s} is not listed")
+        for linked in sorted(set(re.findall(r"skills/(dd-[a-z0-9-]+)/SKILL\.md", index_text)) - names[ed]):
+            problem(f"{ed}/SKILL-INDEX.md: links missing skill {linked}")
+
+        parents = [s for s in texts if "## Task Tracking" in texts[s]]
+        used = {c for p in parents for c in rows.get(p, []) if c in texts}
+        for s in sorted(used):
+            if s in CONTINUATION_EXEMPT or not re.search(r"^## Step", texts[s], re.M):
+                continue
+            if CONTINUATION[ed] not in texts[s]:
+                problem(f"{ed}/skills/{s}/SKILL.md: used by a task-tracked skill but lacks '{CONTINUATION[ed]}'")
+
+    for ed, other in (("claude", "codex"), ("codex", "claude")):
+        for s in sorted(names[ed] - names[other] - EDITION_ONLY_SKILLS[ed]):
+            problem(f"{ed}/skills/{s}: no {other} counterpart and not listed as {ed}-only")
+
+    hooks = {}
+    for ed in EDITIONS:
+        d = os.path.join(ROOT, ed, "hooks")
+        hooks[ed] = set(os.listdir(d)) if os.path.isdir(d) else set()
+        for h in sorted(hooks[ed]):
+            if not h.startswith("dd-"):
+                problem(f"{ed}/hooks/{h}: lacks the dd- prefix")
+            elif not os.access(os.path.join(d, h), os.X_OK):
+                problem(f"{ed}/hooks/{h}: not executable")
+    for ed, other in (("claude", "codex"), ("codex", "claude")):
+        for h in sorted(hooks[ed] - hooks[other] - EDITION_ONLY_HOOKS[ed]):
+            problem(f"{ed}/hooks/{h}: no {other} counterpart and not listed as {ed}-only")
+    for h in sorted(IDENTICAL_HOOKS):
+        if all(h in hooks[ed] for ed in EDITIONS) and read(f"claude/hooks/{h}") != read(f"codex/hooks/{h}"):
+            problem(f"hooks/{h}: claude and codex copies differ")
+
+    for ed in EDITIONS:
+        d = os.path.join(ROOT, ed, "presets")
+        if os.path.isdir(d):
+            for f in sorted(os.listdir(d)):
+                if not f.startswith("dd-"):
+                    problem(f"{ed}/presets/{f}: lacks the dd- prefix")
+
+
+def check_links():
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for f in filenames:
+            if not f.endswith(".md"):
+                continue
+            rel = os.path.relpath(os.path.join(dirpath, f), ROOT)
+            if rel in LINK_CHECK_SKIP:
+                continue
+            text = read(rel)
+            text = re.sub(r"```.*?```", "", text, flags=re.S)
+            for target in re.findall(r"\]\(([^)\s#]+)(?:#[^)]*)?\)", text):
+                if re.match(r"[a-z]+:", target):
+                    continue
+                if not os.path.exists(os.path.normpath(os.path.join(dirpath, target))):
+                    problem(f"{rel}: broken link {target}")
+
+
+def main():
+    check_editions()
+    check_links()
+    for p in problems:
+        print(f"FAIL: {p}")
+    print(f"problems: {len(problems)}")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

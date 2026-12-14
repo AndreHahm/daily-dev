@@ -19,7 +19,7 @@ git -C ~/.daily-dev/repo fetch <remote>
 
 ### Step 2: Run Migrations
 
-**Current version: 8**
+**Current version: 9**
 
 Read `configVersion` from `~/.daily-dev/config.json`, looking at `claude.configVersion` first and falling back to top-level `configVersion` for legacy installs (default: `0` if missing). Migrations run before any head comparison so legacy users on a current commit still pick up schema migrations.
 
@@ -352,21 +352,35 @@ Never overwrite unrelated user instructions.
 
 ### Step 5: Refresh Hooks and Rules
 
-Skip this step unless `claude.secretProtection.enabled` or `claude.taskContinuation.enabled` is `true` in `~/.daily-dev/config.json`. Every command below is safe to repeat: the copy overwrites the scripts, and hooks that are already registered are skipped.
+Skip this step unless `claude.secretProtection.enabled` or `claude.taskContinuation.enabled` is `true`, or `claude.permissionPresets.presets` is non-empty, in `~/.daily-dev/config.json`. Every command below is safe to repeat: the copy overwrites the scripts, hooks that are already registered are skipped, and rules that are not managed are never touched.
 
-1. Reinstall the hook scripts with the commands from [SETUP.md](SETUP.md) Step 6, item 1.
+1. If either hook feature is enabled, reinstall the hook scripts with the commands from [SETUP.md](SETUP.md) Step 6, item 1.
 2. If `claude.secretProtection.enabled` is `true`, re-register its hooks with the commands from SETUP.md Step 6, item 2.
 3. If `claude.taskContinuation.enabled` is `true`, re-register its hook with the commands from SETUP.md Step 7, item 2.
 4. If `claude.secretProtection.enabled` is `true`, reconcile the deny rules with the presets listed in `claude.secretProtection.presets`. Rules the presets gained are added and recorded as managed; managed rules the presets dropped are removed. Rules that are not managed are never touched:
 
    ```bash
    s=~/.claude/settings.json; cfg=~/.daily-dev/config.json
-   want=$(jq -cn --argjson names "$(jq -c '.claude.secretProtection.presets' "$cfg")" '[inputs | select(.name as $n | $names | index($n)) | .deny[]] | unique' ~/.daily-dev/repo/claude/presets/*.json)
+   want=$(jq -cn --argjson names "$(jq -c '.claude.secretProtection.presets' "$cfg")" '[inputs | select(.name as $n | $names | index($n)) | (.deny // [])[]] | unique' ~/.daily-dev/repo/claude/presets/*.json)
    new=$(jq -c --argjson w "$want" '(.permissions.deny // []) as $have | [$w[] | select(. as $r | $have | index($r) | not)]' "$s")
    drop=$(jq -c --argjson w "$want" '[.claude.secretProtection.managedDeny[] | select(. as $r | $w | index($r) | not)]' "$cfg")
    jq --argjson n "$new" --argjson d "$drop" '.permissions.deny = ([(.permissions.deny // [])[] | select(. as $r | $d | index($r) | not)] + $n)' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
    jq --argjson n "$new" --argjson d "$drop" '.claude.secretProtection.managedDeny = ([.claude.secretProtection.managedDeny[] | select(. as $r | $d | index($r) | not)] + $n | unique)' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
    echo "added: $(jq length <<<"$new"), removed: $(jq length <<<"$drop")"
+   ```
+
+5. If `claude.permissionPresets.presets` is non-empty, reconcile the allow, ask, and deny rules with those presets in the same way, tracked under `claude.permissionPresets.managed`:
+
+   ```bash
+   s=~/.claude/settings.json; cfg=~/.daily-dev/config.json
+   for kind in allow ask deny; do
+     want=$(jq -cn --argjson names "$(jq -c '.claude.permissionPresets.presets' "$cfg")" --arg k "$kind" '[inputs | select(.name as $n | $names | index($n)) | (.[$k] // [])[]] | unique' ~/.daily-dev/repo/claude/presets/*.json)
+     new=$(jq -c --argjson w "$want" --arg k "$kind" '(.permissions[$k] // []) as $have | [$w[] | select(. as $r | $have | index($r) | not)]' "$s")
+     drop=$(jq -c --argjson w "$want" --arg k "$kind" '[(.claude.permissionPresets.managed[$k] // [])[] | select(. as $r | $w | index($r) | not)]' "$cfg")
+     jq --argjson n "$new" --argjson d "$drop" --arg k "$kind" '.permissions[$k] = ([(.permissions[$k] // [])[] | select(. as $r | $d | index($r) | not)] + $n)' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
+     jq --argjson n "$new" --argjson d "$drop" --arg k "$kind" '.claude.permissionPresets.managed[$k] = ([(.claude.permissionPresets.managed[$k] // [])[] | select(. as $r | $d | index($r) | not)] + $n | unique)' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
+     echo "$kind added: $(jq length <<<"$new"), removed: $(jq length <<<"$drop")"
+   done
    ```
 
 Include the added and removed rule counts in the final summary.
