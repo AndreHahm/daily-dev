@@ -27,6 +27,8 @@ Before drafting, study the current title and body to identify:
 - **Content patterns** — does it explain the "why", list changes, include test plans?
 - **Diagrams** — does the body contain Mermaid code blocks (sequence, state, or other)?
 
+Then look for a PR template: `pull_request_template.md` or `.txt` in `.github/`, `docs/`, or the repository root (GitHub matches the name in any case), a `PULL_REQUEST_TEMPLATE/` folder in those places (use the template the current body follows), and any contribution guide that the project instructions or the template point to.
+
 ## Step 3: Evaluate Whether an Update Is Needed
 
 Get the time the body was last edited. `updatedAt` changes on any PR activity, so it cannot answer this. Query `lastEditedAt`, falling back to `createdAt` when the body was never edited:
@@ -59,6 +61,7 @@ Derive the PR description from the full diff, not from individual commits. The d
 1. Check `git diff origin/<base>...HEAD` for the full scope of changes — this is the primary source of truth
 2. Use the incremental diff (since last body edit) to understand what's new, but frame everything in the context of the whole PR
 3. Check if the changes introduce runtime flows or state transitions that warrant diagrams (see Diagrams section below)
+4. Collect new issue references from the branch name, the commit messages, and the conversation (see Issue References below)
 
 ## Step 5: Draft Updated Title and Description
 
@@ -72,6 +75,8 @@ Write an updated title and body that:
 - **Adds what's new** — integrate new changes naturally into the existing structure
 - **Removes what's stale** — drop descriptions of work that was reverted or replaced
 - **Updates diagrams** — if existing Mermaid diagrams are present, update them to reflect the current state; if they describe reverted code, remove them; if new changes warrant diagrams, add them
+- **Keeps the template** — if Step 2 found a template, keep its headings, fields, and checklists even when the current body dropped some, and follow any PR rules the contribution guide sets; when the template, the guide, or the project instructions ask for exactly the template, add no other sections and put any diagram inside the closest template section or leave it out
+- **Keeps issue references** — keep every existing closing reference (any GitHub closing keyword such as `Fixes`, `Closes`, or `Resolves`, in any form or case, including cross-repo references) and every `Related:` reference unless the user asks to remove one; add new ones by the Issue References rules below
 
 ## Step 6: Confirm with User
 
@@ -86,6 +91,17 @@ gh pr edit <PR_NUMBER> --title "<TITLE>" --body-file .daily-dev/pr/<PR_NUMBER>-b
 ```
 
 Then use the TaskList tool and proceed to any remaining task.
+
+## Issue References
+
+A closing keyword closes the issue when the PR merges, so it is an action, not decoration.
+
+- Treat a number from the branch name or a commit message as a candidate until the issue itself matches the change (`gh issue view <N>`). If no issue exists under that number, or it does not match the change, leave the number out.
+- Write `Fixes #N` on its own line only when the PR fully resolves the issue and its base (`baseRefName` from Step 1) is the default branch (`gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`). GitHub ignores closing keywords in PRs to other branches, so the line would mislead.
+- Write `Related: #N` on its own line for partial work, follow-ups, a non-default base, or when it is unclear whether the PR fully resolves the issue.
+- Keep a related issue number out of sentences that say fix, close, or resolve. Describe the scope in prose and leave the number to its own line.
+- If a branch commit message carries a closing keyword for an issue the PR only partly resolves, point it out next to the draft. Commit messages that reach the default branch close issues too, whatever the body says.
+- If an existing closing reference no longer fits (the base moved off the default branch, or the fix shrank), keep it and point it out next to the draft in Step 6 for the user to decide.
 
 ## Diagrams
 
