@@ -61,6 +61,14 @@ Quick reference for the Codex CLI harness. The prescriptive rules above derive f
 
 **Config:** `~/.codex/config.toml` (user) and `.codex/config.toml` (project).
 
+**Hook system:**
+
+- Lifecycle command hooks, on by default. Events: `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreModelRequest`, `PostModelRequest`, `PreToolUse`, `PermissionRequest`, `PostToolUse`, `PreCompact`, `PostCompact`, `SubagentStart`, `SubagentStop`, `Stop`, and `Interrupt`.
+- Configured in a `hooks.json` file in each config folder (user `$CODEX_HOME/hooks.json`, by default `~/.codex/hooks.json`; project `.codex/hooks.json`, loaded only for trusted projects; system `/etc/codex/hooks.json`) or inline under `[hooks]` in `config.toml`. Plugins can ship their own `hooks/hooks.json`. `/hooks` lists and manages them.
+- Each event holds matcher groups: an optional `matcher` regex, whose meaning depends on the event (the tool name for tool events, for example `^Bash$` or `^apply_patch$`; some events ignore it), and `type: "command"` handlers with a `command` and an optional `timeout`.
+- Command hooks receive the event as JSON on stdin. With exit code 2 and a reason on stderr, `PreToolUse` blocks the pending tool call, `PostToolUse` feeds the reason back after the call has already run, and `Stop` continues the turn with the reason as a prompt. Other exit codes and output handling vary by event.
+- Trust: built-in hooks always run, and managed hooks are trusted by policy. Non-managed hooks, such as user, project, and plugin hooks, run only after the user trusts them in `/hooks`, which records a `trusted_hash` under `hooks.state` in the user `config.toml`; a changed hook needs review again. Unlike Claude Code, a newly added or changed non-managed hook is skipped until the user trusts it.
+
 ## Harness Vocabulary
 
 Use Codex vocabulary in `codex/skills/`:
