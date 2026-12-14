@@ -227,6 +227,10 @@ read @.daily-dev/audit.md and /dd-apply-findings  ← follow-up session
 # Updating dependencies
 /dd-update-dependencies
 
+# Deciding whether to adopt something
+should we migrate from moment to date-fns? /dd-assess-adoption
+does CVE-2026-1234 affect us? /dd-assess-adoption  ← Not-our-problem when nothing reaches it
+
 # Preparing a release
 /dd-bump-version  ← proposes major/minor/patch from changes since the last tag; /dd-ship also offers it
 

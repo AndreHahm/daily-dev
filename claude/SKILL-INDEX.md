@@ -59,6 +59,7 @@ Full listing of skills in the Claude Code edition of Daily-Dev, grouped by categ
 |---|---|---|
 | [`/dd-review-dependencies`](skills/dd-review-dependencies/SKILL.md) | Detect outdated or vulnerable dependencies | |
 | [`/dd-update-dependencies`](skills/dd-update-dependencies/SKILL.md) | Smart dependency upgrades with breaking change research | [`/dd-review-dependencies`](skills/dd-review-dependencies/SKILL.md) |
+| [`/dd-assess-adoption`](skills/dd-assess-adoption/SKILL.md) | Verdict on adopting, migrating to, or comparing an external tool, or on whether a CVE or deprecation reaches the project: Adopt, Trial, Hold, Reject, or Not-our-problem, backed by verified project and outside evidence | |
 | [`/dd-review-tooling`](skills/dd-review-tooling/SKILL.md) | Detect dev tooling gaps across linters, formatters, hooks, test runners, and CI/CD | |
 | [`/dd-review-agentic-setup`](skills/dd-review-agentic-setup/SKILL.md) | Detect agentic coding infrastructure: CLAUDE.md, AGENTS.md, skills, MCP, hooks, permissions, cross-tool compatibility | |
 
