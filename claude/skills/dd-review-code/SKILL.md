@@ -9,7 +9,7 @@ Review code against type-specific criteria. Runs internal reviews and `/dd-peer-
 
 **Types:** `correctness`, `security`, `api-usage`, `consistency`, `simplicity`, `coverage`, `adversarial`, `plan-conformance`
 
-With a type argument, runs a single-concern internal review plus the peer review. With no type argument, runs every type except `plan-conformance`, which joins only when Step 1 found a plan, plus the peer review.
+With a type argument, runs a single-concern internal review plus the peer review. With no type argument, runs every type except `plan-conformance`, `api-usage`, and `coverage`, which join only when their Step 2 condition holds, plus the peer review.
 
 ## Step 1: Determine the Scope
 
@@ -21,7 +21,7 @@ Determine what to review:
 
 Also read the repository's review docs when they exist: `REVIEW.md` and `CODING_STANDARDS.md` at the root, and a `CODING_STANDARDS.md` in the directory of a file in scope or one of its parents. For a diff, read them as they stand on the commit the diff compares against (`git show <commit>:<path>`), so a change cannot loosen its own review.
 
-Find the plan the change implements: a plan path passed in, a plan named in the conversation, or else the single `.daily-dev/plans/*.md` file, not marked `status: done`, whose slug appears in the current branch name as whole hyphen- or slash-delimited segments. Branch matching applies only when the scope is a diff. Note how the plan was found; the `plan-conformance` reference rates findings by it, and the plan's settled decisions bind every type (Step 2). In a full review with no single plan found, leave out `plan-conformance` and say so in one line. When `plan-conformance` was asked for by name and no single plan is found, ask the user for the plan path; if you cannot ask, report that the type could not run.
+Find the plan the change implements: a plan path passed in, a plan named in the conversation, or else the single `.daily-dev/plans/*.md` file, not marked `status: done`, whose slug appears in the current branch name as whole hyphen- or slash-delimited segments. Branch matching applies only when the scope is a diff. Note how the plan was found; the `plan-conformance` reference rates findings by it, and the plan's settled decisions bind every type (Step 2). When `plan-conformance` was asked for by name and no single plan is found, ask the user for the plan path; if you cannot ask, report that the type could not run.
 
 ## Step 2: Run Reviews in Parallel
 
@@ -36,7 +36,7 @@ Each active type maps to a criteria reference file:
 - **Adversarial** — [references/adversarial-review.md](references/adversarial-review.md)
 - **Plan conformance** — [references/plan-conformance-review.md](references/plan-conformance-review.md)
 
-Full review activates every type except `plan-conformance`, which it adds when Step 1 found a plan; a single-concern argument activates one. Skip peer review when instructed (e.g., "without peer review", "no peer", "internal only").
+Full review activates every type except three, each of which it adds only when its condition holds: `plan-conformance` when Step 1 found a plan, `api-usage` when the scope uses a third-party library, framework, or external API, whether by calling it, configuring it, or changing its version, and `coverage` when the scope includes runtime behavior or the tests for it, not only docs, comments, or formatting. When it is unclear whether a condition holds, add the type. These conditions are the only reasons to leave a type out; scope size, agent cost, and overlap with another type or the peer review are not. Give the reason for each type left out in the output (see Output Format). A single-concern argument activates that one type, whatever the scope. Skip peer review when instructed (e.g., "without peer review", "no peer", "internal only").
 
 When Step 1 found a plan, its Key Decisions marked *Settled by the user* bind every active type, because the user already weighed their trade-offs. Do not report a finding that only argues for an alternative to a settled decision or names a disadvantage of it. Report one only with evidence that the decision cannot work, such as a conflicting constraint or a missing capability, and quote the decision in a `**Plan:** <plan path>:<line> — <quoted plan text>` line after `**Reviewer:**`. This does not stop `plan-conformance` from flagging a change that diverges from a settled decision.
 
@@ -67,7 +67,7 @@ Copy the quote from a read of the file in this review, not from memory, a summar
 
 The reference file may specify additional metadata fields (e.g., `**Category:**`, `**Library:**`, `**Docs:**`). Include them between the `**Reviewer:**` line and the paragraph.
 
-After all findings, place the Overall Verdict block each internal subagent returned for its type (each uses the verdict label from its reference file). That is one verdict block per active type. After the per-type verdicts, add a single combined `## Peer Review Verdict` block summarizing what the peer review returned.
+After all findings, place the Overall Verdict block each internal subagent returned for its type (each uses the verdict label from its reference file). That is one verdict block per active type. After the per-type verdicts, add a single combined `## Peer Review Verdict` block summarizing what the peer review returned. Then list each type the full review left out, with the one-line reason its condition did not hold.
 
 ```
 ## Overall Verdict — <type>
