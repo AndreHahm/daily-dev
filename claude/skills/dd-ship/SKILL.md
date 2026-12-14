@@ -14,7 +14,7 @@ At the start, use `TaskCreate` to create a task for each phase:
 1. Determine intent
 2. Branch (if needed)
 3. Run `/dd-bump-version` skill (if requested)
-4. Stage unstaged changes
+4. Re-stage changed files
 5. Run `/dd-commit-rules` skill
 6. Commit
 7. Push (if requested)
@@ -56,9 +56,13 @@ If the chosen option creates a new PR and the current branch is the default bran
 
 If the user chose to bump the version in Step 1, run the `/dd-bump-version` skill. Step 4 stages the files it changes.
 
-## Step 4: Stage Unstaged Changes
+## Step 4: Re-stage Changed Files
 
-Run `git status` to check for unstaged changes. If any exist, stage them. This catches files modified by auto-formatters that were not re-staged.
+Re-stage the files that are part of this commit but changed after they were staged, which catches edits by auto-formatters: the files listed by both `git diff --cached --name-only` and `git diff --name-only`. Check each one's unstaged part with `git diff <file>`. Stage the whole file when that part is only formatting; when it holds other edits, the user staged part of the file on purpose, so leave it as it is and mention it in the final summary.
+
+Also stage every file `/dd-bump-version` reported changing in Step 3, lock files included.
+
+Leave every other unstaged or untracked change alone; it is unrelated work in progress, not part of this commit.
 
 ## Step 5: Run `/dd-commit-rules` Skill
 
@@ -68,7 +72,7 @@ Run the `/dd-commit-rules` skill to load commit message rules and technical cons
 
 Commit the already-staged changes (do not stage additional files) with a message following the loaded rules.
 
-If the commit fails due to a pre-commit hook (formatter, linter), fix the issues — or run the project's format/lint script to auto-fix — then **re-stage all modified files** before retrying. Pre-commit hooks may modify files in the working tree without updating the staging area.
+If the commit fails due to a pre-commit hook (formatter, linter), fix the issues — or run the project's format/lint script to auto-fix — then **re-stage the commit's files that changed** (as in Step 4, plus any file your fix touched) before retrying. Pre-commit hooks may modify files in the working tree without updating the staging area.
 
 ## Step 7: Push (if Requested)
 
