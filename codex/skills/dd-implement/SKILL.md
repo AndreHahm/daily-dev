@@ -32,6 +32,8 @@ If unsure, do not load.
 
 Apply the change described by the current context — the user request, a prior skill's task description, or an improvement entry. Keep the edit scoped to what the context describes. If the scope balloons beyond what the context specified, stop and confirm scope before continuing.
 
+When a plan is in context, build its Key Decisions as recorded. If a decision marked *Settled by the user* turns out not to work, stop and use `request_user_input` to put the problem to the user instead of choosing another approach. Add no guard, retry, option, or abstraction that the plan lists under Considered and Not Built, or that neither the plan nor the request asks for, unless an existing contract requires it.
+
 ## Step 4: Run Verification
 
 If a Verification section is in conversation context (e.g., from a plan file), execute the commands, smoke checks, or MCP tool invocations it specifies. If a check fails, run the `$dd-investigate` skill. If a check is blocked by a dependency, unclear requirement, or environmental issue, use `request_user_input` to surface the blocker and let the user choose how to proceed. If no Verification section is in context, skip this step.
