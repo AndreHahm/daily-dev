@@ -9,7 +9,12 @@ Assess external feedback (code reviews, AI suggestions, PR comments) with advers
 
 ## Step 1: Assess Each Finding
 
-For each finding:
+When a ledger of earlier review rounds was passed in, first match each finding against it. A match is the same issue at the same location, however it is worded:
+
+- **Settled as rejected:** an earlier round skipped it, or the user declined it, and the text the ledger quotes is unchanged. Assign Skip with the reason "rejected in round <N>" and High confidence, without assessing it again. Assess it fresh when that text has changed, and when the finding concerns security defaults, permission escalation, or fail-open versus fail-closed behavior and the earlier rejection was not the user's own decision.
+- **Applied before:** an earlier round applied it, yet it is raised again. Assess it as below; if the issue is still present, start the issue with "Fix did not land:".
+
+Assess every other finding as follows. For each finding:
 
 1. **Read the referenced code** at the mentioned location — include the full function or logical block, not just the flagged line
 2. **Check whether the code has diverged** — if the finding references code that no longer exists or has since changed, skip it and note the divergence.
