@@ -50,7 +50,9 @@ Filter review threads to unresolved only. Filter reviews to those with a non-emp
 
 Review bodies and PR conversation comments (issue comments) often pack multiple distinct concerns into one comment. Split each non-empty, non-PENDING review body and each non-empty issue comment into atomic observations, one per paragraph or bullet, so each can be evaluated on its own merits.
 
-For every observation, check whether a subsequent commit already addresses it. Compare the source timestamp (`submittedAt` for review bodies, `createdAt` for issue comments) against each commit's `committedDate`; only commits after the source was posted can address it. Start with commit messages; read `git show <oid>` only when the message is ambiguous. A commit addresses an observation when its changes clearly resolve that specific concern. Touching the same area is not enough.
+Keep only observations that are an open request directed at the PR's author to fix, answer, or decide, judging by content rather than author. Text quoted inside a comment is context for that comment, not a request from its author. The usual leftovers are replies posted by an earlier run of this workflow (such as "Fixed in <sha>" or a question back to the reviewer), bot wrapper text and approvals that ask for nothing, and observations a later comment already quotes and answers.
+
+For every remaining observation, check whether a subsequent commit already addresses it. Compare the source timestamp (`submittedAt` for review bodies, `createdAt` for issue comments) against each commit's `committedDate`; only commits after the source was posted can address it. Start with commit messages; read `git show <oid>` only when the message is ambiguous. A commit addresses an observation when its changes clearly resolve that specific concern. Touching the same area is not enough.
 
 Classify each observation:
 - **Addressed**: A subsequent commit resolves it. Record the commit SHA for the Step 12 summary.
