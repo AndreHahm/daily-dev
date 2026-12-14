@@ -31,7 +31,7 @@ At the start, use `update_plan` to track each step:
    git rev-parse HEAD
    ```
 
-   Keep the printed commit hash for the report; `git reset --hard <hash>` restores the branch if the user wants to undo the rebase.
+   Keep the printed commit hash, the branch tip from before the rebase, for the range-diff in Step 4 and the report; `git reset --hard <hash>` restores the branch if the user wants to undo the rebase. When continuing a rebase that was already in progress, HEAD is partly rebased, so read the tip from the rebase state instead: `cat "$(git rev-parse --git-path rebase-merge)/orig-head"`, or `rebase-apply` in place of `rebase-merge` when that directory exists.
 
 ## Step 2: Rebase
 
@@ -61,7 +61,15 @@ Repeat this step for every commit that stops with new conflicts, until the rebas
 
 ## Step 4: Verify
 
-Run the project's test command (from its docs, agent instructions, or build configuration). If the tests pass, continue with Step 5.
+Compare each rebased commit with its original, using the starting hash from Step 1:
+
+```bash
+git range-diff origin/<target> <hash> HEAD
+```
+
+Every original commit should reappear with the same added and removed lines, apart from the conflict resolutions; differences only in surrounding context lines are expected. Report a commit that is missing or whose added or removed lines changed otherwise, since an intended change may have been lost. When the rebase dropped commits as already on the target, or the branch no longer differs from the target, report that the branch's work may already be upstream.
+
+Then run the project's test command (from its docs, agent instructions, or build configuration). If the tests pass, continue with Step 5.
 
 If they fail outside resolve mode, report the failures without changing code. In resolve mode, run the `$dd-investigate` skill with the failing output to find the root cause, apply the fix as a new commit on top of the rebased branch, and re-run the tests. If investigation cannot identify a root cause, stop and report its findings.
 
@@ -71,6 +79,7 @@ Summarize:
 
 - The target branch and the number of commits rebased onto it
 - Conflicts resolved, by file, and any decision the user made
+- The range-diff result: whether every commit carried over unchanged, and any that were dropped or changed
 - The test result
 - The starting commit hash and the undo command: `git reset --hard <hash>`
 - That the branch is not pushed; if it was pushed before, publishing the rebase needs `git push --force-with-lease`
