@@ -32,6 +32,7 @@ Review and improve skills for maximum effectiveness and reliability.
 - **Lean baseline comparison**: Pick the simplest existing skills in the same collection (ones that open with a one-line purpose and jump straight into Task Tracking or Step 1) and compare the reviewed skill against that baseline. If the reviewed skill has multiple paragraphs of context before the first instruction while its neighbors do not, flag the excess as narrator prose.
 - **Organization**: Clear sections, logical flow
 - **Specificity**: Concrete guidance, not vague advice
+- **Hard sentences**: Quote every sentence you had to read twice, and every rewritten sentence that no longer means what the original meant, and say what made each one hard. For a restructure, read the whole SKILL.md body. For a changed sentence, read it in its surrounding text; when the same sentence is copied into several files, read it in one of them.
 
 ### 5. Check Progressive Disclosure
 

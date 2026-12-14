@@ -21,6 +21,12 @@ Checks:
      in Codex skills.
   6. Names: hooks, presets, and rule files carry the dd- prefix.
   7. Relative Markdown links resolve.
+  8. Invocation: no skill turns off model invocation (frontmatter
+     `disable-model-invocation: true`, or `allow_implicit_invocation: false` in
+     a Codex skill's agents/openai.yaml), because skills invoke each other.
+  9. Codex read size: every Codex skill file over CODEX_READ_LIMIT bytes is
+     listed in CODEX_LARGE_FILES with how it is read, because one Codex tool
+     output drops the middle of a longer file.
 """
 
 import os
@@ -63,6 +69,14 @@ LINK_CHECK_SKIP = {
     os.path.join("claude", "skills", "dd-create-skill", "references", "best-practices.md"),
     os.path.join("codex", "skills", "dd-create-skill", "references", "best-practices.md"),
 }
+# One Codex tool output keeps a fixed token count, about 40 KB of prose (codex-cli 0.173.0, checked 2026-12-14); leave a margin.
+CODEX_READ_LIMIT = 36 * 1024
+# Codex skill files over the limit, each with how the skills that read it do so.
+CODEX_LARGE_FILES = {
+    os.path.join("codex", "skills", "dd-create-skill", "references", "best-practices.md"):
+        "dd-create-skill Step 4 reads it in line ranges",
+}
+IMPLICIT_OFF = re.compile(r"^[^#\n]*\ballow_implicit_invocation:\s*false\b", re.M | re.I)
 SKIP_DIRS = {".git", ".temp", ".claude", ".agentkit", ".daily-dev", ".idea", "plans", "node_modules"}
 
 problems = []
@@ -208,9 +222,29 @@ def check_links():
                     problem(f"{rel}: broken link {target}")
 
 
+def check_invocation_and_size():
+    for ed in EDITIONS:
+        for s in skills(ed):
+            base = os.path.join(ROOT, ed, "skills", s)
+            for dirpath, _, files in os.walk(base):
+                for f in files:
+                    full = os.path.join(dirpath, f)
+                    rel = os.path.relpath(full, ROOT)
+                    if f == "SKILL.md" and (frontmatter(read(rel)) or {}).get("disable-model-invocation", "").split("#")[0].strip().lower() == "true":
+                        problem(f"{rel}: frontmatter sets disable-model-invocation: true; skills invoke each other")
+                    if f == "openai.yaml" and os.path.basename(dirpath) == "agents" and IMPLICIT_OFF.search(read(rel)):
+                        problem(f"{rel}: sets allow_implicit_invocation: false; skills invoke each other")
+                    if ed == "codex" and f.endswith(".md") and rel not in CODEX_LARGE_FILES and os.path.getsize(full) > CODEX_READ_LIMIT:
+                        problem(f"{rel}: {os.path.getsize(full)} bytes is more than one Codex tool output keeps; add it to CODEX_LARGE_FILES with how it is read")
+    for rel in CODEX_LARGE_FILES:
+        if not os.path.isfile(os.path.join(ROOT, rel)):
+            problem(f"{rel}: listed in CODEX_LARGE_FILES but missing")
+
+
 def main():
     check_editions()
     check_links()
+    check_invocation_and_size()
     for p in problems:
         print(f"FAIL: {p}")
     print(f"problems: {len(problems)}")
