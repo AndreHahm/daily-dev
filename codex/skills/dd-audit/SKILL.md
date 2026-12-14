@@ -20,7 +20,7 @@ At the start, use `update_plan` to track each phase:
 
 ## Step 1: Scope and Partition
 
-If `$ARGUMENTS` specifies paths, use those directly (skip the question).
+If the invocation input (the text after the skill name, from the user or a calling skill) specifies paths, use those directly (skip the question).
 
 Otherwise, use `request_user_input` to confirm scope:
 

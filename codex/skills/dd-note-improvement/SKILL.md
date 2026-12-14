@@ -13,7 +13,7 @@ Find the nearest `.git` directory or project root. The improvements file lives a
 
 ## Step 2: Identify the Improvement
 
-Gather from context or `$ARGUMENTS`:
+Gather from context or the invocation input (the text after the skill name, from the user or a calling skill):
 
 - **What**: One-line summary of the improvement
 - **Type**: One of `direct`, `investigate`, or `plan` — see criteria below

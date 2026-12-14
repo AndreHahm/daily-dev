@@ -7,7 +7,7 @@ description: "Rebase the current branch onto its target branch. Stops at conflic
 
 Rebase the current branch onto its target branch. By default the rebase stops at the first conflict and reports it; conflicts are resolved only in resolve mode, which the request turns on ("resolve", "fix the conflicts") or the user chooses when a conflict appears. Never push: rewriting a pushed branch is the user's call.
 
-Optional: `$ARGUMENTS` names the target branch and may ask for resolve mode.
+Optional: the invocation input (the text after the skill name, from the user or a calling skill) names the target branch and may ask for resolve mode.
 
 ## Task Tracking
 
@@ -22,7 +22,7 @@ At the start, use `update_plan` to track each step:
 ## Step 1: Prepare
 
 1. **Check for a rebase in progress.** If `git status` reports one, tell the user and use `request_user_input` to ask whether to continue it in resolve mode (Recommended), abort it with `git rebase --abort`, or leave it. Act on the answer; if the user leaves it, call `update_plan` with a shortened step list that omits the remaining steps and skip to the continuation line at the end of Step 5.
-2. **Determine the target branch:** the branch named in `$ARGUMENTS`; otherwise the base branch of the current branch's pull request (`gh pr view --json baseRefName --jq .baseRefName`); otherwise the remote's default branch (`git symbolic-ref --short refs/remotes/origin/HEAD`, without the `origin/` prefix). If the current branch is the target branch, tell the user there is nothing to rebase, call `update_plan` with a shortened step list that omits the remaining steps, and skip to the continuation line at the end of Step 5.
+2. **Determine the target branch:** the branch named in the invocation input; otherwise the base branch of the current branch's pull request (`gh pr view --json baseRefName --jq .baseRefName`); otherwise the remote's default branch (`git symbolic-ref --short refs/remotes/origin/HEAD`, without the `origin/` prefix). If the current branch is the target branch, tell the user there is nothing to rebase, call `update_plan` with a shortened step list that omits the remaining steps, and skip to the continuation line at the end of Step 5.
 3. **Check the working tree.** If `git status --porcelain` shows changes, use `request_user_input` to ask whether to stop so the user can commit them (Recommended) or to rebase with `--autostash`. If the user stops, call `update_plan` with a shortened step list that omits the remaining steps and skip to the continuation line at the end of Step 5.
 4. **Fetch and record the starting point:**
 

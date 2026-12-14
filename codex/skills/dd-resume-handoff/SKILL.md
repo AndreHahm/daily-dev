@@ -7,11 +7,11 @@ description: "Resume work from a handoff file in .daily-dev/handoff/: read the l
 
 Pick up work recorded by a handoff file at `.daily-dev/handoff/<YYYY-MM-DD>-<slug>.md`. The handoff is a snapshot from an earlier session, so check it against the repository before acting on it, and let the user's current request win over anything the handoff says.
 
-Optional: `$ARGUMENTS` names a handoff file, slug, or date.
+Optional: the invocation input (the text after the skill name, from the user or a calling skill) names a handoff file, slug, or date.
 
 ## Step 1: Find the Handoff
 
-If `$ARGUMENTS` names a file, slug, or date, use the matching file in `.daily-dev/handoff/`. Otherwise list the folder and take the most recently modified file:
+If the invocation input names a file, slug, or date, use the matching file in `.daily-dev/handoff/`. Otherwise list the folder and take the most recently modified file:
 
 ```bash
 ls -t .daily-dev/handoff/*.md 2>/dev/null | head -5

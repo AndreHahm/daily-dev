@@ -18,7 +18,7 @@ At the start, use `update_plan` to track each phase:
 
 ## Step 1: Scope
 
-If `$ARGUMENTS` specifies paths, use those directly (skip the question).
+If the invocation input (the text after the skill name, from the user or a calling skill) specifies paths, use those directly (skip the question).
 
 If you are a sub-agent and no paths were passed, inspect the entire codebase without asking: `request_user_input` is not available to sub-agents.
 

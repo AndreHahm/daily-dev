@@ -7,7 +7,7 @@ description: "Bump the project version: find the version files, propose a semant
 
 Bump the project's version for a release. The result is a set of uncommitted file changes; committing, tagging, and publishing stay with the user or a shipping workflow.
 
-Optional: `$ARGUMENTS` names a bump level (`major`, `minor`, `patch`) or an exact version.
+Optional: the invocation input (the text after the skill name, from the user or a calling skill) names a bump level (`major`, `minor`, `patch`) or an exact version.
 
 ## Task Tracking
 
@@ -33,7 +33,7 @@ If none exists, tell the user there is nothing to bump, call `update_plan` with 
 
 ## Step 2: Choose the New Version
 
-If `$ARGUMENTS` gives an exact version, use it. Otherwise find the changes since the last release: the latest tag (`git describe --tags --abbrev=0`) and the commits after it (`git log --oneline <tag>..HEAD`), plus the changelog's Unreleased section if one exists. Without a tag, use the whole history.
+If the invocation input gives an exact version, use it. Otherwise find the changes since the last release: the latest tag (`git describe --tags --abbrev=0`) and the commits after it (`git log --oneline <tag>..HEAD`), plus the changelog's Unreleased section if one exists. Without a tag, use the whole history.
 
 Propose a level by Semantic Versioning: breaking changes bump the major version (the minor version while the major version is 0), new features bump the minor version, and fixes bump the patch version. Present the current version, the proposed version, and the changes that drove the choice. Then use `request_user_input` to confirm, listing the proposed level first as (Recommended) and the other two levels as alternatives; a pre-release or exact version can come through the free-form option.
 

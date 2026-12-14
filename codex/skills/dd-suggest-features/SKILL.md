@@ -21,11 +21,11 @@ At the start, use `update_plan` to track each step:
 
 Use the first source that exists:
 
-1. A findings file or report named in `$ARGUMENTS`
+1. A findings file or report named in the invocation input (the text after the skill name, from the user or a calling skill)
 2. `.daily-dev/swot.md` or `.daily-dev/audit.md`. When both exist, use the more recently modified one and say which you picked.
 3. Findings already in the conversation (a SWOT, audit, review, or gap analysis)
 
-State which source you are using. Also record any product goals, constraints, release horizon, or capacity the user gave in `$ARGUMENTS` or the conversation; they shape the ranking.
+State which source you are using. Also record any product goals, constraints, release horizon, or capacity the user gave in the invocation input or the conversation; they shape the ranking.
 
 If no source exists, present this message: "No findings to build a backlog from. Run `$dd-swot-analysis` (or `$dd-audit`) first, then run `$dd-suggest-features` again." Mark the remaining plan steps completed without running them. Then update or check the active plan and proceed to any remaining task.
 

@@ -17,7 +17,8 @@ Checks:
      index "Uses" column) and that has numbered steps contains its edition's
      continuation line, apart from the documented exceptions below.
   5. Vocabulary: no Codex tool names in Claude skills and no Claude Code tool
-     names or /skill invocations in Codex skills.
+     names, /skill invocations, or $ARGUMENTS (Codex leaves it unsubstituted)
+     in Codex skills.
   6. Names: hooks, presets, and rule files carry the dd- prefix.
   7. Relative Markdown links resolve.
 """
@@ -54,7 +55,7 @@ INVOKE = {"claude": "/", "codex": "$"}
 # Cross-edition vocabulary that must not appear in an edition's skills.
 FOREIGN_VOCAB = {
     "claude": re.compile(r"\bupdate_plan\b|\brequest_user_input\b|~/\.agents/skills|\bapply_patch\b|(?<![\w$])\$dd-[a-z0-9-]+"),
-    "codex": re.compile(r"\bTask(Create|Update|List)\b|\bAskUserQuestion\b|~/\.claude/skills|(?<![\w/.~-])/dd-[a-z0-9-]+"),
+    "codex": re.compile(r"\bTask(Create|Update|List)\b|\bAskUserQuestion\b|~/\.claude/skills|(?<![\w/.~-])/dd-[a-z0-9-]+|\$ARGUMENTS\b"),
 }
 
 # Files whose links are illustrative examples, not real targets.

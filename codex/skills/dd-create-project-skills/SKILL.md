@@ -19,7 +19,7 @@ At the start, use `update_plan` to track each phase:
 
 ## Step 1: Survey Codebase
 
-If `$ARGUMENTS` specifies paths, scope the scan to those paths; otherwise scan the whole repository.
+If the invocation input (the text after the skill name, from the user or a calling skill) specifies paths, scope the scan to those paths; otherwise scan the whole repository.
 
 Build the extraction context:
 
