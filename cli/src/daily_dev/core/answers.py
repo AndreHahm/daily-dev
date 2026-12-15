@@ -1,6 +1,7 @@
 """Questions and where their answers come from: an answers file, ``--yes``, or a prompt in a terminal."""
 
 import json
+import re
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -21,10 +22,11 @@ class Option:
 
 @dataclass(frozen=True)
 class Question:
-    """A question with its options, the recommended one first.
+    """A question with its options, the recommended one first, or a text question with a ``pattern``.
 
     A user-only question never takes ``--yes``, and an answers file may answer it only with
-    ``--confirm-user-answers``. ``yes`` overrides the answer ``--yes`` gives (for example, Stop).
+    ``--confirm-user-answers``. ``yes`` overrides the answer ``--yes`` gives (for example, Stop). A text
+    question takes ``--yes`` only when it has a ``default``.
     """
 
     id: str
@@ -33,14 +35,23 @@ class Question:
     user_only: bool = False
     multiple: bool = False
     yes: Answer | None = None
+    pattern: str | None = None
+    default: str | None = None
 
     @property
-    def recommended(self) -> Answer:
+    def recommended(self) -> Answer | None:
         if self.yes is not None:
             return self.yes
+        if self.pattern is not None:
+            return self.default
         return [] if self.multiple else self.options[0].value
 
     def check(self, value: Any) -> Answer:
+        if self.pattern is not None:
+            if not isinstance(value, str) or not re.fullmatch(self.pattern, value):
+                msg = f"the answer to {self.id} must match {self.pattern}"
+                raise UsageProblem(msg)
+            return value
         allowed = {option.value for option in self.options}
         if self.multiple:
             if not isinstance(value, list) or not all(isinstance(v, str) and v in allowed for v in value):
@@ -62,6 +73,7 @@ class Question:
             ],
             "multiple": self.multiple,
             "userOnly": self.user_only,
+            **({"pattern": self.pattern, "default": self.default} if self.pattern is not None else {}),
         }
 
 
@@ -73,11 +85,18 @@ def has_terminal() -> bool:
 def prompt(question: Question) -> Answer:
     import questionary
 
-    if question.multiple:
+    if question.pattern is not None:
+        pattern = question.pattern
+        answer: Any = questionary.text(
+            question.text,
+            default=question.default or "",
+            validate=lambda text: bool(re.fullmatch(pattern, text)) or f"must match {pattern}",
+        ).unsafe_ask()
+    elif question.multiple:
         choices = [
             questionary.Choice(o.label, value=o.value, description=o.description or None) for o in question.options
         ]
-        answer: Any = questionary.checkbox(question.text, choices=choices).unsafe_ask()
+        answer = questionary.checkbox(question.text, choices=choices).unsafe_ask()
     else:
         choices = [
             questionary.Choice(o.label, value=o.value, description=o.description or None) for o in question.options
@@ -128,11 +147,32 @@ class Answers:
                 return question.check(self.given[question.id])
         if self.yes:
             if not question.user_only:
-                return question.recommended
+                return question.recommended  # None for a text question without a default
             # Only a safe answer such as Stop is declared as a user-only question's --yes answer.
             if question.yes is not None:
                 return question.yes
         return None
+
+    def resolve_all(self, build: Callable[[dict[str, Answer]], Sequence[Question]]) -> dict[str, Answer]:
+        """Answer the questions ``build`` returns for the answers so far, until it returns no new one.
+
+        ``build`` asks a follow-up question only once the answer it depends on is known, so the missing questions
+        raised in InputNeeded are every question that can be asked with the answers given.
+        """
+        answers: dict[str, Answer] = {}
+        missing: dict[str, Question] = {}
+        while new := [q for q in build(answers) if q.id not in answers and q.id not in missing]:
+            for question in new:
+                value = self._preset(question)
+                if value is None and self.interactive:
+                    value = self.ask_one(question)
+                if value is None:
+                    missing[question.id] = question
+                else:
+                    answers[question.id] = value
+        if missing:
+            raise InputNeeded(list(missing.values()), self.warnings)
+        return answers
 
     def resolve(self, questions: Sequence[Question]) -> dict[str, Answer]:
         """Answer every question before the command writes anything; raise InputNeeded for the rest."""

@@ -37,7 +37,34 @@ jobs:
         with:
           working-directory: cli
       - run: uv sync --locked
+      - name: constraints.txt matches uv.lock
+        run: |
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt -q -o constraints.txt
+          git diff --exit-code -- constraints.txt
       - run: uv run ruff check --output-format github
       - run: uv run ruff format --check
       - run: uv run ty check --output-format github
       - run: uv run pytest --cov
+
+  cli-install:
+    # Install the tool the way users get it, then install Daily-Dev from this checkout twice in a scratch home.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          working-directory: cli
+      - run: uv tool install --constraints cli/constraints.txt ./cli
+      - name: Smoke install in a scratch home
+        run: |
+          export HOME="$(mktemp -d "${RUNNER_TEMP}/daily-dev-home.XXXXXX")" GIT_CONFIG_GLOBAL=/dev/null
+          git clone --quiet "$GITHUB_WORKSPACE" "$HOME/.daily-dev/repo"
+          daily-dev --version
+          daily-dev help --json | jq -e '.help.commands | map(.name) | index("install")'
+          printf '%s' '{"repoMode": "clone", "claude.agentBrowser": "skip"}' > "$RUNNER_TEMP/answers.json"
+          for run in 1 2; do
+            daily-dev install --edition all --scope user --yes --json --answers "$RUNNER_TEMP/answers.json" > "$RUNNER_TEMP/out-$run.json" || { cat "$RUNNER_TEMP/out-$run.json"; exit 1; }
+          done
+          jq -e '.changes | length > 0' "$RUNNER_TEMP/out-1.json"
+          jq -e '.changes == []' "$RUNNER_TEMP/out-2.json"
+          test -x "$HOME/.daily-dev/bin/dd-config" && test -f "$HOME/.claude/skills/dd-help/SKILL.md" && test -f "$HOME/.agents/skills/dd-help/SKILL.md"

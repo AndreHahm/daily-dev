@@ -1,0 +1,310 @@
+"""The install questions, with the same options and recommended answers as SETUP.md.
+
+Questions of one edition are named ``<edition>.<id>``; the shared ones have no prefix. A question whose earlier
+answer the install record holds offers that answer for ``--yes``, so a repeated ``install --yes`` keeps every
+choice. Follow-up questions appear once the answer they depend on is known.
+"""
+
+import dataclasses
+import shutil
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from daily_dev.core.answers import Answer, Option, Question
+from daily_dev.core.editions import EDITIONS
+from daily_dev.core.target import InstallTarget
+from daily_dev.ops import clone, instructions, mcp, skills
+from daily_dev.ops.base import Context
+
+O = Option
+
+
+def edition_choice() -> Question:
+    found = [name for name in EDITIONS if shutil.which(name)]
+    order = (
+        ["all", "claude", "codex"]
+        if len(found) != 1
+        else [found[0], *(n for n in ("claude", "codex", "all") if n != found[0])]
+    )
+    labels = {"claude": "Claude Code", "codex": "Codex", "all": "Both editions"}
+    return Question("edition", "Which edition of Daily-Dev should be installed?", tuple(O(v, labels[v]) for v in order))
+
+
+SCOPE = Question(
+    "scope",
+    "Where should Daily-Dev's skills load?",
+    (
+        O("user", "User", "In every repository; this machine's user-level folders"),
+        O("repository", "Repository", "In one git repository only, with its skills, settings, and hooks inside it"),
+    ),
+)
+REPO_MODE = Question(
+    "repoMode",
+    "What is your relationship to Daily-Dev?",
+    (
+        O("clone", "Consume only (clone)", "Read-only; pull updates"),
+        O("fork", "Contribute (fork)", "Submit improvements back through pull requests from your fork"),
+        O("source", "Maintain (source)", "Push directly to the upstream repository"),
+    ),
+)
+GITHUB_USER = Question(
+    "githubUser", "Which GitHub user owns your fork of AndreHahm/daily-dev?", (), pattern=clone.GITHUB_USER
+)
+
+
+def bootstrap(
+    edition_given: bool, scope_given: bool, clone_exists: bool, recorded_mode: str | None
+) -> Callable[[dict[str, Answer]], list[Question]]:
+    """The questions before the clone exists."""
+
+    def build(answers: dict[str, Answer]) -> list[Question]:
+        out = [] if edition_given else [edition_choice()]
+        if not scope_given:
+            out.append(SCOPE)
+        if recorded_mode is None:
+            out.append(REPO_MODE)
+        if not clone_exists and (recorded_mode or answers.get("repoMode")) == "fork":
+            out.append(GITHUB_USER)
+        return out
+
+    return build
+
+
+def _recorded(ctx: Context) -> dict[str, Any]:
+    obj = (ctx.ws.read_json(ctx.target.record) or {}).get(ctx.edition.name)
+    return obj if isinstance(obj, dict) else {}
+
+
+def _q(ctx: Context, qid: str, text: str, options: tuple[Option, ...], **kw: Any) -> Question:
+    return Question(f"{ctx.edition.name}.{qid}", text, options, **kw)
+
+
+def _was(value: object, options: tuple[Option, ...]) -> Answer | None:
+    """The recorded answer, when it is one of the options."""
+    return value if isinstance(value, str) and value in {o.value for o in options} else None
+
+
+def _feature(rec: dict[str, Any], key: str, on: str, off: str = "skip") -> str | None:
+    obj = rec.get(key)
+    if not isinstance(obj, dict) or "enabled" not in obj:
+        return None
+    return on if obj["enabled"] else off
+
+
+def for_edition(ctx: Context) -> list[Question]:
+    ed, rec, out = ctx.edition, _recorded(ctx), []
+    a = ctx.answer
+    if ctx.repository:
+        opts = (
+            O("keep", "Keep them out of git", "Each checkout installs its own; teammates run setup too"),
+            O("commit", "Commit them with the repository", "Daily-Dev is MIT-licensed; teammates get it on pull"),
+        )
+        tracked = rec.get("skillsTracked")
+        out.append(
+            _q(
+                ctx,
+                "skillsTracked",
+                "Commit the installed skills and hook scripts?",
+                opts,
+                yes=None if tracked is None else ("commit" if tracked else "keep"),
+            )
+        )
+    names = clone.skill_names(ctx.clone, ed.source)
+    if not isinstance(rec.get("excludeSkills"), list):
+        suggest = ["dd-consult-oracle"] if sys.platform != "darwin" and "dd-consult-oracle" in names else []
+        out.append(
+            _q(
+                ctx,
+                "excludeSkills",
+                "Which skills should be left out? Skills depend on each other.",
+                tuple(O(n, n) for n in names),
+                multiple=True,
+                yes=suggest,
+            )
+        )
+    if ctx.repo_mode in ("fork", "source") and (not ctx.repository or a("skillsTracked") == "keep"):
+        opts = (
+            O("copy", "Copy", "Install copies, as an update keeps them"),
+            O("link", "Link", "Link to the clone, so edits there take effect in the next session"),
+        )
+        out.append(
+            _q(
+                ctx,
+                "skillMode",
+                "Copy the skills or link them to the clone?",
+                opts,
+                yes="link" if rec.get("linkSkills") is True else None,
+            )
+        )
+        if a("skillMode") == "link" and (changed := skills.customized(ctx)):
+            opts = (O("keep", "Keep them as copies"), O("trash", "Move them to the trash and link"))
+            out.append(_q(ctx, "customized", f"These copied skills differ from the clone: {', '.join(changed)}.", opts))
+    if "sl" in ed.settings:
+        opts = (
+            O("add", "No, add skill permissions", "Claude Code asks before each skill's first use otherwise"),
+            O("auto", "Yes, auto mode"),
+        )
+        out.append(_q(ctx, "autoMode", "Do you run Claude Code in auto mode?", opts))
+    if "toml" in ed.settings:
+        opts = (O("enable", "Enable it"), O("skip", "Skip"))
+        out.append(_q(ctx, "userInput", "Enable structured user input (request_user_input) in Default mode?", opts))
+        opts = (O("raise", "Raise it to 16"), O("skip", "Skip"))
+        out.append(
+            _q(ctx, "maxThreads", "Raise the concurrent subagent limit (agents.max_threads) from 6 to 16?", opts)
+        )
+        if ctx.repository:
+            opts = (
+                O("prompt", "Use Codex's trust prompt", "Accept it in the next Codex session in the repository"),
+                O("add", "Add the entry now", 'Writes trust_level = "trusted" to ~/.codex/config.toml'),
+            )
+            out.append(_q(ctx, "trust", "How should Codex trust this project?", opts, user_only=True, yes="prompt"))
+    if ctx.repository:
+        opts = tuple(O(v, label) for v, label in ed.instruction_choices)
+        out.append(
+            _q(
+                ctx,
+                "instructions",
+                "Where should the instruction additions go?",
+                opts,
+                yes=_was(rec.get("instructions"), opts),
+            )
+        )
+    elif ed.user_instruction_targets:
+        opts = (
+            O("user", "User-global", "~/.codex/AGENTS.md, for every project"),
+            O("project", "Project-local", "The current repository's AGENTS.md"),
+            O("both", "Both"),
+        )
+        out.append(_q(ctx, "instructionsTarget", "Where should the instruction additions go?", opts))
+    if not ctx.repository or a("instructions") is not None:
+        current = _with_instructions(ctx)
+        for path, section, diff in instructions.differing(current):
+            opts = (O("replace", "Replace it with Daily-Dev's"), O("keep", "Keep yours"))
+            out.append(
+                _q(
+                    ctx,
+                    f"replaceSection.{instructions.slug(section.title)}",
+                    f'The section "{section.title}" in {path} differs from Daily-Dev\'s:\n{diff}',
+                    opts,
+                )
+            )
+    if ed.presets is not None:
+        opts = (O("hooks-baseline", "Hooks and baseline rules"), O("hooks", "Hooks only"), O("skip", "Skip"))
+        found = rec.get("secretProtection")
+        sp: dict = found if isinstance(found, dict) else {}
+        was = (
+            None
+            if "enabled" not in sp
+            else "skip"
+            if not sp["enabled"]
+            else ("hooks-baseline" if "dd-security-baseline" in sp.get("presets", []) else "hooks")
+        )
+        out.append(_q(ctx, "secretProtection", "Enable secret protection?", opts, yes=was))
+        if a("secretProtection") == "hooks-baseline":
+            opts = (O("no", "No"), O("yes", "Yes", "Deny rules for production names and ssh; expect false positives"))
+            out.append(
+                _q(
+                    ctx,
+                    "tripwires",
+                    "Add the opinionated tripwire rules too?",
+                    opts,
+                    yes=("yes" if "dd-security-tripwires" in sp.get("presets", []) else "no") if sp else None,
+                )
+            )
+    else:
+        opts = (O("enable", "Enable"), O("skip", "Skip"))
+        out.append(
+            _q(
+                ctx,
+                "secretProtection",
+                "Enable the secret protection hooks?",
+                opts,
+                yes=_feature(rec, "secretProtection", "enable"),
+            )
+        )
+    opts = (O("enable", "Enable"), O("skip", "Skip"))
+    out.append(
+        _q(
+            ctx,
+            "taskContinuation",
+            "Enable the task continuation hooks?",
+            opts,
+            yes=_feature(rec, "taskContinuation", "enable"),
+        )
+    )
+    if ed.presets is not None:
+        opts = (O("readonly", "Read-only only"), O("readonly-dev", "Read-only and dev tools"), O("skip", "Skip"))
+        pp = rec.get("permissionPresets") if isinstance(rec.get("permissionPresets"), dict) else None
+        was = (
+            None
+            if pp is None
+            else (
+                "readonly-dev"
+                if "dd-dev-tools" in pp.get("presets", [])
+                else "readonly"
+                if pp.get("presets")
+                else "skip"
+            )
+        )
+        out.append(_q(ctx, "permissionPresets", "Enable permission presets?", opts, yes=was))
+    if ed.companion:
+        opts = (O("install", "Install agent-browser", "Browser automation for web app smoke tests"), O("skip", "Skip"))
+        out.append(_q(ctx, "agentBrowser", "Install the agent-browser companion skill?", opts))
+    return out
+
+
+def _with_instructions(ctx: Context) -> Context:
+    name = ctx.answer("instructions")
+    if not isinstance(name, str):
+        return ctx
+    target: InstallTarget = dataclasses.replace(ctx.target, instructions_name=name)
+    return dataclasses.replace(ctx, target=target)
+
+
+def shared(
+    self_install_needed: bool, clone_path: Path, repository: bool
+) -> Callable[[dict[str, Answer]], list[Question]]:
+    """The questions every edition of the run shares; the MCP settings layer is one for both editions."""
+
+    def build(answers: dict[str, Answer]) -> list[Question]:
+        out = []
+        opts = (O("keep", "Keep the current MCP settings"), O("choose", "Choose the servers"))
+        out.append(Question("mcp", "Change which optional MCP servers are enabled?", opts))
+        if answers.get("mcp") == "choose":
+            team = " This writes the team settings in .daily-dev.json." if repository else ""
+            names = tuple(O(n, n) for n in mcp.servers(clone_path))
+            text = f"Which MCP servers should be enabled?{team}"
+            out.append(Question("mcpServers", text, names, multiple=True, user_only=repository))
+        if self_install_needed:
+            out.append(
+                Question(
+                    "selfInstall",
+                    "Reinstall daily-dev itself from the clone, so the CLI matches it? This runs uv.",
+                    (O("install", "Reinstall it"), O("skip", "Skip")),
+                    user_only=True,
+                    yes="skip",
+                )
+            )
+        if sys.platform == "darwin":
+            out.append(
+                Question(
+                    "oracle",
+                    "Set up the oracle (/dd-consult-oracle consults ChatGPT when stuck)?",
+                    (O("skip", "Skip"), O("setup", "Set it up")),
+                )
+            )
+            if answers.get("oracle") == "setup":
+                out.append(
+                    Question(
+                        "oracleProfile",
+                        "Which Chrome profile holds your ChatGPT session?",
+                        (),
+                        pattern=r"[A-Za-z0-9 ._-]{1,64}",
+                        default="Default",
+                    )
+                )
+        return out
+
+    return build

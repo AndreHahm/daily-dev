@@ -1,0 +1,825 @@
+# serializer version: 1
+# name: test_generated_files[repository]
+  dict({
+    '<HOME>/.daily-dev/config.json': '''
+      {
+        "settings": {
+          "mcpServers": {
+            "linear": {
+              "enabled": true
+            }
+          }
+        },
+        "repoMode": "clone"
+      }
+  
+    ''',
+    '<HOME>/.daily-dev/projects/<ROOT-ID>.json': '''
+      {
+        "claude": {
+          "excludeSkills": [
+            "dd-consult-oracle",
+            "dd-contribute-daily-dev"
+          ],
+          "root": "<ROOT>",
+          "skillsTracked": false,
+          "instructions": "CLAUDE.local.md",
+          "secretProtection": {
+            "enabled": true,
+            "presets": [
+              "dd-security-baseline"
+            ],
+            "managedDeny": [
+              "Bash(*$HOME/.aws*)",
+              "Bash(*$HOME/.azure*)",
+              "Bash(*$HOME/.cargo/credentials*)",
+              "Bash(*$HOME/.config/gcloud*)",
+              "Bash(*$HOME/.config/gh*)",
+              "Bash(*$HOME/.config/hub*)",
+              "Bash(*$HOME/.databrickscfg*)",
+              "Bash(*$HOME/.docker/config.json*)",
+              "Bash(*$HOME/.gem/credentials*)",
+              "Bash(*$HOME/.gnupg*)",
+              "Bash(*$HOME/.kube*)",
+              "Bash(*$HOME/.netrc*)",
+              "Bash(*$HOME/.npmrc*)",
+              "Bash(*$HOME/.pypirc*)",
+              "Bash(*$HOME/.ssh*)",
+              "Bash(*/proc/*/environ*)",
+              "Bash(*~/.aws*)",
+              "Bash(*~/.azure*)",
+              "Bash(*~/.cargo/credentials*)",
+              "Bash(*~/.config/gcloud*)",
+              "Bash(*~/.config/gh*)",
+              "Bash(*~/.config/hub*)",
+              "Bash(*~/.databrickscfg*)",
+              "Bash(*~/.docker/config.json*)",
+              "Bash(*~/.gem/credentials*)",
+              "Bash(*~/.gnupg*)",
+              "Bash(*~/.kube*)",
+              "Bash(*~/.netrc*)",
+              "Bash(*~/.npmrc*)",
+              "Bash(*~/.pypirc*)",
+              "Bash(*~/.ssh*)",
+              "Edit(**/*-token.json)",
+              "Edit(**/*.credentials)",
+              "Edit(**/*.pem)",
+              "Edit(**/*secret*key*)",
+              "Edit(**/.env)",
+              "Edit(**/.env.*)",
+              "Edit(**/.git-credentials)",
+              "Edit(**/credentials)",
+              "Edit(**/credentials.json)",
+              "Edit(**/id_ed25519*)",
+              "Edit(**/id_rsa*)",
+              "Edit(**/secrets/**)",
+              "Edit(**/service-account*.json)",
+              "Edit(**/token.json)",
+              "Read(**/*-token.json)",
+              "Read(**/*.credentials)",
+              "Read(**/*.pem)",
+              "Read(**/*secret*key*)",
+              "Read(**/.env)",
+              "Read(**/.env.*)",
+              "Read(**/.git-credentials)",
+              "Read(**/credentials)",
+              "Read(**/credentials.json)",
+              "Read(**/id_ed25519*)",
+              "Read(**/id_rsa*)",
+              "Read(**/secrets/**)",
+              "Read(**/service-account*.json)",
+              "Read(**/token.json)",
+              "Read(//proc/*/environ)",
+              "Read(~/.aws/**)",
+              "Read(~/.azure/**)",
+              "Read(~/.cargo/credentials)",
+              "Read(~/.cargo/credentials.toml)",
+              "Read(~/.config/gcloud/**)",
+              "Read(~/.config/gh/**)",
+              "Read(~/.config/hub)",
+              "Read(~/.databrickscfg)",
+              "Read(~/.docker/config.json)",
+              "Read(~/.gem/credentials)",
+              "Read(~/.gnupg/**)",
+              "Read(~/.kube/**)",
+              "Read(~/.netrc)",
+              "Read(~/.npmrc)",
+              "Read(~/.pypirc)",
+              "Read(~/.ssh/**)"
+            ]
+          },
+          "taskContinuation": {
+            "enabled": true
+          },
+          "permissionPresets": {
+            "presets": [
+              "dd-readonly"
+            ],
+            "managed": {
+              "allow": [
+                "Bash(git branch --show-current)",
+                "Bash(git branch -a)",
+                "Bash(git branch -r)",
+                "Bash(git branch)",
+                "Bash(git diff *)",
+                "Bash(git log *)",
+                "Bash(git remote -v)",
+                "Bash(git rev-parse *)",
+                "Bash(git show *)",
+                "Bash(git status *)",
+                "Bash(ls *)",
+                "Bash(pwd)"
+              ],
+              "ask": [
+                "Bash(git *--output*)",
+                "Bash(git clean *)",
+                "Bash(git push --force *)",
+                "Bash(git push --force-with-lease *)",
+                "Bash(git push -f *)",
+                "Bash(git reset --hard *)"
+              ],
+              "deny": [
+                "Bash(rm -rf /)"
+              ]
+            }
+          },
+          "mcpServers": {
+            "managed": [
+              "serena"
+            ]
+          },
+          "configVersion": 9,
+          "lastUpdateHead": "<HEAD>"
+        },
+        "codex": {
+          "excludeSkills": [
+            "dd-consult-oracle",
+            "dd-contribute-daily-dev"
+          ],
+          "root": "<ROOT>",
+          "skillsTracked": false,
+          "instructions": "AGENTS.md",
+          "secretProtection": {
+            "enabled": true
+          },
+          "taskContinuation": {
+            "enabled": true
+          },
+          "mcpServers": {
+            "managed": [
+              "serena"
+            ]
+          },
+          "configVersion": 5,
+          "lastUpdateHead": "<HEAD>"
+        }
+      }
+  
+    ''',
+    '<ROOT>/.claude/settings.json': '''
+      {
+        "env": {
+          "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"
+        },
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "Bash",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "f=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/dd-secret-guard.sh; [ ! -x \"$f\" ] || exec \"$f\"",
+                  "timeout": 10
+                }
+              ]
+            }
+          ],
+          "PostToolUse": [
+            {
+              "matcher": "Bash|mcp__.*",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "f=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/dd-secret-scrub.sh; [ ! -x \"$f\" ] || exec \"$f\"",
+                  "timeout": 10
+                }
+              ]
+            }
+          ],
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "f=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/dd-task-continuation.sh; [ ! -x \"$f\" ] || exec \"$f\"",
+                  "timeout": 10
+                }
+              ]
+            }
+          ],
+          "SessionStart": [
+            {
+              "matcher": "compact",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "f=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/dd-compact-reminder.sh; [ ! -x \"$f\" ] || exec \"$f\"",
+                  "timeout": 10
+                }
+              ]
+            }
+          ]
+        },
+        "permissions": {
+          "deny": [
+            "Bash(*~/.aws*)",
+            "Bash(*~/.ssh*)",
+            "Bash(*~/.gnupg*)",
+            "Bash(*~/.config/gcloud*)",
+            "Bash(*~/.kube*)",
+            "Bash(*~/.azure*)",
+            "Bash(*~/.config/gh*)",
+            "Bash(*~/.databrickscfg*)",
+            "Bash(*~/.netrc*)",
+            "Bash(*~/.docker/config.json*)",
+            "Bash(*~/.npmrc*)",
+            "Bash(*~/.pypirc*)",
+            "Bash(*~/.gem/credentials*)",
+            "Bash(*~/.cargo/credentials*)",
+            "Bash(*~/.config/hub*)",
+            "Bash(*$HOME/.aws*)",
+            "Bash(*$HOME/.ssh*)",
+            "Bash(*$HOME/.gnupg*)",
+            "Bash(*$HOME/.config/gcloud*)",
+            "Bash(*$HOME/.kube*)",
+            "Bash(*$HOME/.azure*)",
+            "Bash(*$HOME/.config/gh*)",
+            "Bash(*$HOME/.databrickscfg*)",
+            "Bash(*$HOME/.netrc*)",
+            "Bash(*$HOME/.docker/config.json*)",
+            "Bash(*$HOME/.npmrc*)",
+            "Bash(*$HOME/.pypirc*)",
+            "Bash(*$HOME/.gem/credentials*)",
+            "Bash(*$HOME/.cargo/credentials*)",
+            "Bash(*$HOME/.config/hub*)",
+            "Read(~/.aws/**)",
+            "Read(~/.ssh/**)",
+            "Read(~/.gnupg/**)",
+            "Read(~/.config/gcloud/**)",
+            "Read(~/.kube/**)",
+            "Read(~/.azure/**)",
+            "Read(~/.config/gh/**)",
+            "Read(~/.databrickscfg)",
+            "Read(~/.netrc)",
+            "Read(~/.docker/config.json)",
+            "Read(~/.npmrc)",
+            "Read(~/.pypirc)",
+            "Read(~/.gem/credentials)",
+            "Read(~/.cargo/credentials)",
+            "Read(~/.cargo/credentials.toml)",
+            "Read(~/.config/hub)",
+            "Bash(*/proc/*/environ*)",
+            "Read(//proc/*/environ)",
+            "Read(**/.env)",
+            "Read(**/.env.*)",
+            "Read(**/secrets/**)",
+            "Read(**/*.pem)",
+            "Read(**/.git-credentials)",
+            "Read(**/id_rsa*)",
+            "Read(**/id_ed25519*)",
+            "Read(**/*secret*key*)",
+            "Read(**/credentials)",
+            "Read(**/credentials.json)",
+            "Read(**/*.credentials)",
+            "Read(**/token.json)",
+            "Read(**/*-token.json)",
+            "Read(**/service-account*.json)",
+            "Edit(**/.env)",
+            "Edit(**/.env.*)",
+            "Edit(**/secrets/**)",
+            "Edit(**/*.pem)",
+            "Edit(**/.git-credentials)",
+            "Edit(**/id_rsa*)",
+            "Edit(**/id_ed25519*)",
+            "Edit(**/*secret*key*)",
+            "Edit(**/credentials)",
+            "Edit(**/credentials.json)",
+            "Edit(**/*.credentials)",
+            "Edit(**/token.json)",
+            "Edit(**/*-token.json)",
+            "Edit(**/service-account*.json)",
+            "Bash(rm -rf /)"
+          ],
+          "allow": [
+            "Bash(git status *)",
+            "Bash(git log *)",
+            "Bash(git diff *)",
+            "Bash(git show *)",
+            "Bash(git branch)",
+            "Bash(git branch --show-current)",
+            "Bash(git branch -a)",
+            "Bash(git branch -r)",
+            "Bash(git rev-parse *)",
+            "Bash(git remote -v)",
+            "Bash(ls *)",
+            "Bash(pwd)"
+          ],
+          "ask": [
+            "Bash(git push --force *)",
+            "Bash(git push -f *)",
+            "Bash(git push --force-with-lease *)",
+            "Bash(git reset --hard *)",
+            "Bash(git clean *)",
+            "Bash(git *--output*)"
+          ]
+        }
+      }
+  
+    ''',
+    '<ROOT>/.claude/settings.local.json': '''
+      {
+        "permissions": {
+          "allow": [
+            "Skill(dd-config)",
+            "Skill(dd-config *)",
+            "Skill(dd-help)",
+            "Skill(dd-help *)"
+          ]
+        },
+        "statusLine": {
+          "type": "command",
+          "command": "jq -r '\"\\(.context_window.remaining_percentage // 100 | floor)% context left\"'"
+        }
+      }
+  
+    ''',
+    '<ROOT>/.codex/config.toml': '''
+      [tools.update_plan]
+      enabled = true
+      
+      [features]
+      default_mode_request_user_input = true
+      
+      [agents]
+      max_threads = 16
+      
+      [mcp_servers.serena]
+      command = "uvx"
+      args = ["--from", "git+https://github.com/oraios/serena", "serena", "start-mcp-server", "--context", "codex", "--project-from-cwd", "--enable-web-dashboard", "false"]
+  
+    ''',
+    '<ROOT>/.codex/hooks.json': '''
+      {
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "^Bash$",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "f=\"$(git rev-parse --show-toplevel 2>/dev/null)\"/.codex/hooks/dd-secret-guard.sh; [ ! -x \"$f\" ] || exec \"$f\"",
+                  "timeout": 10
+                }
+              ]
+            },
+            {
+              "matcher": "^Bash$",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "f=\"$(git rev-parse --show-toplevel 2>/dev/null)\"/.codex/hooks/dd-secret-scrub.sh; [ ! -x \"$f\" ] || exec \"$f\"",
+                  "timeout": 10
+                }
+              ]
+            }
+          ],
+          "SessionStart": [
+            {
+              "matcher": "compact",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "f=\"$(git rev-parse --show-toplevel 2>/dev/null)\"/.codex/hooks/dd-compact-reminder.sh; [ ! -x \"$f\" ] || exec \"$f\"",
+                  "timeout": 10
+                }
+              ]
+            }
+          ]
+        }
+      }
+  
+    ''',
+    '<ROOT>/.mcp.json': '''
+      {
+        "mcpServers": {
+          "serena": {
+            "command": "uvx",
+            "args": [
+              "--from",
+              "git+https://github.com/oraios/serena",
+              "serena",
+              "start-mcp-server",
+              "--context",
+              "claude-code",
+              "--project-from-cwd",
+              "--enable-web-dashboard",
+              "false"
+            ]
+          }
+        }
+      }
+  
+    ''',
+  })
+# ---
+# name: test_generated_files[user]
+  dict({
+    '<HOME>/.claude/settings.json': '''
+      {
+        "env": {
+          "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"
+        },
+        "permissions": {
+          "allow": [
+            "Skill(dd-config)",
+            "Skill(dd-config *)",
+            "Skill(dd-help)",
+            "Skill(dd-help *)",
+            "Bash(git status *)",
+            "Bash(git log *)",
+            "Bash(git diff *)",
+            "Bash(git show *)",
+            "Bash(git branch)",
+            "Bash(git branch --show-current)",
+            "Bash(git branch -a)",
+            "Bash(git branch -r)",
+            "Bash(git rev-parse *)",
+            "Bash(git remote -v)",
+            "Bash(ls *)",
+            "Bash(pwd)"
+          ],
+          "deny": [
+            "Bash(*~/.aws*)",
+            "Bash(*~/.ssh*)",
+            "Bash(*~/.gnupg*)",
+            "Bash(*~/.config/gcloud*)",
+            "Bash(*~/.kube*)",
+            "Bash(*~/.azure*)",
+            "Bash(*~/.config/gh*)",
+            "Bash(*~/.databrickscfg*)",
+            "Bash(*~/.netrc*)",
+            "Bash(*~/.docker/config.json*)",
+            "Bash(*~/.npmrc*)",
+            "Bash(*~/.pypirc*)",
+            "Bash(*~/.gem/credentials*)",
+            "Bash(*~/.cargo/credentials*)",
+            "Bash(*~/.config/hub*)",
+            "Bash(*$HOME/.aws*)",
+            "Bash(*$HOME/.ssh*)",
+            "Bash(*$HOME/.gnupg*)",
+            "Bash(*$HOME/.config/gcloud*)",
+            "Bash(*$HOME/.kube*)",
+            "Bash(*$HOME/.azure*)",
+            "Bash(*$HOME/.config/gh*)",
+            "Bash(*$HOME/.databrickscfg*)",
+            "Bash(*$HOME/.netrc*)",
+            "Bash(*$HOME/.docker/config.json*)",
+            "Bash(*$HOME/.npmrc*)",
+            "Bash(*$HOME/.pypirc*)",
+            "Bash(*$HOME/.gem/credentials*)",
+            "Bash(*$HOME/.cargo/credentials*)",
+            "Bash(*$HOME/.config/hub*)",
+            "Read(~/.aws/**)",
+            "Read(~/.ssh/**)",
+            "Read(~/.gnupg/**)",
+            "Read(~/.config/gcloud/**)",
+            "Read(~/.kube/**)",
+            "Read(~/.azure/**)",
+            "Read(~/.config/gh/**)",
+            "Read(~/.databrickscfg)",
+            "Read(~/.netrc)",
+            "Read(~/.docker/config.json)",
+            "Read(~/.npmrc)",
+            "Read(~/.pypirc)",
+            "Read(~/.gem/credentials)",
+            "Read(~/.cargo/credentials)",
+            "Read(~/.cargo/credentials.toml)",
+            "Read(~/.config/hub)",
+            "Bash(*/proc/*/environ*)",
+            "Read(//proc/*/environ)",
+            "Read(**/.env)",
+            "Read(**/.env.*)",
+            "Read(**/secrets/**)",
+            "Read(**/*.pem)",
+            "Read(**/.git-credentials)",
+            "Read(**/id_rsa*)",
+            "Read(**/id_ed25519*)",
+            "Read(**/*secret*key*)",
+            "Read(**/credentials)",
+            "Read(**/credentials.json)",
+            "Read(**/*.credentials)",
+            "Read(**/token.json)",
+            "Read(**/*-token.json)",
+            "Read(**/service-account*.json)",
+            "Edit(**/.env)",
+            "Edit(**/.env.*)",
+            "Edit(**/secrets/**)",
+            "Edit(**/*.pem)",
+            "Edit(**/.git-credentials)",
+            "Edit(**/id_rsa*)",
+            "Edit(**/id_ed25519*)",
+            "Edit(**/*secret*key*)",
+            "Edit(**/credentials)",
+            "Edit(**/credentials.json)",
+            "Edit(**/*.credentials)",
+            "Edit(**/token.json)",
+            "Edit(**/*-token.json)",
+            "Edit(**/service-account*.json)",
+            "Bash(rm -rf /)"
+          ],
+          "ask": [
+            "Bash(git push --force *)",
+            "Bash(git push -f *)",
+            "Bash(git push --force-with-lease *)",
+            "Bash(git reset --hard *)",
+            "Bash(git clean *)",
+            "Bash(git *--output*)"
+          ]
+        },
+        "statusLine": {
+          "type": "command",
+          "command": "jq -r '\"\\(.context_window.remaining_percentage // 100 | floor)% context left\"'"
+        },
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "Bash",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "<HOME>/.daily-dev/hooks/claude/dd-secret-guard.sh",
+                  "timeout": 10
+                }
+              ]
+            }
+          ],
+          "PostToolUse": [
+            {
+              "matcher": "Bash|mcp__.*",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "<HOME>/.daily-dev/hooks/claude/dd-secret-scrub.sh",
+                  "timeout": 10
+                }
+              ]
+            }
+          ],
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "<HOME>/.daily-dev/hooks/claude/dd-task-continuation.sh",
+                  "timeout": 10
+                }
+              ]
+            }
+          ],
+          "SessionStart": [
+            {
+              "matcher": "compact",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "<HOME>/.daily-dev/hooks/claude/dd-compact-reminder.sh",
+                  "timeout": 10
+                }
+              ]
+            }
+          ]
+        }
+      }
+  
+    ''',
+    '<HOME>/.codex/config.toml': '''
+      [tools.update_plan]
+      enabled = true
+      
+      [features]
+      default_mode_request_user_input = true
+      
+      [agents]
+      max_threads = 16
+      
+      [mcp_servers.linear]
+      url = "https://mcp.linear.app/mcp"
+  
+    ''',
+    '<HOME>/.codex/hooks.json': '''
+      {
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "^Bash$",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "<HOME>/.daily-dev/hooks/codex/dd-secret-guard.sh",
+                  "timeout": 10
+                }
+              ]
+            },
+            {
+              "matcher": "^Bash$",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "<HOME>/.daily-dev/hooks/codex/dd-secret-scrub.sh",
+                  "timeout": 10
+                }
+              ]
+            }
+          ],
+          "SessionStart": [
+            {
+              "matcher": "compact",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "<HOME>/.daily-dev/hooks/codex/dd-compact-reminder.sh",
+                  "timeout": 10
+                }
+              ]
+            }
+          ]
+        }
+      }
+  
+    ''',
+    '<HOME>/.daily-dev/config.json': '''
+      {
+        "settings": {
+          "mcpServers": {
+            "linear": {
+              "enabled": true
+            }
+          }
+        },
+        "repoMode": "clone",
+        "claude": {
+          "excludeSkills": [
+            "dd-consult-oracle",
+            "dd-contribute-daily-dev"
+          ],
+          "secretProtection": {
+            "enabled": true,
+            "presets": [
+              "dd-security-baseline"
+            ],
+            "managedDeny": [
+              "Bash(*$HOME/.aws*)",
+              "Bash(*$HOME/.azure*)",
+              "Bash(*$HOME/.cargo/credentials*)",
+              "Bash(*$HOME/.config/gcloud*)",
+              "Bash(*$HOME/.config/gh*)",
+              "Bash(*$HOME/.config/hub*)",
+              "Bash(*$HOME/.databrickscfg*)",
+              "Bash(*$HOME/.docker/config.json*)",
+              "Bash(*$HOME/.gem/credentials*)",
+              "Bash(*$HOME/.gnupg*)",
+              "Bash(*$HOME/.kube*)",
+              "Bash(*$HOME/.netrc*)",
+              "Bash(*$HOME/.npmrc*)",
+              "Bash(*$HOME/.pypirc*)",
+              "Bash(*$HOME/.ssh*)",
+              "Bash(*/proc/*/environ*)",
+              "Bash(*~/.aws*)",
+              "Bash(*~/.azure*)",
+              "Bash(*~/.cargo/credentials*)",
+              "Bash(*~/.config/gcloud*)",
+              "Bash(*~/.config/gh*)",
+              "Bash(*~/.config/hub*)",
+              "Bash(*~/.databrickscfg*)",
+              "Bash(*~/.docker/config.json*)",
+              "Bash(*~/.gem/credentials*)",
+              "Bash(*~/.gnupg*)",
+              "Bash(*~/.kube*)",
+              "Bash(*~/.netrc*)",
+              "Bash(*~/.npmrc*)",
+              "Bash(*~/.pypirc*)",
+              "Bash(*~/.ssh*)",
+              "Edit(**/*-token.json)",
+              "Edit(**/*.credentials)",
+              "Edit(**/*.pem)",
+              "Edit(**/*secret*key*)",
+              "Edit(**/.env)",
+              "Edit(**/.env.*)",
+              "Edit(**/.git-credentials)",
+              "Edit(**/credentials)",
+              "Edit(**/credentials.json)",
+              "Edit(**/id_ed25519*)",
+              "Edit(**/id_rsa*)",
+              "Edit(**/secrets/**)",
+              "Edit(**/service-account*.json)",
+              "Edit(**/token.json)",
+              "Read(**/*-token.json)",
+              "Read(**/*.credentials)",
+              "Read(**/*.pem)",
+              "Read(**/*secret*key*)",
+              "Read(**/.env)",
+              "Read(**/.env.*)",
+              "Read(**/.git-credentials)",
+              "Read(**/credentials)",
+              "Read(**/credentials.json)",
+              "Read(**/id_ed25519*)",
+              "Read(**/id_rsa*)",
+              "Read(**/secrets/**)",
+              "Read(**/service-account*.json)",
+              "Read(**/token.json)",
+              "Read(//proc/*/environ)",
+              "Read(~/.aws/**)",
+              "Read(~/.azure/**)",
+              "Read(~/.cargo/credentials)",
+              "Read(~/.cargo/credentials.toml)",
+              "Read(~/.config/gcloud/**)",
+              "Read(~/.config/gh/**)",
+              "Read(~/.config/hub)",
+              "Read(~/.databrickscfg)",
+              "Read(~/.docker/config.json)",
+              "Read(~/.gem/credentials)",
+              "Read(~/.gnupg/**)",
+              "Read(~/.kube/**)",
+              "Read(~/.netrc)",
+              "Read(~/.npmrc)",
+              "Read(~/.pypirc)",
+              "Read(~/.ssh/**)"
+            ]
+          },
+          "taskContinuation": {
+            "enabled": true
+          },
+          "permissionPresets": {
+            "presets": [
+              "dd-readonly"
+            ],
+            "managed": {
+              "allow": [
+                "Bash(git branch --show-current)",
+                "Bash(git branch -a)",
+                "Bash(git branch -r)",
+                "Bash(git branch)",
+                "Bash(git diff *)",
+                "Bash(git log *)",
+                "Bash(git remote -v)",
+                "Bash(git rev-parse *)",
+                "Bash(git show *)",
+                "Bash(git status *)",
+                "Bash(ls *)",
+                "Bash(pwd)"
+              ],
+              "ask": [
+                "Bash(git *--output*)",
+                "Bash(git clean *)",
+                "Bash(git push --force *)",
+                "Bash(git push --force-with-lease *)",
+                "Bash(git push -f *)",
+                "Bash(git reset --hard *)"
+              ],
+              "deny": [
+                "Bash(rm -rf /)"
+              ]
+            }
+          },
+          "mcpServers": {
+            "managed": [
+              "linear"
+            ]
+          },
+          "configVersion": 9,
+          "lastUpdateHead": "<HEAD>"
+        },
+        "codex": {
+          "excludeSkills": [
+            "dd-consult-oracle",
+            "dd-contribute-daily-dev"
+          ],
+          "secretProtection": {
+            "enabled": true
+          },
+          "taskContinuation": {
+            "enabled": true
+          },
+          "mcpServers": {
+            "managed": [
+              "linear"
+            ]
+          },
+          "configVersion": 5,
+          "lastUpdateHead": "<HEAD>"
+        }
+      }
+  
+    ''',
+  })
+# ---

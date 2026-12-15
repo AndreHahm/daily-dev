@@ -74,3 +74,26 @@ def user_settings(path: Path) -> dict:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return data
+
+
+EDITION_FILES = ("hooks", "presets", "ADDITIONS.md", "MIGRATION.md", "mcp.json")
+
+
+def make_full_clone(home: Path, skills: tuple[str, ...] = ("dd-help", "dd-config", "dd-consult-oracle")) -> Path:
+    """A stand-in ``~/.daily-dev/repo`` with the real hooks, presets, additions, migrations, and some skills."""
+    clone = home / ".daily-dev" / "repo"
+    for edition in ("claude", "codex"):
+        for name in EDITION_FILES:
+            src = REPO / edition / name
+            if src.is_dir():
+                shutil.copytree(src, clone / edition / name)
+            elif src.is_file():
+                (clone / edition).mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, clone / edition / name)
+        for name in skills:
+            shutil.copytree(REPO / edition / "skills" / name, clone / edition / "skills" / name)
+    shutil.copytree(CONFIG, clone / "config")
+    make_repo(clone)
+    git(clone, "add", "-A")
+    git(clone, "commit", "-q", "-m", "clone")
+    return clone
