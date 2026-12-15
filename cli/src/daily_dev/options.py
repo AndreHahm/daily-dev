@@ -9,16 +9,13 @@ from typing import Annotated
 
 import typer
 
+from daily_dev.core.editions import Scope
+
 
 class Edition(StrEnum):
     claude = "claude"
     codex = "codex"
     all = "all"
-
-
-class Scope(StrEnum):
-    user = "user"
-    repository = "repository"
 
 
 Json = Annotated[bool, typer.Option("--json", help="Print one JSON object instead of text.")]
@@ -32,5 +29,12 @@ Yes = Annotated[bool, typer.Option("--yes", help="Answer every question with its
 Answers = Annotated[
     Path | None,
     typer.Option("--answers", help="A JSON file that maps question ids to answers.", dir_okay=False),
+]
+ConfirmUserAnswers = Annotated[
+    bool,
+    typer.Option(
+        "--confirm-user-answers",
+        help="Let the answers file answer questions only the user may answer; pass it only for answers the user gave.",
+    ),
 ]
 DryRun = Annotated[bool, typer.Option("--dry-run", help="Report the changes without writing them.")]
