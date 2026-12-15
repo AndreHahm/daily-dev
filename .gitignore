@@ -31,8 +31,11 @@
 !**/.env.sample
 !**/.env.template
 
+*.local.*
+**/*.local.*
+
 *.log
 
 .agentkit
 .claude
-.daily-dev
+plans
