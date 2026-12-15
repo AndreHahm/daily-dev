@@ -4,7 +4,9 @@ import re
 
 from daily_dev.core import gitops
 from daily_dev.core.records import REMOVE
+from daily_dev.core.result import Action
 from daily_dev.ops.base import Context
+from daily_dev.ops.instructions import files
 
 CONTRIBUTE = "dd-contribute-daily-dev"
 
@@ -20,7 +22,16 @@ def start(ctx: Context) -> None:
         name = ctx.answer("instructions")
         if isinstance(name, str):
             edits.append(ctx.edit(("instructions",), name))
+    elif ctx.answer("instructionsTarget") in ("project", "both"):
+        # A repository's own file, which uninstall finds only through the record.
+        own = ctx.target.instructions
+        written = sorted({*_strings(_current(ctx).get("instructionsFiles")), *(str(p) for p, _ in files(ctx))})
+        edits.append(ctx.edit(("instructionsFiles",), [p for p in written if p != str(own)]))
     ctx.ws.record(ctx.target.record, edits)
+
+
+def _strings(value: object) -> list[str]:
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
 
 
 def excluded(ctx: Context) -> list[str]:
@@ -54,3 +65,16 @@ def finish(ctx: Context) -> None:
             ctx.edit(("lastUpdateHead",), gitops.head(ctx.clone)),
         ],
     )
+
+
+def remove(ctx: Context) -> None:
+    """Remove the edition's object from its record (D8), and a Repository record once it holds nothing else."""
+    ws, path = ctx.ws, ctx.target.record
+    raw = ws.read_json(path) or {}
+    if ctx.edition.name not in raw:
+        return
+    if ctx.repository and set(raw) == {ctx.edition.name}:
+        ws.remove(path)
+        ws.change(path, "", Action.removed)
+    else:
+        ws.record(path, [ctx.edit((), REMOVE)])

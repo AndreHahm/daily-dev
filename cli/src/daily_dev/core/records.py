@@ -52,6 +52,10 @@ class EditionRecord(Model):
     root: str | None = None
     skillsTracked: bool | None = None
     instructions: str | None = None
+    instructionsFiles: list[str] | None = None
+    settingsAdded: list[str] | None = (
+        None  # shared settings install added, which uninstall may remove  # User scope: a repository's file the additions also went to
+    )
     secretProtection: SecretProtection | None = None
     taskContinuation: Feature | None = None
     permissionPresets: PermissionPresets | None = None

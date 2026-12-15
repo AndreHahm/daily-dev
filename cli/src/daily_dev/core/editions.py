@@ -59,6 +59,8 @@ class Edition:
     user_instruction_targets: bool = False  # User scope may also write the repository's instructions file
     peer: tuple[str, str] | None = None  # the peer-review CLI and how to install it
     companion: bool = False  # offers the agent-browser companion skill
+    # The harness keys each hook's trust by its group and handler index, so removing one shifts later ones.
+    positional_hook_trust: bool = False
 
     @property
     def source(self) -> str:
@@ -129,6 +131,7 @@ CODEX = Edition(
         ("~/.codex/AGENTS.md", "The global ~/.codex/AGENTS.md, which reaches every project on this machine"),
     ),
     user_instruction_targets=True,
+    positional_hook_trust=True,
     peer=("claude", "curl -fsSL https://claude.ai/install.sh | bash"),
 )
 

@@ -67,7 +67,7 @@ def test_help_json_describes_the_command(run):
 def test_help_json_lists_the_commands(run):
     payload = json.loads(run("help", "--json").stdout)
     assert payload["help"]["command"] == "daily-dev"
-    assert [c["name"] for c in payload["help"]["commands"]] == ["install", "init", "help", "version"]
+    assert [c["name"] for c in payload["help"]["commands"]] == ["install", "init", "uninstall", "help", "version"]
     assert payload["help"]["arguments"] == []
 
 

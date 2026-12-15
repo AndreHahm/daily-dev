@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from daily_dev.core import gitops
+from daily_dev.core import target as targets
 from daily_dev.core.result import Action
 from daily_dev.ops.base import Context, Workspace
 
@@ -65,3 +66,55 @@ def daily_dev_folder(ctx: Context) -> None:
         append_lines(ctx.ws, root / ".gitignore", [REPOSITORY_ENTRY], root=root)
     elif ctx.target.exclude is not None:
         append_lines(ctx.ws, ctx.target.exclude, [REPOSITORY_ENTRY], root=None)
+
+
+def remove_lines(ws: Workspace, path: Path, lines: list[str], *, root: Path | None) -> None:
+    """Remove each of ``lines`` from the file; every other line stays as it is."""
+    current = ws.read_text(path)
+    if current is None:
+        return
+    drop = set(lines)
+    every = current.splitlines(keepends=True)
+    kept = [line for line in every if line.rstrip("\r\n") not in drop]
+    if len(kept) == len(every):
+        return
+    for line in current.splitlines():
+        if line in drop:
+            ws.change(path, line, Action.removed)
+    ws.write_text(path, "".join(kept), root=root)
+
+
+def _shares_exclude(ctx: Context, exclude: Path) -> list[Path]:
+    """Other installs of this edition in a worktree of the same repository, which share its exclude file."""
+    out = []
+    for other in targets.installs(ctx.home, partial=True):
+        if other.edition != ctx.edition or other.root is None or other.root == ctx.target.root:
+            continue
+        if _exclude(other.root) == exclude:
+            out.append(other.root)
+    return out
+
+
+def _exclude(root: Path) -> Path | None:
+    """The exclude file of ``root``, or None when the folder is gone or no longer a git repository."""
+    if not root.is_dir():
+        return None
+    found = gitops.try_git(["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"], root)
+    return Path(found) if found else None
+
+
+def remove_exclude_lines(ctx: Context) -> None:
+    """Repository scope: remove the skills and hooks lines (D8), unless a worktree's install still needs them.
+
+    The ``/.daily-dev/`` line and the lines for personal files stay, since those files stay behind.
+    """
+    exclude = _exclude(ctx.target.root) if ctx.target.root is not None else None
+    if exclude is None:
+        return
+    sharing = _shares_exclude(ctx, exclude)
+    if sharing:
+        ctx.ws.warnings.append(
+            f"kept the skill and hook lines in {exclude}: the install in {', '.join(map(str, sharing))} shares it"
+        )
+        return
+    remove_lines(ctx.ws, exclude, list(ctx.edition.exclude_untracked), root=None)

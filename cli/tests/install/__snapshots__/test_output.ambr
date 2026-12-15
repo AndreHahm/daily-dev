@@ -24,6 +24,10 @@
           "root": "<ROOT>",
           "skillsTracked": false,
           "instructions": "CLAUDE.local.md",
+          "settingsAdded": [
+            "env.CLAUDE_CODE_ENABLE_TODO_TOOLS",
+            "statusLine"
+          ],
           "secretProtection": {
             "enabled": true,
             "presets": [
@@ -159,6 +163,11 @@
           "root": "<ROOT>",
           "skillsTracked": false,
           "instructions": "AGENTS.md",
+          "settingsAdded": [
+            "agents.max_threads",
+            "features.default_mode_request_user_input",
+            "tools.update_plan.enabled"
+          ],
           "secretProtection": {
             "enabled": true
           },
@@ -672,6 +681,10 @@
             "dd-consult-oracle",
             "dd-contribute-daily-dev"
           ],
+          "settingsAdded": [
+            "env.CLAUDE_CODE_ENABLE_TODO_TOOLS",
+            "statusLine"
+          ],
           "secretProtection": {
             "enabled": true,
             "presets": [
@@ -803,6 +816,11 @@
           "excludeSkills": [
             "dd-consult-oracle",
             "dd-contribute-daily-dev"
+          ],
+          "settingsAdded": [
+            "agents.max_threads",
+            "features.default_mode_request_user_input",
+            "tools.update_plan.enabled"
           ],
           "secretProtection": {
             "enabled": true

@@ -93,3 +93,54 @@ def _add(
                 for rule in rules:
                     ws.change(s, f"permissions.{kind}", Action.added, rule)
         ws.write_json(s, settings, root=ctx.root_for(s))
+
+
+def _strings(value: Any) -> list[str]:
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def _object(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def managed(ctx: Context) -> dict[str, list[str]]:
+    """The rules the record claims as Daily-Dev's, by kind."""
+    rec = _edition(ctx)
+    sp, pp = _object(rec.get("secretProtection")), _object(rec.get("permissionPresets"))
+    rules = _object(pp.get("managed"))
+    return {
+        "deny": _strings(sp.get("managedDeny")) + _strings(rules.get("deny")),
+        "allow": _strings(rules.get("allow")),
+        "ask": _strings(rules.get("ask")),
+    }
+
+
+def remove(ctx: Context) -> None:
+    """Remove the rules recorded as managed, and only those (D4); a list emptied this way goes too."""
+    if ctx.edition.presets is None:
+        return
+    ws, s = ctx.ws, ctx.target.settings("s")
+    settings = ws.read_json(s)
+    perms = settings.get("permissions") if settings else None
+    if settings is None or not isinstance(perms, dict):
+        return
+    changed = False
+    for kind, rules in managed(ctx).items():
+        have = perms.get(kind)
+        if not isinstance(have, list):
+            continue
+        keep = [r for r in have if r not in rules]
+        if len(keep) == len(have):
+            continue
+        for rule in have:
+            if rule in rules:
+                ws.change(s, f"permissions.{kind}", Action.removed, rule)
+        changed = True
+        if keep:
+            perms[kind] = keep
+        else:
+            del perms[kind]
+    if changed:
+        if not perms:
+            del settings["permissions"]
+        ws.save_json(s, settings, root=ctx.root_for(s))

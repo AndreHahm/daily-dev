@@ -18,7 +18,7 @@ from typing import Any
 import tomlkit
 from tomlkit.toml_document import TOMLDocument
 
-from daily_dev.core import files, records
+from daily_dev.core import files, gitops, records
 from daily_dev.core.answers import Answer
 from daily_dev.core.editions import Scope
 from daily_dev.core.result import Action, Change, Refused
@@ -95,9 +95,34 @@ class Workspace:
     def write_toml(self, path: Path, doc: TOMLDocument, *, root: Path | None) -> None:
         self.write_text(path, tomlkit.dumps(doc), root=root)
 
-    def remove(self, path: Path) -> None:
-        """Move a file to the trash, never deleting it."""
+    def save_json(self, path: Path, data: dict[str, Any], *, root: Path | None, empty: Any = None) -> None:
+        """Write ``data``, or move the file to the trash when removals left it empty (``{}`` or ``empty``)."""
+        if data in ({}, empty) and not path.is_symlink():
+            if self.exists(path):
+                self.remove(path, root=root)
+        else:
+            self.write_json(path, data, root=root)  # through a link, the file it points to is the one emptied
+
+    def save_toml(self, path: Path, doc: TOMLDocument, *, root: Path | None) -> None:
+        """Write ``doc``, or move the file to the trash when removals left it without a key or comment.
+
+        A removed last table leaves the blank line that came before its header; it goes too.
+        """
+        text = tomlkit.dumps(doc).rstrip("\n")
+        if text.strip() or path.is_symlink():
+            self.write_text(path, text + "\n" if text else "", root=root)
+        elif self.exists(path):
+            self.remove(path, root=root)
+
+    def remove(self, path: Path, *, root: Path | None = None) -> None:
+        """Move a file or folder to the trash, never deleting it.
+
+        Under a repository root, a linked folder between the path and the root is refused, since the trash would
+        move a file outside the repository; the path itself may be a link, which the trash moves as a link.
+        """
         path = _abs(path)
+        if root is not None:
+            files.write_target(path.parent / ".probe", root, self.home)
         self._text[path] = None
         home = self.home
 
@@ -132,6 +157,19 @@ class Workspace:
         self._text.clear()
         for run in queue:
             run()
+
+
+def commit_list(ws: Workspace, roots: set[Path]) -> list[str]:
+    """Changed files inside a repository that git does not ignore: the user commits them."""
+    out = set()
+    for change in ws.changes:
+        path = Path(change.file)
+        for root in roots:
+            if not path.is_relative_to(root) or path == root or path.relative_to(root).parts[0] == ".git":
+                continue
+            if not gitops.is_ignored(root, str(path.relative_to(root))):
+                out.add(str(path))
+    return sorted(out)
 
 
 def copy_tree(ws: Workspace, source: Path, dest: Path, *, root: Path | None) -> bool:
@@ -225,3 +263,20 @@ class Context:
     def edit(self, key: Sequence[str], value: Any) -> records.Edit:
         """A record edit of a key in this edition's object."""
         return ((self.edition.name, *key), value)
+
+    def added_settings(self) -> list[str] | None:
+        """The shared settings install recorded as added, or None for an install from before it recorded them."""
+        obj = (self.ws.read_json(self.target.record) or {}).get(self.edition.name)
+        value = obj.get("settingsAdded") if isinstance(obj, dict) else None
+        return [v for v in value if isinstance(v, str)] if isinstance(value, list) else None
+
+    def claim_settings(self, keys: Sequence[str]) -> None:
+        """Record shared settings as added by Daily-Dev, before the write that adds them."""
+        have = self.added_settings() or []
+        if not set(keys) <= set(have):
+            self.ws.record(self.target.record, [self.edit(("settingsAdded",), sorted({*have, *keys}))])
+
+    def owns_setting(self, key: str) -> bool:
+        """Whether uninstall may remove a shared setting: recorded as added, or any match for an older install."""
+        added = self.added_settings()
+        return added is None or key in added

@@ -8,6 +8,7 @@ formatting does not matter (openai/codex rust-v0.177.4, codex-rs/hooks/src/engin
 
 import json
 import stat
+from pathlib import Path
 from typing import Any
 
 from daily_dev.core.editions import Hook
@@ -85,3 +86,78 @@ def plan(ctx: Context) -> None:
                 changed = True
     if changed:
         ctx.ws.write_json(path, data, root=ctx.root_for(path))
+
+
+def _strip(groups: list[Any], prefix: str) -> tuple[list[Any], list[str], bool]:
+    """The groups without Daily-Dev's handlers, the removed commands, and whether a kept hook changed index.
+
+    A dropped group moves every later group up; a handler removed from a kept group moves the later handlers.
+    """
+    kept: list[Any] = []
+    removed: list[str] = []
+    dropped = moved = False
+    for group in groups:
+        handlers = group.get("hooks") if isinstance(group, dict) else None
+        ours = [isinstance(h, dict) and str(h.get("command") or "").startswith(prefix) for h in handlers or []]
+        if not isinstance(handlers, list) or not any(ours):
+            moved = moved or dropped
+            kept.append(group)
+            continue
+        removed += [h["command"] for h, mine in zip(handlers, ours, strict=True) if mine]
+        rest = [h for h, mine in zip(handlers, ours, strict=True) if not mine]
+        if rest:
+            moved = moved or dropped or not all(ours[ours.index(True) :])
+            kept.append({**group, "hooks": rest})
+        else:
+            dropped = True
+    return kept, removed, moved
+
+
+def remove(ctx: Context) -> None:
+    """Remove every registration that runs a Daily-Dev hook command, then the scripts (D3)."""
+    ws, t = ctx.ws, ctx.target
+    path = t.settings(ctx.edition.hooks_file)
+    data = ws.read_json(path)
+    registered = data.get("hooks") if data else None
+    if data is not None and isinstance(registered, dict):
+        changed = moved_any = False
+        for event in list(registered):
+            groups = registered[event]
+            if not isinstance(groups, list):
+                continue
+            kept, removed, moved = _strip(groups, t.hook_prefix + "/dd-")  # a user script there stays
+            if not removed:
+                continue
+            changed, moved_any = True, moved_any or moved
+            for command in removed:
+                ws.change(path, f"hooks.{event}", Action.removed, command)
+            if kept:
+                registered[event] = kept
+            else:
+                del registered[event]
+        skeleton = json.loads(ctx.edition.hooks_skeleton)
+        if changed:
+            if not registered and "hooks" not in skeleton:
+                del data["hooks"]
+            ws.save_json(path, data, root=ctx.root_for(path), empty=skeleton)
+        if moved_any and ctx.edition.positional_hook_trust:
+            ws.warnings.append(
+                f"removing Daily-Dev's hooks moved some of your own hooks in {path} to a new position; "
+                f"{ctx.edition.title} may ask you to trust them again"
+            )
+    folder = t.hooks
+    for script in sorted(folder.glob("dd-*.sh")):
+        ws.remove(script, root=ctx.root_for(script))
+        ws.change(script, "", Action.removed)
+    stop = ctx.home / ".daily-dev" if not ctx.repository else t.base
+    ws.act(lambda: prune(folder, stop))
+
+
+def prune(folder: Path, stop: Path) -> None:
+    """Remove ``folder`` and each parent below ``stop`` while it is an empty real folder."""
+    current = folder
+    while current != stop and current.is_relative_to(stop):
+        if current.is_symlink() or not current.is_dir() or any(current.iterdir()):
+            return
+        current.rmdir()
+        current = current.parent

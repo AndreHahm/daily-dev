@@ -1,0 +1,49 @@
+# serializer version: 1
+# name: test_install_then_uninstall_leaves_only_the_documented_leftovers[repository-claude]
+  list([
+    '.daily-dev/.lock',
+    '.daily-dev/bin/SHA256SUMS',
+    '.daily-dev/bin/config.schema.json',
+    '.daily-dev/bin/dd-config',
+    '.daily-dev/config.json',
+    'work/.daily-dev/bin/SHA256SUMS',
+    'work/.daily-dev/bin/config.schema.json',
+    'work/.daily-dev/bin/dd-config',
+    'work/.daily-dev/config.example.json',
+    'work/.git/info/exclude',
+  ])
+# ---
+# name: test_install_then_uninstall_leaves_only_the_documented_leftovers[repository-codex]
+  list([
+    '.daily-dev/.lock',
+    '.daily-dev/bin/SHA256SUMS',
+    '.daily-dev/bin/config.schema.json',
+    '.daily-dev/bin/dd-config',
+    '.daily-dev/config.json',
+    'work/.daily-dev/bin/SHA256SUMS',
+    'work/.daily-dev/bin/config.schema.json',
+    'work/.daily-dev/bin/dd-config',
+    'work/.daily-dev/config.example.json',
+    'work/.git/info/exclude',
+  ])
+# ---
+# name: test_install_then_uninstall_leaves_only_the_documented_leftovers[user-claude]
+  list([
+    '.config/git/ignore',
+    '.daily-dev/.lock',
+    '.daily-dev/bin/SHA256SUMS',
+    '.daily-dev/bin/config.schema.json',
+    '.daily-dev/bin/dd-config',
+    '.daily-dev/config.json',
+  ])
+# ---
+# name: test_install_then_uninstall_leaves_only_the_documented_leftovers[user-codex]
+  list([
+    '.config/git/ignore',
+    '.daily-dev/.lock',
+    '.daily-dev/bin/SHA256SUMS',
+    '.daily-dev/bin/config.schema.json',
+    '.daily-dev/bin/dd-config',
+    '.daily-dev/config.json',
+  ])
+# ---

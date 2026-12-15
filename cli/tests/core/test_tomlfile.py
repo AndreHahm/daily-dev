@@ -158,3 +158,10 @@ def test_set_key_tells_a_boolean_from_an_integer():
     doc = parse("[features]\nx = 1\n")
     assert tomlfile.set_key(doc, ["features", "x"], True)
     assert tomlfile.plain(doc)["features"]["x"] is True
+
+
+def test_remove_key_keeps_a_table_that_holds_a_comment():
+    doc = tomlkit.parse("[features]\n# my note\nx = true\n\n[agents]\nmax_threads = 16\n")
+    assert tomlfile.remove_key(doc, ["features", "x"]) and tomlfile.remove_key(doc, ["agents", "max_threads"])
+    assert tomlkit.dumps(doc).strip() == "[features]\n# my note"
+    assert not tomlfile.remove_key(doc, ["features", "missing"])

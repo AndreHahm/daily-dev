@@ -237,3 +237,38 @@ def _codex(ctx: Context, src: dict[str, Any], on: list[str], off: list[str]) -> 
     if changed:
         ctx.ws.write_toml(toml, doc, root=ctx.root_for(toml))
     _record(ctx, managed)
+
+
+def recorded(ctx: Context) -> list[str]:
+    """The servers Daily-Dev recorded as installed for this install."""
+    return _managed(ctx)
+
+
+def remove(ctx: Context) -> None:
+    """User scope: remove the recorded servers, and only those (D5). Repository scope leaves the team's alone."""
+    names = _managed(ctx)
+    if ctx.repository or not names:
+        return
+    if "toml" in ctx.edition.settings:
+        toml = ctx.target.settings("toml")
+        doc = ctx.ws.read_toml(toml)
+        changed = False
+        for name in names:
+            if tomlfile.remove_table(doc, ["mcp_servers"], name):
+                ctx.ws.change(toml, f"mcp_servers.{name}", Action.removed)
+                changed = True
+        if changed:
+            ctx.ws.save_toml(toml, doc, root=None)
+        return
+    conf = _claude_config(ctx)
+    present = [n for n in names if n in _configured(conf)]
+    for name in present:
+        ctx.ws.change(conf, f"mcpServers.{name}", Action.removed)
+
+    def run() -> None:
+        for name in present:
+            if not _claude("remove", "-s", "user", name) and name in _configured(conf):
+                ctx.ws.warnings.append(f"could not remove the MCP server {name}; run claude mcp remove -s user {name}")
+
+    if present:
+        ctx.ws.act(run)

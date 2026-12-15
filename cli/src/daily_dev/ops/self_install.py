@@ -59,3 +59,24 @@ def path_hint() -> str | None:
         return None
     on_path = any(os.path.realpath(p) == os.path.realpath(folder) for p in os.environ.get("PATH", "").split(os.pathsep))
     return None if on_path else f"{folder} is not on PATH; run uv tool update-shell, then open a new shell"
+
+
+def remove(ws: Workspace) -> None:
+    """Uninstall the CLI itself with ``uv tool uninstall daily-dev``; it runs last."""
+    if shutil.which("uv") is None:
+        ws.warnings.append("uv is missing, so daily-dev itself stays installed; remove it the way you installed it")
+        return
+    ws.change("uv tool daily-dev", "", Action.removed)
+
+    def uninstall() -> None:
+        result = subprocess.run(
+            ["uv", "tool", "uninstall", "daily-dev"],  # noqa: S607
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            msg = f"uv tool uninstall failed: {result.stderr.strip() or result.stdout.strip()}"
+            raise StepFailed(msg)
+
+    ws.act(uninstall)

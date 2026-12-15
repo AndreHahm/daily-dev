@@ -5,7 +5,7 @@ from pathlib import Path
 
 from daily_dev.core import files
 from daily_dev.core.result import Action
-from daily_dev.ops import record
+from daily_dev.ops import clone, record
 from daily_dev.ops.base import Context, _differs, copy_tree
 
 
@@ -58,3 +58,54 @@ def _linker(source: Path, dest: Path):
         dest.symlink_to(source, target_is_directory=True)
 
     return link
+
+
+def _ours(ctx: Context, dest: Path) -> bool:
+    """Whether a skill link points into the clone's skills folder."""
+    return Path(os.path.realpath(dest)).is_relative_to(os.path.realpath(ctx.source("skills")))
+
+
+def edited(ctx: Context) -> list[str]:
+    """Copied skills that are not exactly the clone's, as ``diff -rq`` finds them; uninstall asks about each."""
+    found = []
+    for name in clone.skill_names(ctx.clone, ctx.edition.source):
+        dest = ctx.target.skills / name
+        if dest.is_dir() and not dest.is_symlink() and not files._same_tree(ctx.source("skills", name), dest):
+            found.append(name)
+    return found
+
+
+def remove(ctx: Context) -> None:
+    """Move each of the clone's skills to the trash: copies, and links into the clone; other links stay."""
+    ws, folder = ctx.ws, ctx.target.skills
+    root = ctx.root_for(folder)
+    changed = set(edited(ctx))
+    for name in clone.skill_names(ctx.clone, ctx.edition.source):
+        dest = folder / name
+        if dest.is_symlink():
+            if not _ours(ctx, dest):
+                ws.warnings.append(f"kept a link that points outside the clone: {dest}")
+                continue
+        elif not dest.is_dir():
+            continue
+        elif name in changed and ctx.answer(f"removeCustomized.{name}") != "trash":
+            ws.warnings.append(f"kept your customized skill: {dest}")
+            continue
+        ws.remove(dest, root=root)
+        ws.change(dest, "", Action.removed)
+
+
+def kept(ctx: Context) -> list[str]:
+    """The skills uninstall would leave in place: customized copies the user keeps, and links outside the clone."""
+    changed = set(edited(ctx))
+    out = []
+    for name in clone.skill_names(ctx.clone, ctx.edition.source):
+        dest = ctx.target.skills / name
+        if (
+            dest.is_symlink()
+            and not _ours(ctx, dest)
+            or name in changed
+            and ctx.answer(f"removeCustomized.{name}") != "trash"
+        ):
+            out.append(name)
+    return out
