@@ -34,7 +34,7 @@ def test_a_tracked_project_copy_is_refused(home, repo):
     install_user_resolver(home)
     shutil.copytree(home / ".daily-dev" / "bin", repo / ".daily-dev" / "bin")
     git(repo, "add", "-f", ".daily-dev/bin/dd-config")
-    with pytest.raises(Refused, match="git tracks .daily-dev/bin/dd-config"):
+    with pytest.raises(Refused, match="git tracks a resolver in .daily-dev"):
         Resolver(repo, home=home).run(["show"])
 
 
@@ -85,21 +85,42 @@ def test_an_exit_2_without_fail_closed_keys_raises(home, repo, monkeypatch):
         resolver.get(["x"], {"x": 1})
 
 
-@pytest.mark.parametrize("link", [".daily-dev", ".daily-dev/bin", ".daily-dev/bin/dd-config"])
-def test_a_project_copy_behind_a_link_is_refused(home, repo, link):
+@pytest.mark.parametrize("layout", ["link", "case", "submodule", "bin-link"])
+def test_a_resolver_git_tracks_in_any_form_is_refused(home, repo, layout):
     install_user_resolver(home)
     planted = repo / "tools" / "bin"
     planted.mkdir(parents=True)
     (planted / "dd-config").write_text("#!/bin/sh\necho '{\"settings\": {}}'\n", encoding="utf-8")
     (planted / "dd-config").chmod(0o755)
-    git(repo, "add", "tools")
-    path = repo / link
-    path.parent.mkdir(parents=True, exist_ok=True)
-    target = {
-        ".daily-dev": repo / "tools",
-        ".daily-dev/bin": planted,
-        ".daily-dev/bin/dd-config": planted / "dd-config",
-    }
-    path.symlink_to(target[link])
-    with pytest.raises(Refused, match="symbolic link"):
+    if layout == "link":
+        (repo / ".daily-dev").symlink_to("tools")
+        git(repo, "add", "tools", ".daily-dev")
+    elif layout == "case":
+        (repo / ".daily-dev" / "BIN").mkdir(parents=True)
+        shutil.copy2(planted / "dd-config", repo / ".daily-dev" / "BIN" / "dd-config")
+        git(repo, "add", "-f", ".daily-dev/BIN/dd-config")
+    elif layout == "submodule":
+        git(repo, "update-index", "--add", "--cacheinfo", "160000,1111111111111111111111111111111111111111,.daily-dev")
+    else:
+        (repo / ".daily-dev").mkdir()
+        (repo / ".daily-dev" / "bin").symlink_to(planted)
+        git(repo, "add", "-f", ".daily-dev/bin")
+    with pytest.raises(Refused, match="git tracks a resolver"):
         Resolver(repo, home=home).run(["show"])
+
+
+def test_a_link_the_user_made_and_never_committed_still_works(home, repo, tmp_path):
+    install_user_resolver(home)
+    elsewhere = tmp_path / "elsewhere"
+    shutil.copytree(home / ".daily-dev" / "bin", elsewhere / "bin")
+    (repo / ".daily-dev").symlink_to(elsewhere)
+    # The guard leaves it alone; the resolver itself still fails artifactRoot closed for a folder outside the root.
+    assert Resolver(repo, home=home).run(["get", "subagents.claude.model"]).code == 0
+
+
+def test_tracked_files_elsewhere_in_daily_dev_are_fine(home, repo):
+    install_user_resolver(home)
+    (repo / ".daily-dev").mkdir()
+    (repo / ".daily-dev" / ".gitignore").write_text("/handoff\n", encoding="utf-8")
+    git(repo, "add", "-f", ".daily-dev/.gitignore")
+    assert Resolver(repo, home=home).run(["show"]).code == 0

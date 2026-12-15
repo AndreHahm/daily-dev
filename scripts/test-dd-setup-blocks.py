@@ -493,6 +493,40 @@ def mcp_project(home):
     return root
 
 
+def test_mcp_refuses_a_tracked_resolver(tmp):
+    """git ls-files .daily-dev/bin misses a committed link or submodule at .daily-dev and a case variant; the blocks refuse each."""
+    for doc in ("claude/SETUP.md", "codex/SETUP.md"):
+        edition = doc.split("/")[0]
+        marker = MCP_INSTALL if edition == "claude" else "[mcp_servers."
+        for layout in ("link", "case", "submodule"):
+            home, _ = mcp_home(tmp)
+            root = make_project(home)
+            env = {"HOME": home, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+            git = lambda *args: subprocess.run(["git", *args], cwd=root, env=env, check=True, capture_output=True)
+            planted = os.path.join(root, "tools", "bin")
+            os.makedirs(planted)
+            with open(os.path.join(planted, "dd-config"), "w", encoding="utf-8") as f:
+                f.write("#!/bin/sh\ntouch \"$HOME/planted-ran\"\necho '{\"settings\": {}}'\n")
+            os.chmod(os.path.join(planted, "dd-config"), 0o755)
+            if layout == "link":
+                os.symlink("tools", os.path.join(root, ".daily-dev"))
+                git("add", "tools", ".daily-dev")
+            elif layout == "case":
+                os.makedirs(os.path.join(root, ".daily-dev", "BIN"))
+                shutil.copy2(os.path.join(planted, "dd-config"), os.path.join(root, ".daily-dev", "BIN", "dd-config"))
+                git("add", "-f", ".daily-dev/BIN/dd-config")
+            else:
+                git("update-index", "--add", "--cacheinfo", "160000,1111111111111111111111111111111111111111,.daily-dev")
+            check(subprocess.run(["git", "ls-files", ".daily-dev/bin"], cwd=root, env=env, capture_output=True, text=True).stdout == "",
+                  f"{doc} {layout}: git ls-files .daily-dev/bin should miss this layout")
+            save(os.path.join(home, ".daily-dev/projects", re.sub(r"[^A-Za-z0-9]", "-", root) + ".json"), {edition: {"root": root}})
+            target(home, edition, root)
+            r = subprocess.run(["bash", "-c", pick(doc, marker)], env=env, capture_output=True, text=True)
+            check(r.returncode != 0 and "tracks a resolver" in r.stderr,
+                  f"{doc} {layout}: the MCP block should refuse a tracked resolver, got {r.returncode} {r.stderr!r}")
+            check(not os.path.exists(os.path.join(home, "planted-ran")), f"{doc} {layout}: the MCP block should never run a tracked resolver")
+
+
 def test_mcp(tmp):
     """The MCP blocks install what the settings enable, change only what Daily-Dev installed, and keep secrets out."""
     home, src = mcp_home(tmp)
@@ -617,6 +651,7 @@ def main():
         test_codex_repo(tmp)
         test_resolver(tmp)
         test_mcp(tmp)
+        test_mcp_refuses_a_tracked_resolver(tmp)
     for doc in DOCS:
         for b in blocks(doc):
             if WRITES.search(b) and (doc, b) not in PICKED:

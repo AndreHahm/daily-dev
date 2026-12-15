@@ -200,7 +200,7 @@ def copy_state(folder, main=None):
                 state["problems"].append(f"{path} is a symbolic link; the project copy must be plain files")
                 continue
             rel = os.path.relpath(path, main)
-            if git(["ls-files", "--error-unmatch", rel], cwd=main) is not None:
+            if git(["ls-files", "--error-unmatch", ":(icase)" + rel], cwd=main) is not None:
                 state["tracked"].append(rel)
             elif git(["check-ignore", "-q", rel], cwd=main) is None:
                 state["notIgnored"].append(rel)
@@ -283,7 +283,7 @@ def bin_sync(root, source):
             rel = os.path.relpath(os.path.join(dest, name), root)
             if os.path.islink(os.path.join(dest, name)):
                 raise ConfigError(f"{rel} is a symbolic link, so sync does not write through it")
-            if git(["ls-files", "--error-unmatch", rel], cwd=root) is not None:
+            if git(["ls-files", "--error-unmatch", ":(icase)" + rel], cwd=root) is not None:
                 raise ConfigError(f"git tracks {rel}; the project copy must stay out of git, so sync does not write over it")
     before = copy_state(dest)
     os.makedirs(dest, exist_ok=True)

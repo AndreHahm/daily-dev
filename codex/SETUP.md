@@ -433,21 +433,21 @@ Merge these values into the existing `~/.daily-dev/config.json`. The `oracle` ob
 
 **No secrets in config.** `linear`, `notion`, and `context7` are the services' hosted servers. `linear` and `notion` sign in with OAuth (`codex mcp login <name>`), and Codex keeps the tokens in its own credential store, so the config holds only URLs and commands and is safe to commit. Never write a key, token, or password into `mcp.json`, `config.toml`, or a setting, and never use `codex mcp add --env KEY=VALUE`, which writes the value into the file. A server that needs one names an environment variable instead: `env_vars = ["VAR"]` for a local server, or `bearer_token_env_var` and `env_http_headers` for a hosted one. Codex reads the value from its environment, which also loads `~/.codex/.env` at startup. To tell the user whether such a variable is set, test it by name (`[ -n "${VAR+x}" ]`) and never print its value. (codex-cli 0.173.0: `codex mcp --help` and the config schema at `rust-v0.173.0`, checked 2026-12-15.)
 
-Ask the user which servers to enable, listing each with its purpose and what it needs from `mcp-servers.md`. Write each answer as a setting, `true` for a chosen server and `false` for a previously enabled one the user dropped. In Repository scope run the project copy from `<root>` with `--layer team`; in User scope run `~/.daily-dev/bin/dd-config` from `~` with `--layer user`:
+Ask the user which servers to enable, listing each with its purpose and what it needs from `mcp-servers.md`. Write each answer as a setting, `true` for a chosen server and `false` for a previously enabled one the user dropped. In Repository scope run the project copy from `<root>` with `--layer team`, after the same check as the block below, which stops when git tracks a resolver in `.daily-dev`; in User scope run `~/.daily-dev/bin/dd-config` from `~` with `--layer user`:
 
 ```bash
-.daily-dev/bin/dd-config set mcpServers.<name>.enabled true --layer team     # Repository scope, from <root>
+! git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)' && .daily-dev/bin/dd-config set mcpServers.<name>.enabled true --layer team     # Repository scope, from <root>
 ~/.daily-dev/bin/dd-config set mcpServers.<name>.enabled true --layer user   # User scope, from ~
 ```
 
-Then print the `[mcp_servers]` tables of the enabled servers and the names to remove. The block reads the settings through the resolver, so the result follows the layers rather than this conversation. In Repository scope it refuses a project copy that git tracks and restores a missing one; in User scope it reads with the user copy, since there is no repository whose project copy could answer. It translates `mcp.json` to Codex's form: `url` for a hosted server, `command` and `args` for a local one, Serena's `claude-code` context as `codex`, and the names of `env` entries as `env_vars`:
+Then print the `[mcp_servers]` tables of the enabled servers and the names to remove. The block reads the settings through the resolver, so the result follows the layers rather than this conversation. In Repository scope it refuses a resolver git tracks in `.daily-dev` (a file under `.daily-dev/bin`, or a committed link or submodule, in any letter case) and restores a missing one; in User scope it reads with the user copy, since there is no repository whose project copy could answer. It translates `mcp.json` to Codex's form: `url` for a hosted server, `command` and `args` for a local one, Serena's `claude-code` context as `codex`, and the names of `env` entries as `env_vars`:
 
 ```bash
 . ~/.daily-dev/target-codex.sh || exit 1
 src=~/.daily-dev/repo/claude/mcp.json
 if [ "$scope" = repository ]; then
   cd "$root" || exit 1
-  [ -z "$(git ls-files .daily-dev/bin)" ] || { echo "git tracks .daily-dev/bin; MCP servers left unchanged" >&2; exit 1; }
+  ! git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)' || { echo "git tracks a resolver in .daily-dev; MCP servers left unchanged" >&2; exit 1; }
   [ -x .daily-dev/bin/dd-config ] || ~/.daily-dev/bin/dd-config bin sync >/dev/null
   dc=.daily-dev/bin/dd-config layer=team
 else
