@@ -1,11 +1,8 @@
 {
   "mcpServers": {
     "context7": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@upstash/context7-mcp"
-      ]
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp"
     },
     "gitnexus": {
       "command": "npx",
@@ -24,30 +21,18 @@
         "start-mcp-server",
         "--context",
         "claude-code",
-        "--project",
-        ".",
+        "--project-from-cwd",
         "--enable-web-dashboard",
         "false"
       ]
     },
     "linear": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "mcp-remote",
-        "https://mcp.linear.app/mcp"
-      ]
+      "type": "http",
+      "url": "https://mcp.linear.app/mcp"
     },
     "notion": {
-      "type": "stdio",
-      "command": "npx",
-      "args": [
-        "-y",
-        "@notionhq/notion-mcp-server"
-      ],
-      "env": {
-        "NOTION_TOKEN": "${NOTION_TOKEN}"
-      }
+      "type": "http",
+      "url": "https://mcp.notion.com/mcp"
     },
     "chrome-devtools": {
       "command": "npx",

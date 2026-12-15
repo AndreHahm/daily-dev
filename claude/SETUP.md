@@ -15,7 +15,8 @@ At the start, use `TaskCreate` to create a task for each step:
 7. Task continuation
 8. Permission presets
 9. Oracle setup
-10. Quick onboarding
+10. MCP servers
+11. Quick onboarding
 
 ## Step 1: Install Daily-Dev Skills
 
@@ -254,6 +255,12 @@ Do not set `core.excludesfile` — the XDG path works automatically without it.
 
 **Repository scope:** leave the global gitignore alone. If git already tracks files under `<root>/.daily-dev/` (`git -C "$root" ls-files .daily-dev` prints a path), the team's `.gitignore` decides what stays out, and `/dd-check-daily-dev` checks that it ignores what must: say so and leave it. Otherwise, when `claude.skillsTracked` is `true`, append `/.daily-dev/` to `<root>/.gitignore`, so that teammates who get the committed install ignore it too (their handoffs and retro ledger can hold personal data); when it is `false`, append it to `$ex`.
 
+### Initialize the Repository's Settings
+
+Repository scope only. After the ignore step above, run `/dd-config init` from `<root>` with the Skill tool. It installs the project copy of the resolver in `<root>/.daily-dev/bin/`, writes `.daily-dev/config.example.json` with every key, its default, and its description, and checks that git ignores what it must. Step 10 reads settings through that project copy. If the session cannot load the skill yet, because its skills were installed in this session, run `cd "$root" && ~/.daily-dev/bin/dd-config bin sync` instead and tell the user to run `/dd-config init` in the next session for the example file.
+
+In User scope, tell the user that `/dd-config init` prepares a repository the same way, and that skills restore the project copy on their own when it is missing.
+
 ## Step 3: Install Prerequisites
 
 ### jq (Required)
@@ -460,7 +467,80 @@ It requires:
 
 Merge these values into the existing `~/.daily-dev/config.json`. See the [dd-consult-oracle skill](skills/dd-consult-oracle/SKILL.md) for details.
 
-## Step 10: Quick Onboarding
+## Step 10: MCP Servers
+
+[`mcp.json`](mcp.json) defines optional MCP servers that both editions can install; [`docs/mcp-servers.md`](docs/mcp-servers.md) says what each one does and needs. No Daily-Dev skill requires them. Each server has a setting `mcpServers.<name>.enabled` (default `false`), and only one layer counts for it:
+
+- **Repository scope:** the team layer, `<root>/.daily-dev.json`, because the servers go into the tracked `<root>/.mcp.json` that every teammate shares. A server whose setting the team layer sets is Daily-Dev's to write (`true`) or remove (`false`), whoever added it; a server the team layer does not mention is left alone. A value from the user layer is ignored here, so a personal default never reaches the team's file.
+- **User scope:** the user layer, the `settings` object of `~/.daily-dev/config.json`. The servers go into the user's Claude Code config with `claude mcp add-json -s user`, and `claude.mcpServers.managed` in `$cfg` records the ones Daily-Dev added, so a server of the same name that the user added themselves is left alone and reported.
+
+**No secrets in config.** `linear`, `notion`, and `context7` are the services' hosted servers. `linear` and `notion` sign in with OAuth, and Claude Code keeps the tokens in its own credential store, so the config holds only URLs and commands and is safe to commit. Never write a key, token, or password into `mcp.json`, `.mcp.json`, or a setting. A server that needs one names an environment variable instead (`${VAR}` in `env`, `args`, or `headers`), which Claude Code expands when it starts the server; the user exports the value in their shell profile. To tell the user whether such a variable is set, test it by name (`[ -n "${VAR+x}" ]`) and never print its value. (Claude Code 2.1.325 docs and `claude mcp --help`, checked 2026-12-15.)
+
+Use `AskUserQuestion` to ask which servers to enable, in one call with two `multiSelect` questions of three servers each, listing each with its purpose and what it needs from `docs/mcp-servers.md`. Write each answer as a setting, `true` for a chosen server and `false` for a previously enabled one the user dropped. In Repository scope run the project copy from `<root>` with `--layer team`; in User scope run `~/.daily-dev/bin/dd-config` from `~` with `--layer user`:
+
+```bash
+.daily-dev/bin/dd-config set mcpServers.<name>.enabled true --layer team     # Repository scope, from <root>
+~/.daily-dev/bin/dd-config set mcpServers.<name>.enabled true --layer user   # User scope, from ~
+```
+
+Then install the enabled servers and remove the ones that are no longer enabled. The block reads the settings through the resolver, so the result follows the layers rather than this conversation. In Repository scope it refuses a project copy that git tracks and restores a missing one; in User scope it reads with the user copy, since there is no repository whose project copy could answer. It writes `.mcp.json` only when its servers change, removes it when no server is left, and records only the servers whose `claude mcp add-json` succeeded, plus any it installed earlier that are still configured after a failed refresh:
+
+```bash
+. ~/.daily-dev/target-claude.sh || exit 1
+src=~/.daily-dev/repo/claude/mcp.json
+if [ "$scope" = repository ]; then
+  cd "$root" || exit 1
+  [ -z "$(git ls-files .daily-dev/bin)" ] || { echo "git tracks .daily-dev/bin; MCP servers left unchanged" >&2; exit 1; }
+  [ -x .daily-dev/bin/dd-config ] || ~/.daily-dev/bin/dd-config bin sync >/dev/null
+  dc=.daily-dev/bin/dd-config layer=team
+else
+  cd ~ && dc=~/.daily-dev/bin/dd-config layer=user
+fi
+got=$("$dc" get $(jq -r '.mcpServers | keys[] | "mcpServers.\(.).enabled"' "$src")) || { echo "dd-config get failed; MCP servers left unchanged" >&2; exit 1; }
+pick() { printf %s "$got" | jq -c --arg l "$layer" --argjson v "$1" '[.settings | to_entries[] | select(.value.source == $l and .value.value == $v) | .key | split(".")[1]]'; }
+on=$(pick true); off=$(pick false); own='[]'
+if [ "$scope" = repository ]; then
+  mcp="$root/.mcp.json"; old='{}'
+  [ ! -f "$mcp" ] || old=$(jq -c . "$mcp") || exit 1
+  new=$(jq -c --slurpfile s "$src" --argjson on "$on" --argjson off "$off" '
+    if .mcpServers or ($on | length > 0) then .mcpServers = ((.mcpServers // {}) | with_entries(select(.key as $k | $off | index($k) | not))
+      | reduce $on[] as $n (.; .[$n] = $s[0].mcpServers[$n])) else . end' <<<"$old")
+  if [ "$(jq -S -c . <<<"$new")" != "$(jq -S -c . <<<"$old")" ]; then
+    if [ "$new" = '{"mcpServers":{}}' ]; then rm -f "$mcp"; else jq . <<<"$new" > "$mcp.dd-tmp" && mv "$mcp.dd-tmp" "$mcp"; fi
+  fi
+  managed=$on
+else
+  conf="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
+  had=$(jq -c '.claude.mcpServers.managed // []' "$cfg")
+  own=$(jq -c --argjson m "$had" '[(.mcpServers // {}) | keys[] | select(. as $k | $m | index($k) | not)]' "$conf" 2>/dev/null) || own='[]'
+  managed='[]'
+  for n in $(jq -r --argjson on "$on" '.[] | select(. as $k | $on | index($k) | not)' <<<"$had"); do
+    claude mcp remove -s user "$n" >/dev/null 2>&1 || ! jq -e --arg n "$n" '.mcpServers[$n]' "$conf" >/dev/null 2>&1 \
+      || { echo "could not remove $n"; managed=$(jq -c --arg n "$n" '. + [$n]' <<<"$managed"); }
+  done
+  for n in $(jq -r --argjson own "$own" '. - $own | .[]' <<<"$on"); do
+    claude mcp remove -s user "$n" >/dev/null 2>&1
+    if claude mcp add-json -s user "$n" "$(jq -c --arg n "$n" '.mcpServers[$n]' "$src")" >/dev/null; then
+      managed=$(jq -c --arg n "$n" '. + [$n]' <<<"$managed")
+    else
+      echo "could not add $n"
+      ! jq -e --arg n "$n" '.mcpServers[$n]' "$conf" >/dev/null 2>&1 || managed=$(jq -c --arg n "$n" '. + [$n]' <<<"$managed")
+    fi
+  done
+fi
+jq --argjson n "$managed" '.claude.mcpServers = {managed: $n}' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
+jq -r --argjson own "$own" '.[] | select(. as $k | $own | index($k)) | "kept your own server: \(.)"' <<<"$on"
+echo "enabled: $on; installed: $managed"
+```
+
+Tell the user:
+
+- **Sign-in:** `linear` and `notion` need an OAuth sign-in per user, with `claude mcp login <name>` or `/mcp` in Claude Code. Each teammate signs in for themselves; nothing is shared through the repository.
+- **Approval:** Claude Code asks each user to approve the servers in a project's `.mcp.json` before it starts them.
+- **Commit:** in Repository scope, `.daily-dev.json` and `.mcp.json` are tracked files left uncommitted; the user commits them.
+- **Changes later:** change a setting, then run `/dd-update-daily-dev`, which runs this block again. `/dd-config` changes the team layer from inside the repository; it works only inside a repository, so in User scope run `~/.daily-dev/bin/dd-config set mcpServers.<name>.enabled true --layer user` from `~` instead.
+
+## Step 11: Quick Onboarding
 
 Present the user with a summary of how to get started:
 
@@ -498,10 +578,18 @@ Uninstall removes one install at a time. The User install is recorded in `~/.dai
      drop("deny"; $sd + ($pm.deny // [])) | drop("allow"; $pm.allow // []) | drop("ask"; $pm.ask // [])' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
    ```
 
-4. **Instructions:** remove the `$instr` sections whose headings match the `##` sections of `~/.daily-dev/repo/claude/ADDITIONS.md`, after showing them to the user.
-5. **Shared settings:** ask before removing `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` from `$s` and the `Skill(dd-...)` entries in `permissions.allow` of `$sl`; other tools may rely on the first.
-6. **Install record:** for a Repository install, remove the `claude` object from `$cfg`, and the file once it holds nothing else, then remove `/.claude/skills/dd-*/` and `/.claude/hooks/dd-*.sh` from `$ex`, unless another install record in `~/.daily-dev/projects/` belongs to a worktree of the same repository (the exclude file is shared). Keep `/.daily-dev/`, `/.claude/settings.local.json`, and `/CLAUDE.local.md`, because those files stay behind and can hold personal data. For the User install, remove the `claude` object from `~/.daily-dev/config.json`.
-7. **Daily-Dev home:** keep `~/.daily-dev` while another install remains: a `claude` or `codex` object in `~/.daily-dev/config.json`, or any file in `~/.daily-dev/projects/`. Both editions share `~/.daily-dev/bin`, the clone, and the `settings` object. When no install remains, ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups).
-8. Tell the user what was removed, and that the `.daily-dev` entry in the global gitignore, or in the repository's exclude file or `.gitignore`, was left in place because project folders may still exist. In Repository scope, also name what setup's companion step may have added there (the agent-browser skill and `skills-lock.json`), which Uninstall leaves alone.
-9. Remove `~/.daily-dev/target-claude.sh`.
+4. **MCP servers:** in User scope, remove the servers Daily-Dev recorded in `claude.mcpServers.managed`, and only those, leaving the settings in `~/.daily-dev/config.json` for the user. In Repository scope, leave `.mcp.json` and `.daily-dev.json` alone: the team's settings decide its servers, and teammates still use them. Say so, and that the team removes a server by setting it to `false` and running the update. OAuth tokens stay in Claude Code's credential store until the user runs `claude mcp logout <name>`:
+
+   ```bash
+   . ~/.daily-dev/target-claude.sh || exit 1
+   [ "$scope" = user ] || { echo "Repository install: .mcp.json follows the team settings and was left unchanged"; exit 0; }
+   for n in $(jq -r '.claude.mcpServers.managed // [] | .[]' "$cfg"); do claude mcp remove -s user "$n"; done
+   ```
+
+5. **Instructions:** remove the `$instr` sections whose headings match the `##` sections of `~/.daily-dev/repo/claude/ADDITIONS.md`, after showing them to the user.
+6. **Shared settings:** ask before removing `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` from `$s` and the `Skill(dd-...)` entries in `permissions.allow` of `$sl`; other tools may rely on the first.
+7. **Install record:** for a Repository install, remove the `claude` object from `$cfg`, and the file once it holds nothing else, then remove `/.claude/skills/dd-*/` and `/.claude/hooks/dd-*.sh` from `$ex`, unless another install record in `~/.daily-dev/projects/` belongs to a worktree of the same repository (the exclude file is shared). Keep `/.daily-dev/`, `/.claude/settings.local.json`, and `/CLAUDE.local.md`, because those files stay behind and can hold personal data. For the User install, remove the `claude` object from `~/.daily-dev/config.json`.
+8. **Daily-Dev home:** keep `~/.daily-dev` while another install remains: a `claude` or `codex` object in `~/.daily-dev/config.json`, or any file in `~/.daily-dev/projects/`. Both editions share `~/.daily-dev/bin`, the clone, and the `settings` object. When no install remains, ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups).
+9. Tell the user what was removed, and that the `.daily-dev` entry in the global gitignore, or in the repository's exclude file or `.gitignore`, was left in place because project folders may still exist. In Repository scope, also name what setup's companion step may have added there (the agent-browser skill and `skills-lock.json`), which Uninstall leaves alone.
+10. Remove `~/.daily-dev/target-claude.sh`.
 

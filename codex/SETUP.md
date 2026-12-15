@@ -15,7 +15,8 @@ Track these setup phases with `update_plan`:
 7. Secret protection
 8. Task continuation
 9. Oracle setup
-10. Quick onboarding
+10. MCP servers
+11. Quick onboarding
 
 ## Step 1: Install Daily-Dev Codex Skills
 
@@ -259,6 +260,12 @@ Do not set `core.excludesfile` — the XDG path works automatically without it.
 
 **Repository scope:** leave the global gitignore alone. If git already tracks files under `<root>/.daily-dev/` (`git -C "$root" ls-files .daily-dev` prints a path), the team's `.gitignore` decides what stays out, and `$dd-check-daily-dev` checks that it ignores what must: say so and leave it. Otherwise, when `codex.skillsTracked` is `true`, append `/.daily-dev/` to `<root>/.gitignore`, so that teammates who get the committed install ignore it too (their handoffs and retro ledger can hold personal data); when it is `false`, append it to `$ex`.
 
+### Initialize the Repository's Settings
+
+Repository scope only. After the ignore step above, invoke `$dd-config init` from `<root>`. It installs the project copy of the resolver in `<root>/.daily-dev/bin/`, writes `.daily-dev/config.example.json` with every key, its default, and its description, and checks that git ignores what it must. Step 10 reads settings through that project copy. If the session cannot load the skill yet, because its skills were installed in this session, run `cd "$root" && ~/.daily-dev/bin/dd-config bin sync` instead and tell the user to invoke `$dd-config init` in the next session for the example file.
+
+In User scope, tell the user that `$dd-config init` prepares a repository the same way, and that skills restore the project copy on their own when it is missing.
+
 ## Step 3: Install Prerequisites
 
 ### jq (Required)
@@ -417,7 +424,62 @@ It requires:
 
 Merge these values into the existing `~/.daily-dev/config.json`. The `oracle` object lives at the top level (shared across editions). See the [dd-consult-oracle skill](skills/dd-consult-oracle/SKILL.md) for details.
 
-## Step 10: Quick Onboarding
+## Step 10: MCP Servers
+
+[`../claude/mcp.json`](../claude/mcp.json) defines optional MCP servers that both editions can install; [`../claude/docs/mcp-servers.md`](../claude/docs/mcp-servers.md) says what each one does and needs. No Daily-Dev skill requires them. Each server has a setting `mcpServers.<name>.enabled` (default `false`), and only one layer counts for it:
+
+- **Repository scope:** the team layer, `<root>/.daily-dev.json`, because the servers go into the tracked `$toml` that every teammate shares. A server whose setting the team layer sets is Daily-Dev's to write (`true`) or remove (`false`), whoever added it; a server the team layer does not mention is left alone. A value from the user layer is ignored here, so a personal default never reaches the team's file. Codex reads a project's `[mcp_servers]` only once the project is trusted (Step 1, "Trust the Project").
+- **User scope:** the user layer, the `settings` object of `~/.daily-dev/config.json`. The servers go into `~/.codex/config.toml`, and `codex.mcpServers.managed` in `$cfg` records the ones Daily-Dev added, so a table of the same name that the user added themselves is left alone and reported.
+
+**No secrets in config.** `linear`, `notion`, and `context7` are the services' hosted servers. `linear` and `notion` sign in with OAuth (`codex mcp login <name>`), and Codex keeps the tokens in its own credential store, so the config holds only URLs and commands and is safe to commit. Never write a key, token, or password into `mcp.json`, `config.toml`, or a setting, and never use `codex mcp add --env KEY=VALUE`, which writes the value into the file. A server that needs one names an environment variable instead: `env_vars = ["VAR"]` for a local server, or `bearer_token_env_var` and `env_http_headers` for a hosted one. Codex reads the value from its environment, which also loads `~/.codex/.env` at startup. To tell the user whether such a variable is set, test it by name (`[ -n "${VAR+x}" ]`) and never print its value. (codex-cli 0.173.0: `codex mcp --help` and the config schema at `rust-v0.173.0`, checked 2026-12-15.)
+
+Ask the user which servers to enable, listing each with its purpose and what it needs from `mcp-servers.md`. Write each answer as a setting, `true` for a chosen server and `false` for a previously enabled one the user dropped. In Repository scope run the project copy from `<root>` with `--layer team`; in User scope run `~/.daily-dev/bin/dd-config` from `~` with `--layer user`:
+
+```bash
+.daily-dev/bin/dd-config set mcpServers.<name>.enabled true --layer team     # Repository scope, from <root>
+~/.daily-dev/bin/dd-config set mcpServers.<name>.enabled true --layer user   # User scope, from ~
+```
+
+Then print the `[mcp_servers]` tables of the enabled servers and the names to remove. The block reads the settings through the resolver, so the result follows the layers rather than this conversation. In Repository scope it refuses a project copy that git tracks and restores a missing one; in User scope it reads with the user copy, since there is no repository whose project copy could answer. It translates `mcp.json` to Codex's form: `url` for a hosted server, `command` and `args` for a local one, Serena's `claude-code` context as `codex`, and the names of `env` entries as `env_vars`:
+
+```bash
+. ~/.daily-dev/target-codex.sh || exit 1
+src=~/.daily-dev/repo/claude/mcp.json
+if [ "$scope" = repository ]; then
+  cd "$root" || exit 1
+  [ -z "$(git ls-files .daily-dev/bin)" ] || { echo "git tracks .daily-dev/bin; MCP servers left unchanged" >&2; exit 1; }
+  [ -x .daily-dev/bin/dd-config ] || ~/.daily-dev/bin/dd-config bin sync >/dev/null
+  dc=.daily-dev/bin/dd-config layer=team
+else
+  cd ~ && dc=~/.daily-dev/bin/dd-config layer=user
+fi
+got=$("$dc" get $(jq -r '.mcpServers | keys[] | "mcpServers.\(.).enabled"' "$src")) || { echo "dd-config get failed; MCP servers left unchanged" >&2; exit 1; }
+pick() { printf %s "$got" | jq -c --arg l "$layer" --argjson v "$1" '[.settings | to_entries[] | select(.value.source == $l and .value.value == $v) | .key | split(".")[1]]'; }
+on=$(pick true); off=$(pick false)
+[ "$scope" = repository ] || off=$(jq -c --argjson on "$on" '[(.codex.mcpServers.managed // [])[] | select(. as $k | $on | index($k) | not)]' "$cfg")
+echo "write: $on; remove: $off; installed by Daily-Dev before: $(jq -c '.codex.mcpServers.managed // []' "$cfg")"
+jq -r --argjson on "$on" '.mcpServers | to_entries[] | select(.key as $k | $on | index($k)) | .value as $v | "[mcp_servers.\(.key | @json)]",
+  (if $v.url then "url = \($v.url | @json)" else "command = \($v.command | @json)", "args = \($v.args | map(if . == "claude-code" then "codex" else . end) | @json)" end),
+  (if $v["env"] then "env_vars = \($v["env"] | keys | @json)" else empty end), ""' "$src"
+```
+
+Edit `$toml`, creating it and its folder if missing and keeping every other setting unchanged: write each printed table, replacing a table of the same name, and remove the tables of the names under `remove`. In User scope, leave a table of the same name that Daily-Dev did not install before alone instead of replacing it, and say so. Check each written server with `codex mcp get <name>`, which fails when its table does not parse, and fix the table before going on. Then, in User scope, record the servers that `codex mcp get` shows as Daily-Dev's, so that updates and uninstall touch only those: the ones written now, plus any installed before that are still in `$toml` because their removal failed. The block refuses to run until `names` holds them:
+
+```bash
+. ~/.daily-dev/target-codex.sh || exit 1
+names=''   # the servers this step wrote to $toml, as a JSON array, for example '["linear","serena"]'; '[]' when none
+[ -n "$names" ] || { echo "set names to the servers written to $toml first" >&2; exit 1; }
+jq --argjson n "$names" '.codex.mcpServers = {managed: $n}' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
+```
+
+Tell the user:
+
+- **Sign-in:** `linear` and `notion` need an OAuth sign-in per user, with `codex mcp login <name>`. Each teammate signs in for themselves; nothing is shared through the repository.
+- **Trust:** in Repository scope, the servers start only once the project is trusted.
+- **Commit:** in Repository scope, `.daily-dev.json` and `.codex/config.toml` are tracked files left uncommitted; the user commits them.
+- **Changes later:** change a setting, then run `$dd-update-daily-dev`, which runs this step again. `$dd-config` changes the team layer from inside the repository; it works only inside a repository, so in User scope run `~/.daily-dev/bin/dd-config set mcpServers.<name>.enabled true --layer user` from `~` instead.
+
+## Step 11: Quick Onboarding
 
 Present the user with a summary of how to get started:
 
@@ -447,8 +509,9 @@ Uninstall removes one install at a time. The User install is recorded in `~/.dai
 
 3. **Instructions:** remove the sections of `$instr`, the file or files the user chose in Step 6, that match `~/.daily-dev/repo/codex/ADDITIONS.md`, after showing them to the user.
 4. **Codex settings:** ask before removing the settings from Steps 1, 4, and 5 in `$toml` (`tools.update_plan.enabled`, `default_mode_request_user_input`, `agents.max_threads`); other workflows may rely on them. Leave `hooks.state` entries alone; Codex ignores entries for hooks that no longer exist. For a Repository install, also leave the project's `trust_level` in `~/.codex/config.toml`, which the user may want for other reasons, unless the user asks to remove it.
-5. **Install record:** for a Repository install, remove the `codex` object from `$cfg`, and the file once it holds nothing else, then remove `/.agents/skills/dd-*/` and `/.codex/hooks/dd-*.sh` from `$ex`, unless another install record in `~/.daily-dev/projects/` belongs to a worktree of the same repository (the exclude file is shared). Keep `/.daily-dev/` and any line for a personal file, because those files stay behind and can hold personal data. For the User install, remove the `codex` object from `~/.daily-dev/config.json`.
-6. **Daily-Dev home:** keep `~/.daily-dev` while another install remains: a `claude` or `codex` object in `~/.daily-dev/config.json`, or any file in `~/.daily-dev/projects/`. Both editions share `~/.daily-dev/bin`, the clone, and the `settings` object. When no install remains, ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups).
-7. Tell the user what was removed, and that the `.daily-dev` entry in the global gitignore, or in the repository's exclude file or `.gitignore`, was left in place because project folders may still exist.
-8. Remove `~/.daily-dev/target-codex.sh`.
+5. **MCP servers:** in User scope, remove the `[mcp_servers.<name>]` tables in `$toml` for the servers Daily-Dev recorded in `codex.mcpServers.managed`, and only those, leaving the settings in `~/.daily-dev/config.json` for the user. In Repository scope, leave the `[mcp_servers]` tables and `.daily-dev.json` alone: the team's settings decide its servers, and teammates still use them. Say so, and that the team removes a server by setting it to `false` and running the update. OAuth tokens stay in Codex's credential store until the user runs `codex mcp logout <name>`.
+6. **Install record:** for a Repository install, remove the `codex` object from `$cfg`, and the file once it holds nothing else, then remove `/.agents/skills/dd-*/` and `/.codex/hooks/dd-*.sh` from `$ex`, unless another install record in `~/.daily-dev/projects/` belongs to a worktree of the same repository (the exclude file is shared). Keep `/.daily-dev/` and any line for a personal file, because those files stay behind and can hold personal data. For the User install, remove the `codex` object from `~/.daily-dev/config.json`.
+7. **Daily-Dev home:** keep `~/.daily-dev` while another install remains: a `claude` or `codex` object in `~/.daily-dev/config.json`, or any file in `~/.daily-dev/projects/`. Both editions share `~/.daily-dev/bin`, the clone, and the `settings` object. When no install remains, ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups).
+8. Tell the user what was removed, and that the `.daily-dev` entry in the global gitignore, or in the repository's exclude file or `.gitignore`, was left in place because project folders may still exist.
+9. Remove `~/.daily-dev/target-codex.sh`.
 

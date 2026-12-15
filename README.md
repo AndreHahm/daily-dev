@@ -191,6 +191,8 @@ Daily-Dev works with no configuration. When you want to change its defaults, set
 
 A team can move Daily-Dev's durable files (plans, specs, shells, the improvements backlog, the threat model, and reports) out of `.daily-dev/` by setting `artifactRoot` in `.daily-dev.json`, for example to a tracked `docs/daily-dev`. Only the team file can set it, and an unusable value stops the skill rather than falling back. Transient files such as watch state and drafts stay in `.daily-dev/`, and so do handoffs and the retro ledger, which can hold personal data or secrets.
 
+Setup and update can also install optional MCP servers (documentation lookup, code navigation, Linear, Notion, browser devtools) for both editions. Each one is off until `mcpServers.<name>.enabled` turns it on, in `.daily-dev.json` for a repository install or in your user settings for a user install. The hosted ones sign in with OAuth, so no key or token is written to any file. See [MCP Servers](claude/docs/mcp-servers.md).
+
 ## Prompt Examples
 
 These are prompts you can type directly into Claude Code or Codex (use `$skill-name` in Codex). Skill names work as natural words in your sentences.

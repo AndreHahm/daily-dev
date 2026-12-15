@@ -31,7 +31,7 @@ For Codex skill conventions, see [`codex/SKILL-CONVENTIONS.md`](codex/SKILL-CONV
 
 ## Key Files
 
-- `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `codex.{excludeSkills, lastUpdateHead, configVersion, secretProtection, taskContinuation, linkSkills}`; the parallel `claude.*` object is present when the Claude edition is also installed.
+- `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `codex.{excludeSkills, lastUpdateHead, configVersion, secretProtection, taskContinuation, linkSkills, mcpServers}`; the parallel `claude.*` object is present when the Claude edition is also installed.
 - `config/` — The settings resolver `dd-config` and its schema `config.schema.json`, shared by both editions. Setup installs them, with `SHA256SUMS`, to `~/.daily-dev/bin/` (the user copy); `dd-config bin sync` there restores the project copy `.daily-dev/bin/` that skills run, and `dd-config bin status` checks both against their checksums. `scripts/test-dd-config.py` tests the resolver.
 - Settings layers — `.daily-dev/config.local.json` (local), `.daily-dev.json` at a repository root (team), and the `settings` object of `~/.daily-dev/config.json` (user). Skills read them only through the project copy `.daily-dev/bin/dd-config`; `$dd-config` shows and changes them.
 - `~/.daily-dev/repo/` — Local clone or fork of the daily-dev repo (skill source for install/update)
