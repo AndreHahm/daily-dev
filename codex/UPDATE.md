@@ -17,11 +17,17 @@ Determine the upstream remote:
 git -C ~/.daily-dev/repo fetch <remote>
 ```
 
+### Install Targets
+
+Daily-Dev is installed either for the user or for single repositories; see [SETUP.md](SETUP.md) Step 1, "Install Scope". The User install exists when `~/.daily-dev/config.json` has `codex.lastUpdateHead`. Each file in `~/.daily-dev/projects/` with a `codex` object is a Repository install of `codex.root`. If that root no longer exists, ask whether to drop the record (remove the `codex` object, and the file once it holds nothing else), and skip it.
+
+Run Phase 1 Step 2 to Phase 3 Step 6 once for each install target, starting with the User install. For each one, first run the Install Target block from SETUP.md Step 1 with that target's scope and root, which writes `~/.daily-dev/target-codex.sh`; every command below loads that file, and the prose names its variables (`skills`, `toml`, `h`, `cfg`, `hooks`, `hookcmd`, `instr`). Commands written inline in prose and tables also use those variables, so start each one with `. ~/.daily-dev/target-codex.sh;`. Skip a migration that does not apply to the target's scope; MIGRATION.md's preface sets the default. After the last target, remove `~/.daily-dev/target-codex.sh`.
+
 ### Step 2: Run Migrations
 
 **Current version: 5**
 
-Read `codex.configVersion` from `~/.daily-dev/config.json` (default: `0` if missing). Migrations run before any head comparison so users on a current commit still pick up schema migrations.
+Read `codex.configVersion` from `$cfg` (default: `0` if missing). Migrations run before any head comparison so users on a current commit still pick up schema migrations.
 
 If `codex.configVersion` equals the current version, skip to Step 3.
 
@@ -37,13 +43,13 @@ For each migration where the version number is greater than `codex.configVersion
 2. Otherwise, follow the migration's **Steps**.
 3. After completing (or skipping) the migration, continue to the next one.
 
-After all migrations are processed, set `codex.configVersion` to the current version in `~/.daily-dev/config.json`.
+After all migrations are processed, set `codex.configVersion` to the current version in `$cfg`.
 
 If any migration initialized config and reported completion (e.g., a first-time migration that sets up the repo), stop here. The user can run `$dd-update-daily-dev` again to continue with the normal update flow.
 
 ### Step 3: Compare State
 
-Read from `~/.daily-dev/config.json`:
+Read from `$cfg`:
 
 - `codex.excludeSkills` (default: `[]`)
 - `codex.lastUpdateHead`
@@ -54,7 +60,7 @@ Compare `codex.lastUpdateHead` with the fetched main HEAD:
 git -C ~/.daily-dev/repo rev-parse <remote>/main
 ```
 
-If they match, report that Daily-Dev for Codex is already up to date and stop.
+If they match, report that this install is already up to date and move on to the next install target, or stop after the last one.
 
 ### Step 4: Build Changelog
 
@@ -125,7 +131,7 @@ Then ask the user whether to proceed with the update. If the user declines, stop
 
 ## Phase 2: Resolution
 
-**Link mode:** if `codex.linkSkills` is `true`, the installed skills are links into `~/.daily-dev/repo`, so the pull in Phase 3 Step 1 updates them and there are no installed copies to compare or merge. Skip Phase 2 and Phase 3 Steps 2 and 3. Before the pull, check `git -C ~/.daily-dev/repo status --short`: local edits are the maintainer's work in progress, so ask whether to commit or stash them first. After the pull, link every new skill folder (`ln -sfn ~/.daily-dev/repo/codex/skills/<name> ~/.agents/skills/<name>`, minus `codex.excludeSkills`). When that name is already taken in `~/.agents/skills/` by a folder or by a link that points outside `~/.daily-dev/repo/codex/skills/`, leave it in place and report it instead of replacing it. Then remove the links in `~/.agents/skills/` that point into `~/.daily-dev/repo/codex/skills/` (check with `readlink`) and whose target no longer exists or whose name is now in `codex.excludeSkills`. Never remove a real folder or a link that points elsewhere; both are the user's own. Then continue with Phase 3 Step 4.
+**Link mode:** if `codex.linkSkills` is `true`, the installed skills are links into `~/.daily-dev/repo`, so the pull in Phase 3 Step 1 updates them and there are no installed copies to compare or merge. Skip Phase 2 and Phase 3 Steps 2 and 3. Before the pull, check `git -C ~/.daily-dev/repo status --short`: local edits are the maintainer's work in progress, so ask whether to commit or stash them first. After the pull, link every new skill folder (`ln -sfn ~/.daily-dev/repo/codex/skills/<name> "$skills/<name>"`, minus `codex.excludeSkills`). When that name is already taken in `$skills/` by a folder or by a link that points outside `~/.daily-dev/repo/codex/skills/`, leave it in place and report it instead of replacing it. Then remove the links in `$skills/` that point into `~/.daily-dev/repo/codex/skills/` (check with `readlink`) and whose target no longer exists or whose name is now in `codex.excludeSkills`. Never remove a real folder or a link that points elsewhere; both are the user's own. Then continue with Phase 3 Step 4.
 
 ### Step 1: Build the Audit Matrix
 
@@ -134,10 +140,13 @@ Detection runs over **every** skill in the union of installed, old upstream, and
 Materialize the old upstream skill tree once:
 
 ```bash
-rm -rf "$HOME/.daily-dev/update-tmp" && mkdir -p "$HOME/.daily-dev/update-tmp"
+rm -rf "$HOME/.daily-dev/update-tmp" && mkdir -p "$HOME/.daily-dev/update-tmp/new"
+git -C ~/.daily-dev/repo archive <remote>/main -- codex/skills/ | tar -x -C "$HOME/.daily-dev/update-tmp/new"
 git -C ~/.daily-dev/repo archive <lastUpdateHead> -- codex/skills/ 2>/dev/null | tar -x -C "$HOME/.daily-dev/update-tmp"
 mkdir -p "$HOME/.daily-dev/update-tmp/codex/skills"
 ```
+
+The new upstream tree at `$HOME/.daily-dev/update-tmp/new/codex/skills` serves the **Already current** check below.
 
 Each shell command runs in a fresh shell, so the old upstream tree lives at the fixed path `$HOME/.daily-dev/update-tmp` rather than in a variable. Every later step refers to that path directly; Phase 3 Step 6 removes it.
 
@@ -151,10 +160,11 @@ git -C ~/.daily-dev/repo ls-tree -d --name-only <lastUpdateHead> -- codex/skills
 # New upstream
 git -C ~/.daily-dev/repo ls-tree -d --name-only <remote>/main -- codex/skills/ | xargs -n1 basename
 # Installed
-ls -1 ~/.agents/skills/ 2>/dev/null
+. ~/.daily-dev/target-codex.sh || exit 1
+ls -1 "$skills" 2>/dev/null
 ```
 
-**User-managed links:** an installed entry that is a symlink (`test -L ~/.agents/skills/<name>`) is the user's own link, for example to a fork of the skill, because copy mode installs only folders. Categorize it as **User-managed link** before rename detection and skip all flags for it. Never diff, merge, overwrite, migrate, or remove it: `git diff --no-index` compares the link rather than its content, so the skill would show as customized, and Merge or Overwrite would replace the link with a copy. List it in the summary so the user knows it was left alone.
+**User-managed links:** an installed entry that is a symlink (`test -L "$skills/<name>"`) is the user's own link, for example to a fork of the skill, because copy mode installs only folders. Categorize it as **User-managed link** before rename detection and skip all flags for it. Never diff, merge, overwrite, migrate, or remove it: `git diff --no-index` compares the link rather than its content, so the skill would show as customized, and Merge or Overwrite would replace the link with a copy. List it in the summary so the user knows it was left alone.
 
 **Detect skill renames** before flag computation. A skill rename is signaled when `git diff --name-status -M` reports an `R` status on a `SKILL.md` between two skill directories:
 
@@ -172,7 +182,7 @@ Build a map of `(old → new)` pairs. For names appearing as either side of a re
 
 | Sub-case | Detection | Default |
 |---|---|---|
-| **Renamed, clean** | `git diff --no-index --quiet -- "$HOME/.daily-dev/update-tmp/codex/skills/<old-name>" ~/.agents/skills/<old-name>` exits 0 | Auto-migrate in Phase 3 |
+| **Renamed, clean** | `git diff --no-index --quiet -- "$HOME/.daily-dev/update-tmp/codex/skills/<old-name>" "$skills/<old-name>"` exits 0 | Auto-migrate in Phase 3 |
 | **Renamed, customized** | same diff exits 1 | Ask user (Migrate / Skip / Exclude) |
 
 If git's rename detection threshold isn't met (e.g., the rename also rewrote `SKILL.md` substantially), the rename falls through to the standard matrix as Removed-upstream + New-upstream — data is still safe (Removed-upstream prompts on customized installs); the UX just doesn't recognize the rename.
@@ -183,8 +193,8 @@ For each remaining `<name>` (i.e., names not paired in the rename map), compute 
 |---|---|
 | `old_exists` | `git -C ~/.daily-dev/repo cat-file -e <lastUpdateHead>:codex/skills/<name>/SKILL.md 2>/dev/null` (exit 0 means exists) |
 | `new_exists` | `git -C ~/.daily-dev/repo cat-file -e <remote>/main:codex/skills/<name>/SKILL.md 2>/dev/null` (exit 0 means exists) |
-| `installed_exists` | `test -d ~/.agents/skills/<name>` |
-| `clean` | only when `old_exists` and `installed_exists` are both true: `git diff --no-index --quiet -- "$HOME/.daily-dev/update-tmp/codex/skills/<name>" ~/.agents/skills/<name>` (exit 0 → clean, exit 1 → customized) |
+| `installed_exists` | `test -d "$skills/<name>"` |
+| `clean` | only when `old_exists` and `installed_exists` are both true: `git diff --no-index --quiet -- "$HOME/.daily-dev/update-tmp/codex/skills/<name>" "$skills/<name>"` (exit 0 → clean, exit 1 → customized) |
 
 Use `git diff --no-index` rather than POSIX `diff -rq`. Git diff understands file modes (regular vs executable), symlinks, and gitlinks; POSIX diff misses mode and symlink target changes.
 
@@ -204,9 +214,11 @@ Combine the flags into one of these categories:
 
 When `old_exists` and `new_exists` are both true and the upstream content is identical between `<lastUpdateHead>` and `<remote>/main` for that skill, mark the entry as **No-op** regardless of the `clean` flag — the skill didn't actually change upstream.
 
+When `new_exists` and `installed_exists` are both true and the installed copy already equals the new upstream (`git diff --no-index --quiet -- "$HOME/.daily-dev/update-tmp/new/codex/skills/<name>" "$skills/<name>"` exits 0), mark the entry as **Already current**, before the other categories. This happens when a teammate committed the update to a repository whose install is tracked, and it needs no action.
+
 ### Step 2: Resolve
 
-For each category that requires user input, use `request_user_input`. Auto-handled categories (no prompt): **Modified, clean**, **Removed upstream, clean**, **Renamed, clean**, **New upstream**, **User-local**, **User-managed link**, **User-uninstalled**, **Already gone**, **No-op**.
+For each category that requires user input, use `request_user_input`. Auto-handled categories (no prompt): **Already current**, **Modified, clean**, **Removed upstream, clean**, **Renamed, clean**, **New upstream**, **User-local**, **User-managed link**, **User-uninstalled**, **Already gone**, **No-op**.
 
 **Modified, customized**
 
@@ -265,15 +277,16 @@ Options:
 Before proceeding to Phase 3, snapshot the entire installed directory of every skill where the user chose **Merge** (Modified-customized) or **Migrate** (Renamed-customized). The saved tree must include any customized files under `scripts/`, `references/`, `assets/`, or net-new paths the user added.
 
 ```bash
+. ~/.daily-dev/target-codex.sh || exit 1
 # For Modified-customized + Merge:
 saved="$HOME/.daily-dev/update-tmp/saved/<name>"
 mkdir -p "$(dirname "$saved")"
-cp -R ~/.agents/skills/<name>/ "$saved"
+cp -R "$skills/<name>/" "$saved"
 
 # For Renamed-customized + Migrate (key the snapshot under the NEW name so Phase 3 Step 3 finds it next to the fresh install):
 saved="$HOME/.daily-dev/update-tmp/saved/<new-name>"
 mkdir -p "$(dirname "$saved")"
-cp -R ~/.agents/skills/<old-name>/ "$saved"
+cp -R "$skills/<old-name>/" "$saved"
 ```
 
 ## Phase 3: Execution
@@ -293,20 +306,20 @@ For each skill in the audit matrix that is not excluded, execute the action dete
 
 | Category | Action |
 |---|---|
-| Modified, clean | `rm -rf ~/.agents/skills/<name>` then `cp -R ~/.daily-dev/repo/codex/skills/<name> ~/.agents/skills/<name>` |
-| Modified, customized + Merge | `rm -rf ~/.agents/skills/<name>` then `cp -R ~/.daily-dev/repo/codex/skills/<name> ~/.agents/skills/<name>` (Step 3 then re-applies the saved customizations) |
+| Modified, clean | `rm -rf "$skills/<name>"` then `cp -R ~/.daily-dev/repo/codex/skills/<name> "$skills/<name>"` |
+| Modified, customized + Merge | `rm -rf "$skills/<name>"` then `cp -R ~/.daily-dev/repo/codex/skills/<name> "$skills/<name>"` (Step 3 then re-applies the saved customizations) |
 | Modified, customized + Overwrite | same as Modified, clean |
 | Modified, customized + Skip | no action |
-| Removed upstream, clean | `rm -rf ~/.agents/skills/<name>`, warn the user |
-| Removed upstream, customized + Remove | `rm -rf ~/.agents/skills/<name>` |
+| Removed upstream, clean | `rm -rf "$skills/<name>"`, warn the user |
+| Removed upstream, customized + Remove | `rm -rf "$skills/<name>"` |
 | Removed upstream, customized + Keep | no action |
-| Collision + Overwrite | `rm -rf ~/.agents/skills/<name>` then `cp -R ~/.daily-dev/repo/codex/skills/<name> ~/.agents/skills/<name>` |
+| Collision + Overwrite | `rm -rf "$skills/<name>"` then `cp -R ~/.daily-dev/repo/codex/skills/<name> "$skills/<name>"` |
 | Collision + Keep | no action |
-| Renamed, clean | `rm -rf ~/.agents/skills/<old-name>` then `cp -R ~/.daily-dev/repo/codex/skills/<new-name> ~/.agents/skills/<new-name>` |
-| Renamed, customized + Migrate | `rm -rf ~/.agents/skills/<old-name>` then `cp -R ~/.daily-dev/repo/codex/skills/<new-name> ~/.agents/skills/<new-name>` (Step 3 then re-applies the saved customizations to the new path) |
+| Renamed, clean | `rm -rf "$skills/<old-name>"` then `cp -R ~/.daily-dev/repo/codex/skills/<new-name> "$skills/<new-name>"` |
+| Renamed, customized + Migrate | `rm -rf "$skills/<old-name>"` then `cp -R ~/.daily-dev/repo/codex/skills/<new-name> "$skills/<new-name>"` (Step 3 then re-applies the saved customizations to the new path) |
 | Renamed, customized + Skip | no action |
-| New upstream | `cp -R ~/.daily-dev/repo/codex/skills/<name> ~/.agents/skills/<name>` |
-| User-local, User-managed link, User-uninstalled, Already gone, No-op | no action |
+| New upstream | `cp -R ~/.daily-dev/repo/codex/skills/<name> "$skills/<name>"` |
+| Already current, User-local, User-managed link, User-uninstalled, Already gone, No-op | no action |
 
 ### Step 3: Merge Customized Skills
 
@@ -316,8 +329,8 @@ For each skill where the user chose **Merge** (Modified-customized) or **Migrate
 
    | User choice | Install path | Saved tree | Old upstream baseline |
    |---|---|---|---|
-   | Merge (Modified) | `~/.agents/skills/<name>/` | `$HOME/.daily-dev/update-tmp/saved/<name>/` | `$HOME/.daily-dev/update-tmp/codex/skills/<name>/` |
-   | Migrate (Renamed) | `~/.agents/skills/<new-name>/` | `$HOME/.daily-dev/update-tmp/saved/<new-name>/` | `$HOME/.daily-dev/update-tmp/codex/skills/<old-name>/` |
+   | Merge (Modified) | `"$skills/<name>/"` | `$HOME/.daily-dev/update-tmp/saved/<name>/` | `$HOME/.daily-dev/update-tmp/codex/skills/<name>/` |
+   | Migrate (Renamed) | `"$skills/<new-name>/"` | `$HOME/.daily-dev/update-tmp/saved/<new-name>/` | `$HOME/.daily-dev/update-tmp/codex/skills/<old-name>/` |
 
 2. Walk the saved customized tree. For each file path relative to the skill root:
    - **Present in saved, absent in fresh upstream** — net-new user file. Copy back to the install verbatim.
@@ -330,10 +343,10 @@ For each skill where the user chose **Merge** (Modified-customized) or **Migrate
 If `codex/ADDITIONS.md` changed since `codex.lastUpdateHead` (detected in Phase 1 Step 4):
 
 1. Read `codex/ADDITIONS.md` from `~/.daily-dev/repo/`.
-2. Determine which targets to sync. Setup writes ADDITIONS to two locations and either may be present:
+2. Determine which targets to sync. For a Repository install, the target is `$instr`, the one file `codex.instructions` names. For the User install, setup writes ADDITIONS to two locations and either may be present:
    - **User-global:** `~/.codex/AGENTS.md` (or the configured Codex global instruction file, if the user overrode the default).
    - **Project-local:** the repository root `AGENTS.md` of the project the user is working in.
-   For each location that exists, treat it as a sync target. Skip locations that don't exist (the user opted out at setup).
+   For each location that exists, treat it as a sync target. Skip locations that don't exist (the user opted out at setup). A file an earlier install target already synced in this run needs no second pass.
 3. For each target, for each `##` section in `codex/ADDITIONS.md`:
    - If no matching same-named section exists in the target → **new**
    - If a matching section exists but content differs → **changed**
@@ -362,24 +375,27 @@ Never overwrite unrelated user instructions.
 
 First refresh the settings resolver with the commands from [SETUP.md](SETUP.md) Step 1, "Install the Settings Resolver". Always run them, since every skill reads its settings through the resolver. A project copy in a repository's `.daily-dev/bin/` keeps the old version until `~/.daily-dev/bin/dd-config bin sync`, run in that repository, refreshes it. Until then, a skill that asks it for a newer key gets exit 1 and says Daily-Dev needs updating, and `bin status` there reports that the copies differ.
 
-Skip the rest of this step unless `codex.secretProtection.enabled` or `codex.taskContinuation.enabled` is `true` in `~/.daily-dev/config.json`. Every command below is safe to repeat: the copy overwrites the scripts, and hooks that are already registered are skipped.
+Skip the rest of this step unless `codex.secretProtection.enabled` or `codex.taskContinuation.enabled` is `true` in `$cfg`. Every command below is safe to repeat: the copy overwrites the scripts, and hooks that are already registered are skipped.
 
 1. Reinstall the hook scripts with the commands from [SETUP.md](SETUP.md) Step 7, item 1.
 2. If `codex.secretProtection.enabled` is `true`, re-register its hooks with the commands from SETUP.md Step 7, item 2.
 3. If `codex.taskContinuation.enabled` is `true`, re-register its hook with the commands from SETUP.md Step 8, item 2.
 
-If the update registered a new hook, or `/hooks` lists a Daily-Dev hook as modified, tell the user to trust it in `/hooks`; Codex skips it until then.
+If the update registered a new hook, or `/hooks` lists a Daily-Dev hook as modified, tell the user to trust it in `/hooks`; Codex skips it until then. In Repository scope, teammates trust the changed hook in their own Codex too.
 
 ### Step 6: Save State
 
 Write the new HEAD to `codex.lastUpdateHead`:
 
 ```bash
+. ~/.daily-dev/target-codex.sh || exit 1
 head=$(git -C ~/.daily-dev/repo rev-parse HEAD)
-jq --arg head "$head" '.codex.lastUpdateHead = $head' ~/.daily-dev/config.json > ~/.daily-dev/config.json.dd-tmp && mv ~/.daily-dev/config.json.dd-tmp ~/.daily-dev/config.json
+jq --arg head "$head" '.codex.lastUpdateHead = $head' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
 rm -rf "$HOME/.daily-dev/update-tmp"
 ```
 
 If Phase 2 added new exclusions, merge them into `codex.excludeSkills` via `apply_patch`.
 
-Report a summary of updated, skipped, removed, and merged skills.
+In Repository scope, changes to tracked files (`.codex/config.toml`, `.codex/hooks.json`, a tracked `AGENTS.md`, and the skills and scripts when `codex.skillsTracked` is `true`) show up in that repository: leave them uncommitted and tell the user to commit them.
+
+If another install target is left, go back to Phase 1 Step 2 for it. The pull in Phase 3 Step 1 has already run, so on later targets it changes nothing. Report a summary of updated, skipped, removed, and merged skills for each install target. After the last target, remove `~/.daily-dev/target-codex.sh`.

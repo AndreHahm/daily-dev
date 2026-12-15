@@ -129,10 +129,10 @@ def make_home(tmp):
 
 
 CLAUDE_INSTALL = [
-    'dd-secret-guard.sh" --arg c',
+    'dd-secret-guard.sh$hooktail" --arg c',
     ".claude.secretProtection = ((",
     "dd-security-baseline.json   # repeat",
-    'dd-task-continuation.sh" --arg r',
+    'dd-task-continuation.sh$hooktail" --arg r',
     ".claude.taskContinuation = {enabled: true}",
     ".claude.permissionPresets = ((",
     "dd-readonly.json   # repeat",
@@ -153,6 +153,7 @@ def test_claude(tmp):
     })
     other = {"repoMode": "clone", "oracle": {"chromeProfile": "Default"}, "codex": {"configVersion": 5}}
     save(c_path, {**other, "claude": {}})
+    target(home, "claude")
 
     trip, dev = preset(home, "dd-security-tripwires"), preset(home, "dd-dev-tools")
     for _ in range(2):  # the second pass proves the install is idempotent
@@ -229,6 +230,7 @@ def test_claude(tmp):
     save(os.path.join(mig, ".daily-dev/config.json"), {"claude": {
         "secretProtection": {"enabled": True, "presets": ["dd-security-baseline"], "managedDeny": []},
         "permissionPresets": {"presets": ["dd-readonly"], "managed": {"allow": [], "ask": [], "deny": []}}}})
+    target(mig, "claude")
     run("claude/UPDATE.md", "secretProtection.managedDeny[] | select", mig)
     run("claude/UPDATE.md", "permissionPresets.managed[$k] // [])[] | select", mig)
     s, c = load(os.path.join(mig, ".claude/settings.json")), load(os.path.join(mig, ".daily-dev/config.json"))
@@ -239,16 +241,87 @@ def test_claude(tmp):
     # A first install with no settings file yet.
     fresh = make_home(tmp)
     save(os.path.join(fresh, ".daily-dev/config.json"), {"claude": {}})
+    target(fresh, "claude")
     for marker in CLAUDE_INSTALL:
         run("claude/SETUP.md", marker, fresh)
     s = load(os.path.join(fresh, ".claude/settings.json"))
     check(len(commands(s.get("hooks", {}), "PreToolUse")) == 1, "claude fresh install: the guard should be registered once")
 
 
+def target(home, edition, root=None):
+    """Write the install target file through the shipped Install Target block, as setup does first."""
+    subst = {'scope=user; root=""': f'scope=repository; root="{root}"'} if root else None
+    run(f"{edition}/SETUP.md", f"t=~/.daily-dev/target-{edition}.sh", home, subst)
+
+
+def make_project(home):
+    """A git repository inside the scratch HOME, as a Repository-scope install target."""
+    root = os.path.join(home, "work", "my proj")  # a space, as real paths can have
+    os.makedirs(root)
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    subprocess.run(["git", "init", "-q", root], check=True, env=env)
+    return root
+
+
+def test_claude_repo(tmp):
+    """Repository scope: the same blocks, pointed at the repository, leave the user's files alone."""
+    home = make_home(tmp)
+    root = make_project(home)
+    rid = re.sub(r"[^A-Za-z0-9]", "-", root)
+    subst = None
+    repo = os.path.join(home, ".daily-dev/repo/claude")
+    shutil.copytree(os.path.join(ROOT, "claude/hooks"), os.path.join(repo, "hooks"))
+    for name in ("dd-help", "dd-config"):
+        shutil.copytree(os.path.join(ROOT, "claude/skills", name), os.path.join(repo, "skills", name))
+    user_s = os.path.join(home, ".claude/settings.json")
+    save(user_s, {"model": "opus"})
+    c_path = os.path.join(home, ".daily-dev/projects", rid + ".json")
+    save(c_path, {"claude": {"root": root, "excludeSkills": ["dd-config"]}})
+    target(home, "claude", root)
+    with open(os.path.join(home, ".daily-dev/target-claude.sh"), encoding="utf-8") as f:
+        check(f"cfg={os.path.join(home, '.daily-dev/projects', rid + '.json')}".replace(" ", "\\ ") in f.read(), "claude repo target: the target file should name the install record")
+
+    for _ in range(2):
+        run("claude/SETUP.md", "for skill in ~/.daily-dev/repo/claude/skills/*", home, subst)
+        run("claude/SETUP.md", 'cp ~/.daily-dev/repo/claude/hooks/dd-*.sh "$hooks/"', home, subst)
+        for marker in CLAUDE_INSTALL:
+            run("claude/SETUP.md", marker, home, subst)
+    check(os.path.isdir(os.path.join(root, ".claude/skills/dd-help")) and not os.path.exists(os.path.join(root, ".claude/skills/dd-config")),
+          "claude repo install: skills should land in the repository, minus excludeSkills")
+    check(not os.path.exists(os.path.join(home, ".claude/skills")), "claude repo install: no user-level skills folder should appear")
+    check(os.access(os.path.join(root, ".claude/hooks/dd-secret-guard.sh"), os.X_OK), "claude repo install: hook scripts should be copied into the repository")
+    check(load(user_s) == {"model": "opus"}, "claude repo install: the user's settings.json should be untouched")
+    s, c = load(os.path.join(root, ".claude/settings.json")), load(c_path)
+    prefix, tail = 'f="$CLAUDE_PROJECT_DIR"/.claude/hooks/', '; [ ! -x "$f" ] || exec "$f"'
+    hooks = s.get("hooks", {})
+    check_reg(hooks, "PreToolUse", prefix + "dd-secret-guard.sh" + tail, ["Bash"], "claude repo install")
+    check_reg(hooks, "Stop", prefix + "dd-task-continuation.sh" + tail, [""], "claude repo install")
+    check(c["claude"].get("secretProtection", {}).get("enabled") is True and c["claude"].get("root") == root,
+          "claude repo install: the install record should hold the features and the root")
+    # The registered command must resolve the way Claude Code runs it: through a shell, with CLAUDE_PROJECT_DIR set.
+    env = {"HOME": home, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "CLAUDE_PROJECT_DIR": root}
+    guard = prefix + "dd-secret-guard.sh" + tail
+    r = subprocess.run(["bash", "-c", guard], input='{"tool_input": {"command": "env"}}', capture_output=True, text=True, env=env)
+    check(r.returncode == 2, f"claude repo install: the registered guard command should run the guard and block a full env dump, got {r.returncode} {r.stderr.strip()}")
+    r = subprocess.run(["bash", "-c", guard], input="{}", capture_output=True, text=True, env={**env, "CLAUDE_PROJECT_DIR": os.path.join(home, "elsewhere")})
+    check(r.returncode == 0 and not r.stderr.strip(), f"claude repo install: the guard command should exit quietly where the script is missing, got {r.returncode} {r.stderr.strip()}")
+
+    run("claude/UPDATE.md", "secretProtection.managedDeny[] | select", home, subst)
+    run("claude/UPDATE.md", "lastUpdateHead = $head", home, subst)
+    check(re.fullmatch(r"[0-9a-f]{40}", load(c_path)["claude"].get("lastUpdateHead", "")) is not None, "claude repo update: lastUpdateHead should land in the install record")
+    check(not os.path.exists(os.path.join(home, ".daily-dev/config.json")), "claude repo update: no user-scope record should appear")
+
+    run("claude/SETUP.md", "startswith($p) | not", home, subst)
+    run("claude/SETUP.md", "def drop(k; managed)", home, subst)
+    s = load(os.path.join(root, ".claude/settings.json"))
+    check(not s.get("hooks") and not s.get("permissions", {}).get("deny"), "claude repo uninstall: no Daily-Dev hooks or rules should remain")
+    check(load(user_s) == {"model": "opus"}, "claude repo uninstall: the user's settings.json should be untouched")
+
+
 CODEX_INSTALL = [
-    'dd-secret-guard.sh" --arg c',
+    'dd-secret-guard.sh$hooktail" --arg c',
     ".codex.secretProtection = {enabled: true}",
-    "hooks/codex/dd-compact-reminder.sh",
+    '--arg r "$hookcmd/dd-compact-reminder.sh$hooktail"',
     ".codex.taskContinuation = {enabled: true}",
 ]
 
@@ -261,6 +334,7 @@ def test_codex(tmp):
     save(h_path, {"hooks": {"PreToolUse": [user_group]}})
     other = {"repoMode": "clone", "oracle": {"chromeProfile": "Default"}, "claude": {"configVersion": 5}}
     save(c_path, {**other, "codex": {}})
+    target(home, "codex")
 
     for _ in range(2):
         for marker in CODEX_INSTALL:
@@ -283,9 +357,86 @@ def test_codex(tmp):
 
     fresh = make_home(tmp)
     save(os.path.join(fresh, ".daily-dev/config.json"), {"codex": {}})
+    target(fresh, "codex")
     for marker in CODEX_INSTALL:
         run("codex/SETUP.md", marker, fresh)
     check(len(commands(load(os.path.join(fresh, ".codex/hooks.json")).get("hooks", {}), "PreToolUse")) == 2, "codex fresh install: guard and scrub should be registered once each")
+
+
+def tree(path):
+    """Every file under path with its bytes, and every folder, so a test can tell that nothing changed."""
+    out = {}
+    for d, dirs, files in os.walk(path):
+        out[d] = None
+        for f in files:
+            p = os.path.join(d, f)
+            with open(p, "rb") as fh:
+                out[p] = fh.read()
+    return out
+
+
+def test_codex_repo(tmp):
+    """Repository scope: the same blocks, pointed at the repository, leave the user's Codex files alone."""
+    home = make_home(tmp)
+    root = make_project(home)
+    rid = re.sub(r"[^A-Za-z0-9]", "-", root)
+    subst = None
+    repo = os.path.join(home, ".daily-dev/repo/codex")
+    shutil.copytree(os.path.join(ROOT, "codex/hooks"), os.path.join(repo, "hooks"))
+    for name in ("dd-help", "dd-config"):
+        shutil.copytree(os.path.join(ROOT, "codex/skills", name), os.path.join(repo, "skills", name))
+    user_group = {"matcher": "^Bash$", "hooks": [{"type": "command", "command": USER_HOOK}]}
+    save(os.path.join(home, ".codex/hooks.json"), {"hooks": {"PreToolUse": [user_group]}})
+    with open(os.path.join(home, ".codex/config.toml"), "w", encoding="utf-8") as f:
+        f.write('model = "gpt"\n')
+    user_trees = {d: tree(os.path.join(home, d)) for d in (".codex", ".agents", ".daily-dev/hooks")}
+    c_path = os.path.join(home, ".daily-dev/projects", rid + ".json")
+    save(c_path, {"claude": {"root": root}, "codex": {"root": root, "excludeSkills": ["dd-config"]}})
+    target(home, "codex", root)
+    with open(os.path.join(home, ".daily-dev/target-codex.sh"), encoding="utf-8") as f:
+        tf = f.read()
+    check(f"cfg={c_path}".replace(" ", "\\ ") in tf and f"instr={root}/AGENTS.md".replace(" ", "\\ ") in tf,
+          "codex repo target: the target file should name the install record and the repository's AGENTS.md")
+
+    for _ in range(2):  # the second pass proves the install is idempotent
+        run("codex/SETUP.md", "for skill in ~/.daily-dev/repo/codex/skills/*", home, subst)
+        run("codex/SETUP.md", 'cp ~/.daily-dev/repo/codex/hooks/dd-*.sh "$hooks/"', home, subst)
+        for marker in CODEX_INSTALL:
+            run("codex/SETUP.md", marker, home, subst)
+    check(os.path.isdir(os.path.join(root, ".agents/skills/dd-help")) and not os.path.exists(os.path.join(root, ".agents/skills/dd-config")),
+          "codex repo install: skills should land in the repository, minus excludeSkills")
+    check(os.access(os.path.join(root, ".codex/hooks/dd-secret-guard.sh"), os.X_OK), "codex repo install: hook scripts should be copied into the repository")
+    prefix, tail = 'f="$(git rev-parse --show-toplevel 2>/dev/null)"/.codex/hooks/', '; [ ! -x "$f" ] || exec "$f"'
+    h, c = load(os.path.join(root, ".codex/hooks.json")).get("hooks", {}), load(c_path)
+    for name in ("dd-secret-guard.sh", "dd-secret-scrub.sh"):
+        check_reg(h, "PreToolUse", prefix + name + tail, ["Bash"], "codex repo install")
+    check_reg(h, "SessionStart", prefix + "dd-compact-reminder.sh" + tail, ["compact"], "codex repo install")
+    check(c["codex"].get("secretProtection") == {"enabled": True} and c["codex"].get("taskContinuation") == {"enabled": True}
+          and c["codex"].get("root") == root, "codex repo install: the install record should hold the features and the root")
+    check(c.get("claude") == {"root": root}, "codex repo install: the Claude object sharing the record should survive")
+    # The registered command must resolve the way Codex runs it: through the user's shell, from wherever the session started.
+    sub = os.path.join(root, "src", "deep")
+    os.makedirs(sub)
+    genv = {"HOME": home, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
+    guard = prefix + "dd-secret-guard.sh" + tail
+    r = subprocess.run(["bash", "-lc", guard], input='{"tool_input": {"command": "env"}}', cwd=sub, capture_output=True, text=True, env=genv)
+    check(r.returncode == 2, f"codex repo install: the registered guard command should run the guard from a subdirectory and block a full env dump, got {r.returncode} {r.stderr.strip()}")
+    r = subprocess.run(["bash", "-lc", prefix + "dd-compact-reminder.sh" + tail], input="{}", cwd=sub, capture_output=True, text=True, env=genv)
+    check(r.returncode == 0 and r.stdout.strip(), f"codex repo install: the registered compact reminder should run from a subdirectory, got {r.returncode} {r.stderr.strip()}")
+    # A teammate's clone or a linked worktree without the scripts: the command exits quietly.
+    clone = os.path.join(home, "work", "other clone")
+    subprocess.run(["git", "init", "-q", clone], check=True, env=genv)
+    r = subprocess.run(["bash", "-lc", guard], input='{"tool_input": {"command": "env"}}', cwd=clone, capture_output=True, text=True, env=genv)
+    check(r.returncode == 0 and not r.stderr.strip(), f"codex repo install: the guard command should exit quietly where the script is missing, got {r.returncode} {r.stderr.strip()}")
+
+    run("codex/UPDATE.md", "lastUpdateHead = $head", home, subst)
+    check(re.fullmatch(r"[0-9a-f]{40}", load(c_path)["codex"].get("lastUpdateHead", "")) is not None, "codex repo update: lastUpdateHead should land in the install record")
+    check(not os.path.exists(os.path.join(home, ".daily-dev/config.json")), "codex repo update: no user-scope record should appear")
+
+    run("codex/SETUP.md", "startswith($p) | not", home, subst)
+    check(not load(os.path.join(root, ".codex/hooks.json")).get("hooks"), "codex repo uninstall: no Daily-Dev hooks should remain")
+    for d, before in user_trees.items():
+        check(tree(os.path.join(home, d)) == before, f"codex repo: nothing under ~/{d} should change")
 
 
 def test_resolver(tmp):
@@ -324,7 +475,9 @@ def main():
             return 1
     with tempfile.TemporaryDirectory() as tmp:
         test_claude(tmp)
+        test_claude_repo(tmp)
         test_codex(tmp)
+        test_codex_repo(tmp)
         test_resolver(tmp)
     for doc in DOCS:
         for b in blocks(doc):

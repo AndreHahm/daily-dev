@@ -40,5 +40,6 @@ Each skill is self-contained. Skills compose other skills to any depth via `/ski
 - `~/.daily-dev/repo/` — Local clone or fork of the daily-dev repo (skill source for install/update)
 - `~/.claude/skills/` — Installed Claude Code skills
 - `~/.daily-dev/hooks/claude/` — Installed hook scripts, registered in `~/.claude/settings.json` when the user enables secret protection or task continuation
+- `~/.daily-dev/projects/<id>.json` — One record per Repository-scope install (setup's "Install Scope"), with the same `claude`/`codex` objects as `~/.daily-dev/config.json` plus `root`. Such an install keeps its skills, hooks, and settings inside the repository (`.claude/` or `.agents/` and `.codex/`), and each edition has one scope per repository
 
 When working inside `claude/`, also see [`claude/CLAUDE.md`](claude/CLAUDE.md) for edition-specific rules.

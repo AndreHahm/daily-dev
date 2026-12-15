@@ -13,7 +13,7 @@ Optional: `$ARGUMENTS` holds the user's goal or question.
 
 ## Step 1: Read the Skill Catalog
 
-Read the live index rather than relying on memory: `~/.daily-dev/repo/claude/SKILL-INDEX.md` when it exists, otherwise the `description` lines of `~/.claude/skills/dd-*/SKILL.md`. Recommend only skills installed in `~/.claude/skills/`; for a skill listed in the index but not installed, name it and say it needs installing first (for an excluded skill, remove it from `claude.excludeSkills` in `~/.daily-dev/config.json` and run `/dd-update-daily-dev`).
+Read the live index rather than relying on memory: `~/.daily-dev/repo/claude/SKILL-INDEX.md` when it exists, otherwise the `description` lines of the installed `dd-*/SKILL.md` files, in `<root>/.claude/skills/` for a Repository install of the current repository (a file in `~/.daily-dev/projects/` whose `claude.root` is the repository's top level (`git rev-parse --show-toplevel`) or, in a linked worktree, its main checkout (the parent of `git rev-parse --path-format=absolute --git-common-dir`)) or in `~/.claude/skills/`. Recommend only skills installed in that folder; for a skill listed in the index but not installed, name it and say it needs installing first (for an excluded skill, remove it from `claude.excludeSkills` in that install's record, the Repository install's file or `~/.daily-dev/config.json`, and run `/dd-update-daily-dev`).
 
 ## Step 2: Read Where the Work Stands
 

@@ -13,7 +13,7 @@ Optional: the invocation input (the text after the skill name, from the user or 
 
 ## Step 1: Read the Skill Catalog
 
-Read the live index rather than relying on memory: `~/.daily-dev/repo/codex/SKILL-INDEX.md` when it exists, otherwise the `description` lines of `~/.agents/skills/dd-*/SKILL.md`. Recommend only skills installed in `~/.agents/skills/`; for a skill listed in the index but not installed, name it and say it needs installing first (for an excluded skill, remove it from `codex.excludeSkills` in `~/.daily-dev/config.json` and run `$dd-update-daily-dev`).
+Read the live index rather than relying on memory: `~/.daily-dev/repo/codex/SKILL-INDEX.md` when it exists, otherwise the `description` lines of the installed `dd-*/SKILL.md` files. They are in `<root>/.agents/skills/` for a Repository install of the current repository (a file in `~/.daily-dev/projects/` whose `codex.root` is its top level, `git rev-parse --show-toplevel`, or, in a linked worktree, its main checkout, the parent of `git rev-parse --path-format=absolute --git-common-dir`), otherwise in `~/.agents/skills/`. Recommend only skills installed there; for a skill listed in the index but not installed, name it and say it needs installing first (for an excluded skill, remove it from `codex.excludeSkills` in that install's record, the Repository install's file or `~/.daily-dev/config.json`, and run `$dd-update-daily-dev`).
 
 ## Step 2: Read Where the Work Stands
 

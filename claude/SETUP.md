@@ -50,9 +50,73 @@ git clone https://github.com/AndreHahm/daily-dev.git ~/.daily-dev/repo
 
 Same as clone, but the user has push access to origin.
 
+### Install Scope
+
+Use `AskUserQuestion` to ask where Daily-Dev's skills should load, explaining that the choice holds for this machine and, for Repository, for one repository:
+
+- **User** (Recommended): in every repository. Skills go to `~/.claude/skills`.
+- **Repository**: in one repository only. This suits a user who keeps another skill collection at user level and wants Daily-Dev's skills, settings, and hooks to stay inside one repository. Setup runs once per repository.
+
+For **Repository**, ask which repository (default: the one holding the current directory) and set `<root>` to its top level, `git -C <dir> rev-parse --show-toplevel`. If that fails, stop and say that Repository scope needs a git repository (`git init` first), because the settings resolver and the git-based skills need one.
+
+**One scope per edition.** Claude Code runs a personal skill over a project skill of the same name, so a user-level install would shadow a repository install. Before installing, look for an install in the other scope:
+
+- For Repository scope, a user-level install exists when `~/.daily-dev/config.json` has `claude.lastUpdateHead`, or when `~/.claude/skills/` holds a folder named like a skill in `~/.daily-dev/repo/claude/skills/`.
+- For User scope, a repository install exists for each file in `~/.daily-dev/projects/` that has a `claude` object.
+
+If one exists, say which and why it conflicts, then use `AskUserQuestion` with **Uninstall it first** (Recommended), which follows [Uninstall](#uninstall) for that install and then continues, and **Stop**.
+
+### Install Target
+
+The scope decides where every later step writes. Write it once to `~/.daily-dev/target-claude.sh`; every later command loads that file, so the commands run unchanged in either scope. For Repository scope, change the first line to `scope=repository; root="<root>"`, with the repository's absolute path inside the double quotes. Run the block again after Step 5 records `claude.instructions`, and at the start of an update or uninstall for each install it handles:
+
+```bash
+scope=user; root=""   # Repository scope: scope=repository; root="/absolute/path/to/repo"
+t=~/.daily-dev/target-claude.sh; mkdir -p ~/.daily-dev/projects
+if [ "$scope" = repository ]; then
+  root=$(git -C "$root" rev-parse --show-toplevel) || { echo "not a git repository: $root" >&2; exit 1; }
+  cfg=~/.daily-dev/projects/$(printf %s "$root" | tr -c 'A-Za-z0-9' '-').json
+  instr=$(jq -r '.claude.instructions // "CLAUDE.local.md"' "$cfg" 2>/dev/null) || instr=CLAUDE.local.md
+  ex=$(git -C "$root" rev-parse --path-format=absolute --git-path info/exclude)
+  printf '%s=%q\n' scope repository root "$root" cfg "$cfg" ex "$ex" \
+    skills "$root/.claude/skills" s "$root/.claude/settings.json" sl "$root/.claude/settings.local.json" \
+    hooks "$root/.claude/hooks" hookcmd 'f="$CLAUDE_PROJECT_DIR"/.claude/hooks' hooktail '; [ ! -x "$f" ] || exec "$f"' \
+    instr "$root/$instr" > "$t"
+else
+  printf '%s=%q\n' scope user root "" cfg "$HOME/.daily-dev/config.json" ex "" \
+    skills "$HOME/.claude/skills" s "$HOME/.claude/settings.json" sl "$HOME/.claude/settings.json" \
+    hooks "$HOME/.daily-dev/hooks/claude" hookcmd "$HOME/.daily-dev/hooks/claude" hooktail "" \
+    instr "$HOME/.claude/CLAUDE.md" > "$t"
+fi
+cat "$t"
+```
+
+The file sets these variables, which the later steps name:
+
+| Variable | What it holds | User scope | Repository scope |
+|---|---|---|---|
+| `skills` | Installed skills | `~/.claude/skills` | `<root>/.claude/skills` |
+| `s` | Shared settings: task tools, hooks, permission rules | `~/.claude/settings.json` | `<root>/.claude/settings.json` |
+| `sl` | Personal settings: skill permissions, status line | `~/.claude/settings.json` | `<root>/.claude/settings.local.json` |
+| `cfg` | Install record | `~/.daily-dev/config.json` | `~/.daily-dev/projects/<id>.json` |
+| `hooks` | Hook scripts | `~/.daily-dev/hooks/claude` | `<root>/.claude/hooks` |
+| `instr` | Instructions for the additions | `~/.claude/CLAUDE.md` | `<root>/` plus `claude.instructions` (default `CLAUDE.local.md`) |
+| `ex` | The repository's exclude file | none | `.git/info/exclude`, as `git rev-parse --git-path` names it |
+
+A registered hook command is `$hookcmd/<script>$hooktail`. In User scope that is the script's absolute path, `/home/<user>/.daily-dev/hooks/claude/<script>`. In Repository scope it is `f="$CLAUDE_PROJECT_DIR"/.claude/hooks/<script>; [ ! -x "$f" ] || exec "$f"`: Claude Code runs hook commands through a shell with `CLAUDE_PROJECT_DIR` set, so the registration in a tracked `settings.json` works for every teammate, and it exits quietly where the script is missing, as in a checkout whose scripts are kept out of git. Hooks and the other settings in `.claude/settings.json` load from the directory Claude Code starts in, with no fallback to parent directories, so tell the user to start Claude Code from `<root>`.
+
+`<id>` is the root path with every character other than a letter or digit replaced by `-`. The install record has the same `claude` object as `~/.daily-dev/config.json`, plus `claude.root`. The shared values (`repoMode`, `oracle`, `settings`) stay in `~/.daily-dev/config.json`.
+
+**Repository scope and git.** Daily-Dev is MIT-licensed, so the user may commit it with the repository. Use `AskUserQuestion` to ask whether to commit the installed skills and hook scripts, with **Keep them out of git** (Recommended) and **Commit them with the repository**. Record the answer as `claude.skillsTracked` (`false` or `true`) in `$cfg`. Then add the ignore lines, skipping lines already present, with `mkdir -p "$(dirname "$ex")"` first:
+
+- Always, in `$ex`: `/.claude/settings.local.json`, which holds personal settings.
+- To keep them out, also in `$ex`: `/.claude/skills/dd-*/` and `/.claude/hooks/dd-*.sh`. Excluded files exist only in the checkout that has them: the exclude file is shared by every worktree of the repository, but a linked worktree or a teammate's clone has no copies, so its skills are missing and its hooks do nothing until setup runs there too.
+
+`settings.json` holds the shared settings and is committed like any other project file. Setup and updates leave every change to a tracked file uncommitted (`settings.json`, a tracked `CLAUDE.md`, the `.gitignore`, and committed skills and scripts), and tell the user to commit them.
+
 ### Excluded Skills
 
-Read `~/.daily-dev/config.json` and check for a `claude.excludeSkills` array. If it exists, those skills should be excluded from installation. Example config:
+Read `$cfg` and check for a `claude.excludeSkills` array. If it exists, those skills should be excluded from installation. On a fresh install there is none yet: show the skill list from [`SKILL-INDEX.md`](SKILL-INDEX.md) and ask which skills to leave out, suggesting `dd-consult-oracle` off macOS. Write the answer to `claude.excludeSkills` in `$cfg` right away (creating the file with `{}` when it is missing), because the copy loop below reads it from there. Example config:
 
 ```json
 {
@@ -62,40 +126,41 @@ Read `~/.daily-dev/config.json` and check for a `claude.excludeSkills` array. If
 }
 ```
 
-For clone mode, add `dd-contribute-daily-dev` to `claude.excludeSkills` since it requires a fork or source access.
+For clone mode, add `dd-contribute-daily-dev` to `claude.excludeSkills` in `$cfg` since it requires a fork or source access.
 
 ### Copy Skills
 
-Copy each skill directory from the local repo to the global skills directory, skipping any skills in `claude.excludeSkills`:
+Copy each skill directory from the local repo to `$skills`, skipping any skills in `claude.excludeSkills`:
 
 The loop reads the exclusion list with `jq`. Check `jq --version` first; if it is missing, install it now (see the jq entry in Step 3), because without it the loop installs every skill.
 
 ```bash
-mkdir -p ~/.claude/skills
-exclude=$(jq -r '.claude.excludeSkills // [] | .[]' ~/.daily-dev/config.json 2>/dev/null)
+. ~/.daily-dev/target-claude.sh || exit 1
+mkdir -p "$skills"
+exclude=$(jq -r '.claude.excludeSkills // [] | .[]' "$cfg" 2>/dev/null)
 for skill in ~/.daily-dev/repo/claude/skills/*; do
   [ -d "$skill" ] || continue
   name=$(basename "$skill")
   echo "$exclude" | grep -qxF "$name" && continue
   # A link here is the user's own (or an earlier link-mode install); cp would write into its target.
-  [ -L ~/.claude/skills/"$name" ] && { echo "kept existing link: $name"; continue; }
-  cp -R "$skill" ~/.claude/skills/
+  [ -L "$skills/$name" ] && { echo "kept existing link: $name"; continue; }
+  cp -R "$skill" "$skills/"
 done
 ```
 
 Many skills depend on each other, so installing only a subset will leave gaps in pipelines like `/dd-finalize`.
 
-**Maintainers (fork or source mode):** to work on Daily-Dev itself, link the skills instead of copying them, so edits in `~/.daily-dev/repo` take effect in the next session without an update. Use `AskUserQuestion` to offer **Copy** (Recommended) and **Link**. For **Link**, first clear any copies from an earlier install (real folders only; the loop keeps existing links), because `ln` would otherwise create the link inside the existing folder: compare each copied skill with the repo (`diff -rq`), ask about any skill the user customized, and move the copies to the system trash. Then run the loop above with `ln -sfn "$skill" ~/.claude/skills/"$name"` in place of the `cp` line, and set `claude.linkSkills` to `true` in `~/.daily-dev/config.json` (Initialize Config below). Linked skills cannot carry local customizations apart from the repo's own working tree.
+**Maintainers (fork or source mode):** to work on Daily-Dev itself, link the skills instead of copying them, so edits in `~/.daily-dev/repo` take effect in the next session without an update. Use `AskUserQuestion` to offer **Copy** (Recommended) and **Link**. For **Link**, first clear any copies from an earlier install (real folders only; the loop keeps existing links), because `ln` would otherwise create the link inside the existing folder: compare each copied skill with the repo (`diff -rq`), ask about any skill the user customized, and move the copies to the system trash. Then run the loop above with `ln -sfn "$skill" "$skills/$name"` in place of the `cp` line, and set `claude.linkSkills` to `true` in `$cfg` (Initialize Config below). Linked skills cannot carry local customizations apart from the repo's own working tree. In Repository scope, offer **Link** only when the skills stay out of git, since a committed link points into one user's home.
 
-Verify installation by confirming the skill directories exist in `~/.claude/skills/`.
+Verify installation by confirming the skill directories exist in `$skills`.
 
 ### Allow Skills Outside Auto Mode
 
-Outside auto mode, Claude Code asks for permission the first time each skill is invoked, which interrupts nested pipelines such as `/dd-finalize`. Use `AskUserQuestion` to ask whether the user runs Claude Code in auto mode, with **No, add skill permissions** (Recommended) and **Yes, auto mode** as options. If not, add `Skill(<name>)` and `Skill(<name> *)` to `permissions.allow` in `~/.claude/settings.json` for each installed Daily-Dev skill, keeping every other entry unchanged.
+Outside auto mode, Claude Code asks for permission the first time each skill is invoked, which interrupts nested pipelines such as `/dd-finalize`. Use `AskUserQuestion` to ask whether the user runs Claude Code in auto mode, with **No, add skill permissions** (Recommended) and **Yes, auto mode** as options. If not, add `Skill(<name>)` and `Skill(<name> *)` to `permissions.allow` in `$sl` for each installed Daily-Dev skill, keeping every other entry unchanged.
 
 ### Enable Task Tools
 
-Daily-Dev workflow skills track their steps with `TaskCreate` and `TaskList`. Claude Code enables these tools by default only on Opus 4.7, Sonnet 4.6, Haiku 4.5, and earlier models, so newer models skip the task tracking that keeps nested pipelines on course. Set `CLAUDE_CODE_ENABLE_TODO_TOOLS` to `"1"` under `env` in `~/.claude/settings.json`, keeping every other entry unchanged:
+Daily-Dev workflow skills track their steps with `TaskCreate` and `TaskList`. Claude Code enables these tools by default only on Opus 4.7, Sonnet 4.6, Haiku 4.5, and earlier models, so newer models skip the task tracking that keeps nested pipelines on course. Set `CLAUDE_CODE_ENABLE_TODO_TOOLS` to `"1"` under `env` in `$s`, keeping every other entry unchanged:
 
 ```json
 {
@@ -105,22 +170,23 @@ Daily-Dev workflow skills track their steps with `TaskCreate` and `TaskList`. Cl
 }
 ```
 
-The setting takes effect in new sessions and is harmless on models that already have the tools.
+The setting takes effect in new sessions and is harmless on models that already have the tools. In Repository scope it reaches every teammate, and Claude Code applies a tracked `settings.json`'s `env` only once the folder is trusted, so say that the user may have to accept the trust prompt.
 
 ### Initialize Config
 
-Create or update `~/.daily-dev/config.json`:
+Create or update `$cfg`, and keep the shared values in `~/.daily-dev/config.json`:
 
 ```bash
-mkdir -p ~/.daily-dev
+mkdir -p ~/.daily-dev/projects
 ```
 
-Set:
+Set `repoMode` in `~/.daily-dev/config.json`, and the `claude` values in `$cfg`:
 - `repoMode` (top-level) to `"clone"`, `"fork"`, or `"source"` based on the user's choice
 - `claude.excludeSkills` to the exclusion list
 - `claude.linkSkills` to `true` if the user chose to link the skills
 - `claude.lastUpdateHead` to the current HEAD: `git -C ~/.daily-dev/repo rev-parse HEAD`
 - `claude.configVersion` to the highest version number in `~/.daily-dev/repo/claude/MIGRATION.md`
+- In Repository scope, also `claude.root` to `<root>` and `claude.skillsTracked` to the answer from Install Target. Step 5 adds `claude.instructions`.
 
 Preserve any existing config values (`repoMode`, `oracle`, `codex` if the Codex edition is also installed).
 
@@ -137,9 +203,24 @@ Example shape:
 }
 ```
 
+A Repository install record, `~/.daily-dev/projects/<id>.json`, holds only the `claude` object (and `codex` when that edition is installed there too):
+
+```json
+{
+  "claude": {
+    "root": "/path/to/repo",
+    "skillsTracked": false,
+    "instructions": "CLAUDE.local.md",
+    "excludeSkills": [],
+    "lastUpdateHead": "<HEAD>",
+    "configVersion": 9
+  }
+}
+```
+
 ### Install the Settings Resolver
 
-Skills read their settings through the resolver `dd-config`, which both editions share. It has two copies. Skills run the project copy in a repository's `.daily-dev/bin/`, so that they keep working in a sandbox that reaches only the repository; each worktree gets its own. Skills never run a project copy that git tracks. The user copy in `~/.daily-dev/bin/` only restores the project copy: a skill that finds no project copy runs `~/.daily-dev/bin/dd-config bin sync`, which checks the user copy against its `SHA256SUMS` and copies it into the repository. Install the user copy, its schema, and its checksums; the copy is safe to repeat:
+Skills read their settings through the resolver `dd-config`, which both editions share. It has two copies. Skills run the project copy in a repository's `.daily-dev/bin/`, so that they keep working in a sandbox that reaches only the repository; each worktree gets its own. Skills never run a project copy that git tracks. The user copy in `~/.daily-dev/bin/` only restores the project copy: a skill that finds no project copy runs `~/.daily-dev/bin/dd-config bin sync`, which checks the user copy against its `SHA256SUMS` and copies it into the repository. This step creates the user copy in `~/.daily-dev/bin/` from the clone's `~/.daily-dev/repo/config/`, which holds `dd-config`, its schema `config.schema.json`, and `SHA256SUMS`. Both scopes use the same user copy. The copy is safe to repeat:
 
 ```bash
 mkdir -p ~/.daily-dev/bin
@@ -171,11 +252,13 @@ grep -qxF '.daily-dev/' ~/.config/git/ignore 2>/dev/null || echo '.daily-dev/' >
 
 Do not set `core.excludesfile` — the XDG path works automatically without it.
 
+**Repository scope:** leave the global gitignore alone. If git already tracks files under `<root>/.daily-dev/` (`git -C "$root" ls-files .daily-dev` prints a path), the team's `.gitignore` decides what stays out, and `/dd-check-daily-dev` checks that it ignores what must: say so and leave it. Otherwise, when `claude.skillsTracked` is `true`, append `/.daily-dev/` to `<root>/.gitignore`, so that teammates who get the committed install ignore it too (their handoffs and retro ledger can hold personal data); when it is `false`, append it to `$ex`.
+
 ## Step 3: Install Prerequisites
 
 ### jq (Required)
 
-The install, setup, and update commands read and write `~/.daily-dev/config.json` with `jq`. Without it, the install loop cannot read `excludeSkills` and silently installs every skill.
+The install, setup, and update commands read and write the shared `~/.daily-dev/config.json` and the install's record `$cfg` (the same file in User scope, a file in `~/.daily-dev/projects/` in Repository scope) with `jq`. Without it, the install loop cannot read `excludeSkills` from `$cfg` and silently installs every skill.
 
 Install it from your package manager (for example `brew install jq` or `sudo apt install jq`). Verify: `jq --version`.
 
@@ -211,11 +294,13 @@ Use `AskUserQuestion` to ask whether the user wants to install agent-browser for
 npx skills add https://github.com/vercel-labs/agent-browser --skill agent-browser --agent claude-code -y -g
 ```
 
+In Repository scope, run the command from `<root>` with `-p` in place of `-g`, so the skill lands in the repository rather than at user level. It also writes a `skills-lock.json` there (`skills` 1.11.0, checked 2026-12-15). When the Daily-Dev skills stay out of git, add the paths the command created (`git -C <root> status --short` lists them) to the repository's exclude file too.
+
 ## Step 4: Configure Context Tracking
 
 Daily-Dev workflows like `/dd-finalize` consume significant context. Knowing how much context is left prevents unexpected compaction mid-workflow.
 
-Add this to `~/.claude/settings.json`:
+Add this to `$sl`:
 
 ```json
 {
@@ -232,13 +317,15 @@ The user should now see something like `92% context left` at the bottom of the C
 
 ## Step 5: Add CLAUDE.md Additions
 
-Read [`ADDITIONS.md`](ADDITIONS.md) from `~/.daily-dev/repo/claude/` and add each `##` section to `~/.claude/CLAUDE.md` as a `#` section. Create the file if it doesn't exist.
+In Repository scope, first use `AskUserQuestion` to ask where the additions go, with **`CLAUDE.local.md`** (Recommended), personal and kept out of git, and **`CLAUDE.md`**, tracked and shared with the team. Record the file name as `claude.instructions` in `$cfg`, then run the Install Target block again so that `instr` names it. For `CLAUDE.local.md`, append `/CLAUDE.local.md` to `$ex`, since Claude Code does not ignore it on its own.
+
+Read [`ADDITIONS.md`](ADDITIONS.md) from `~/.daily-dev/repo/claude/` and add each `##` section to `$instr` as a `#` section. Create the file if it doesn't exist.
 
 These additions are kept in sync by `/dd-update-daily-dev` for future updates.
 
 ## Step 6: Secret Protection
 
-Optional hooks and permission rules that keep the agent from reading, printing, or changing credentials. Everything is written to user-level files, so it covers every project.
+Optional hooks and permission rules that keep the agent from reading, printing, or changing credentials. They are written to the install target's shared settings `$s`: in User scope they cover every project, in Repository scope that repository and every teammate who works in it.
 
 - `dd-secret-guard.sh` (`PreToolUse`, shell): blocks full environment dumps, printing secret-looking variables, reading process environments, and HTTP requests with a secret variable in a header.
 - `dd-secret-scrub.sh` (`PostToolUse`, shell and MCP tools): replaces known token formats, private keys, and secret-looking `KEY=value` lines and JSON fields with `[REDACTED]` in tool output before the agent reads it.
@@ -247,29 +334,30 @@ Optional hooks and permission rules that keep the agent from reading, printing, 
 
 Before asking, tell the user the trade-offs: deny rules have no exceptions, so `.env.example` is blocked along with real `.env` files; shell rules match command text only, so they are a convenience rather than a security boundary; and the scrubber cannot redact secrets it does not recognize.
 
-Use `AskUserQuestion` to ask which parts to enable, with **Hooks and baseline rules** (Recommended), **Hooks only**, and **Skip** as options. If the user chose the baseline rules, ask separately whether to add the tripwires, with **No** (Recommended) and **Yes** as options. If the user skips, set `claude.secretProtection` to `{"enabled": false}` in `~/.daily-dev/config.json` and continue with the next step.
+Use `AskUserQuestion` to ask which parts to enable, with **Hooks and baseline rules** (Recommended), **Hooks only**, and **Skip** as options. If the user chose the baseline rules, ask separately whether to add the tripwires, with **No** (Recommended) and **Yes** as options. If the user skips, set `claude.secretProtection` to `{"enabled": false}` in `$cfg` and continue with the next step.
 
 1. Install the hook scripts. Updates overwrite them, so local edits are not kept:
 
    ```bash
-   mkdir -p ~/.daily-dev/hooks/claude
-   cp ~/.daily-dev/repo/claude/hooks/dd-*.sh ~/.daily-dev/hooks/claude/
-   chmod +x ~/.daily-dev/hooks/claude/dd-*.sh
+   . ~/.daily-dev/target-claude.sh || exit 1
+   mkdir -p "$hooks"
+   cp ~/.daily-dev/repo/claude/hooks/dd-*.sh "$hooks/"
+   chmod +x "$hooks"/dd-*.sh
    ```
 
-2. Register the hooks in `~/.claude/settings.json`, skipping any that are already registered:
+2. Register the hooks in `$s`, skipping any that are already registered:
 
    ```bash
-   s=~/.claude/settings.json; [ -f "$s" ] || echo '{}' > "$s"
-   jq --arg g "$HOME/.daily-dev/hooks/claude/dd-secret-guard.sh" --arg c "$HOME/.daily-dev/hooks/claude/dd-secret-scrub.sh" '
+   . ~/.daily-dev/target-claude.sh || exit 1; mkdir -p "$(dirname "$s")"; [ -f "$s" ] || echo '{}' > "$s"
+   jq --arg g "$hookcmd/dd-secret-guard.sh$hooktail" --arg c "$hookcmd/dd-secret-scrub.sh$hooktail" '
      def add(ev; m; cmd): .hooks[ev] = ((.hooks[ev] // []) | if any(.[]; any(.hooks[]?; .command == cmd)) then . else . + [{matcher: m, hooks: [{type: "command", command: cmd, timeout: 10}]}] end);
      add("PreToolUse"; "Bash"; $g) | add("PostToolUse"; "Bash|mcp__.*"; $c)' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
    ```
 
-3. Record the choice in `~/.daily-dev/config.json`, keeping any presets and managed rules from an earlier run:
+3. Record the choice in `$cfg`, keeping any presets and managed rules from an earlier run:
 
    ```bash
-   cfg=~/.daily-dev/config.json
+   . ~/.daily-dev/target-claude.sh || exit 1
    jq '.claude.secretProtection = ((.claude.secretProtection // {}) | .enabled = true | .presets //= [] | .managedDeny //= [])' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
    ```
 
@@ -277,7 +365,7 @@ Use `AskUserQuestion` to ask which parts to enable, with **Hooks and baseline ru
 
    ```bash
    preset=~/.daily-dev/repo/claude/presets/dd-security-baseline.json   # repeat for each enabled preset
-   s=~/.claude/settings.json; cfg=~/.daily-dev/config.json
+   . ~/.daily-dev/target-claude.sh || exit 1
    new=$(jq -c --slurpfile p "$preset" '(.permissions.deny // []) as $have | [$p[0].deny[] | select(. as $r | $have | index($r) | not)]' "$s")
    jq --argjson n "$new" '.permissions.deny = ((.permissions.deny // []) + $n)' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
    jq --argjson n "$new" --arg name "$(jq -r .name "$preset")" '
@@ -296,14 +384,14 @@ Two optional hooks that keep multi-step workflows going. Both rely on the task t
 
 The hooks read the task files Claude Code keeps under `~/.claude/tasks/`. That layout is not a documented interface, so the hooks do nothing if it changes. A session with leftover tasks the user no longer cares about gets one extra reminder per turn until they are completed or deleted.
 
-Use `AskUserQuestion` to ask whether to enable them, with **Enable** (Recommended) and **Skip** as options. If the user skips, set `claude.taskContinuation` to `{"enabled": false}` in `~/.daily-dev/config.json` and continue with the next step.
+Use `AskUserQuestion` to ask whether to enable them, with **Enable** (Recommended) and **Skip** as options. If the user skips, set `claude.taskContinuation` to `{"enabled": false}` in `$cfg` and continue with the next step.
 
 1. Install the hook scripts with the commands from Step 6, item 1.
-2. Register the hooks in `~/.claude/settings.json`, skipping any that are already registered:
+2. Register the hooks in `$s`, skipping any that are already registered:
 
    ```bash
-   s=~/.claude/settings.json; [ -f "$s" ] || echo '{}' > "$s"
-   jq --arg t "$HOME/.daily-dev/hooks/claude/dd-task-continuation.sh" --arg r "$HOME/.daily-dev/hooks/claude/dd-compact-reminder.sh" '
+   . ~/.daily-dev/target-claude.sh || exit 1; mkdir -p "$(dirname "$s")"; [ -f "$s" ] || echo '{}' > "$s"
+   jq --arg t "$hookcmd/dd-task-continuation.sh$hooktail" --arg r "$hookcmd/dd-compact-reminder.sh$hooktail" '
      def add(ev; group; cmd): .hooks[ev] = ((.hooks[ev] // []) | if any(.[]; any(.hooks[]?; .command == cmd)) then . else . + [group + {hooks: [{type: "command", command: cmd, timeout: 10}]}] end);
      add("Stop"; {}; $t) | add("SessionStart"; {matcher: "compact"}; $r)' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
    ```
@@ -311,7 +399,7 @@ Use `AskUserQuestion` to ask whether to enable them, with **Enable** (Recommende
 3. Record the choice:
 
    ```bash
-   cfg=~/.daily-dev/config.json
+   . ~/.daily-dev/target-claude.sh || exit 1
    jq '.claude.taskContinuation = {enabled: true}' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
    ```
 
@@ -319,27 +407,27 @@ Use `AskUserQuestion` to ask whether to enable them, with **Enable** (Recommende
 
 ## Step 8: Permission Presets
 
-Optional permission rules that cut down on prompts for routine commands outside auto mode. They are written to `~/.claude/settings.json`, so they apply to every project.
+Optional permission rules that cut down on prompts for routine commands outside auto mode. They are written to `$s`, so in User scope they apply to every project and in Repository scope to that repository and its teammates.
 
 - [`presets/dd-readonly.json`](presets/dd-readonly.json): allows read-only git inspection (`status`, `log`, `diff`, `show`, branch listing), `ls`, and `pwd`; asks before git commands that write an output file (`--output`), force-pushing, `git reset --hard`, and `git clean`.
 - [`presets/dd-dev-tools.json`](presets/dd-dev-tools.json): allows test, lint, format, and type-check commands (`npm test`, `pnpm test`, `cargo test`/`check`/`clippy`/`fmt`, `pytest`, `ruff`, `mypy`); asks before `npm run`, `pnpm run`, `make`, and package installs.
 
 Allowed test commands run project code without a prompt, so only enable `dd-dev-tools` for projects whose tests you trust. Deny rules, including the secret protection rules from Step 6, still take precedence over these allow rules. Codex has no equivalent: its exec-policy `allow` rules would also run the command outside the sandbox, and Codex already runs sandboxed commands without prompting.
 
-Use `AskUserQuestion` to ask which presets to enable, with **Read-only only** (Recommended), **Read-only and dev tools**, and **Skip** as options. If the user skips, set `claude.permissionPresets` to `{"presets": []}` in `~/.daily-dev/config.json` and continue with the next step.
+Use `AskUserQuestion` to ask which presets to enable, with **Read-only only** (Recommended), **Read-only and dev tools**, and **Skip** as options. If the user skips, set `claude.permissionPresets` to `{"presets": []}` in `$cfg` and continue with the next step.
 
 1. Record the choice, keeping presets and managed rules from an earlier run:
 
    ```bash
-   cfg=~/.daily-dev/config.json
+   . ~/.daily-dev/target-claude.sh || exit 1
    jq '.claude.permissionPresets = ((.claude.permissionPresets // {}) | .presets //= [] | .managed //= {allow: [], ask: [], deny: []})' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
    ```
 
-2. For each chosen preset, add its rules to `~/.claude/settings.json`. Only the rules Daily-Dev added are recorded as managed, so rules the user already had stay theirs:
+2. For each chosen preset, add its rules to `$s`. Only the rules Daily-Dev added are recorded as managed, so rules the user already had stay theirs:
 
    ```bash
    preset=~/.daily-dev/repo/claude/presets/dd-readonly.json   # repeat for each chosen preset
-   s=~/.claude/settings.json; cfg=~/.daily-dev/config.json; [ -f "$s" ] || echo '{}' > "$s"
+   . ~/.daily-dev/target-claude.sh || exit 1; mkdir -p "$(dirname "$s")"; [ -f "$s" ] || echo '{}' > "$s"
    for kind in allow ask deny; do
      new=$(jq -c --slurpfile p "$preset" --arg k "$kind" '(.permissions[$k] // []) as $have | [($p[0][$k] // [])[] | select(. as $r | $have | index($r) | not)]' "$s")
      jq --argjson n "$new" --arg k "$kind" '.permissions[$k] = ((.permissions[$k] // []) + $n)' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
@@ -390,26 +478,30 @@ Present the user with a summary of how to get started:
 
 Remove the Claude edition of Daily-Dev when the user asks for it. This is not part of setup's task list. Confirm the plan with `AskUserQuestion` before removing anything, and prefer the system trash (`gio trash` on Linux, `trash` on macOS where installed) over `rm -rf` so mistakes can be undone. Never touch the `.daily-dev/` folders inside the user's projects; they hold the user's plans and notes.
 
-1. **Skills:** for each name in `~/.daily-dev/repo/claude/skills/`, remove `~/.claude/skills/<name>` (a folder, or a link that points into `~/.daily-dev/repo/claude/skills/`; leave a link that points elsewhere, since it is the user's own). Before removing a copied folder, compare it with the repo (`diff -rq`) and ask about any skill the user customized.
-2. **Hooks:** remove every hook registration that points into `~/.daily-dev/hooks/claude/`, dropping groups and events that end up empty, then remove that folder:
+Uninstall removes one install at a time. The User install is recorded in `~/.daily-dev/config.json`, and each Repository install in a file in `~/.daily-dev/projects/` that has a `claude` object. Ask which to remove when there are several, and run the [Install Target](#install-target) block for it. Removals from tracked files (`settings.json`, a tracked `CLAUDE.md`, committed skills and scripts) show up as changes in the repository: leave them uncommitted and tell the user to commit them.
+
+1. **Skills:** for each name in `~/.daily-dev/repo/claude/skills/`, remove `"$skills/<name>"` (a folder, or a link that points into `~/.daily-dev/repo/claude/skills/`; leave a link that points elsewhere, since it is the user's own). Before removing a copied folder, compare it with the repo (`diff -rq`) and ask about any skill the user customized.
+2. **Hooks:** remove every hook registration that starts with `$hookcmd/`, dropping groups and events that end up empty, then remove the Daily-Dev scripts in `$hooks` (`dd-*.sh`) and the folder if it is empty:
 
    ```bash
-   s=~/.claude/settings.json
-   jq --arg p "$HOME/.daily-dev/hooks/claude/" 'if .hooks then .hooks |= (map_values(map(.hooks |= map(select((.command // "") | startswith($p) | not))) | map(select(.hooks | length > 0))) | with_entries(select(.value | length > 0))) else . end' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
+   . ~/.daily-dev/target-claude.sh || exit 1
+   jq --arg p "$hookcmd/" 'if .hooks then .hooks |= (map_values(map(.hooks |= map(select((.command // "") | startswith($p) | not))) | map(select(.hooks | length > 0))) | with_entries(select(.value | length > 0))) else . end' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
    ```
 
 3. **Managed permission rules:** remove the rules Daily-Dev recorded as managed, and only those:
 
    ```bash
-   s=~/.claude/settings.json; cfg=~/.daily-dev/config.json
+   . ~/.daily-dev/target-claude.sh || exit 1
    jq --slurpfile c "$cfg" '
      ($c[0].claude.secretProtection.managedDeny // []) as $sd | ($c[0].claude.permissionPresets.managed // {}) as $pm
      | def drop(k; managed): if .permissions[k] then .permissions[k] |= map(select(. as $r | managed | index($r) | not)) else . end;
      drop("deny"; $sd + ($pm.deny // [])) | drop("allow"; $pm.allow // []) | drop("ask"; $pm.ask // [])' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
    ```
 
-4. **Instructions:** remove the `~/.claude/CLAUDE.md` sections whose headings match the `##` sections of `~/.daily-dev/repo/claude/ADDITIONS.md`, after showing them to the user.
-5. **Shared settings:** ask before removing `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` and the `Skill(dd-...)` entries in `permissions.allow`; other tools may rely on the first.
-6. **Daily-Dev home:** if `~/.daily-dev/config.json` still has a `codex` object, the Codex edition is installed: remove only the `claude` object from the config, and keep `~/.daily-dev/bin` and the `settings` object, which both editions share. Otherwise ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups).
-7. Tell the user what was removed, and that the `.daily-dev` entry in the global gitignore was left in place because project folders may still exist.
+4. **Instructions:** remove the `$instr` sections whose headings match the `##` sections of `~/.daily-dev/repo/claude/ADDITIONS.md`, after showing them to the user.
+5. **Shared settings:** ask before removing `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` from `$s` and the `Skill(dd-...)` entries in `permissions.allow` of `$sl`; other tools may rely on the first.
+6. **Install record:** for a Repository install, remove the `claude` object from `$cfg`, and the file once it holds nothing else, then remove `/.claude/skills/dd-*/` and `/.claude/hooks/dd-*.sh` from `$ex`, unless another install record in `~/.daily-dev/projects/` belongs to a worktree of the same repository (the exclude file is shared). Keep `/.daily-dev/`, `/.claude/settings.local.json`, and `/CLAUDE.local.md`, because those files stay behind and can hold personal data. For the User install, remove the `claude` object from `~/.daily-dev/config.json`.
+7. **Daily-Dev home:** keep `~/.daily-dev` while another install remains: a `claude` or `codex` object in `~/.daily-dev/config.json`, or any file in `~/.daily-dev/projects/`. Both editions share `~/.daily-dev/bin`, the clone, and the `settings` object. When no install remains, ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups).
+8. Tell the user what was removed, and that the `.daily-dev` entry in the global gitignore, or in the repository's exclude file or `.gitignore`, was left in place because project folders may still exist. In Repository scope, also name what setup's companion step may have added there (the agent-browser skill and `skills-lock.json`), which Uninstall leaves alone.
+9. Remove `~/.daily-dev/target-claude.sh`.
 

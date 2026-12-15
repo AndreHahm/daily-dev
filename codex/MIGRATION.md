@@ -2,7 +2,9 @@
 
 Versioned breaking change migrations for the Codex edition of Daily-Dev.
 
-Migrations run in ascending order during the Codex `$dd-update-daily-dev` flow. After all applicable migrations complete, `codex.configVersion` in `~/.daily-dev/config.json` is set to the highest migration version.
+Migrations run in ascending order during the Codex `$dd-update-daily-dev` flow, for each install target whose `codex.configVersion` is below the migration's version number. After all applicable migrations complete, that target's `codex.configVersion` is set to the highest migration version.
+
+Each install target (see [SETUP.md](SETUP.md) Step 1, "Install Scope") keeps its own `codex.configVersion`: the User install in `~/.daily-dev/config.json`, a Repository install in its file in `~/.daily-dev/projects/`. A migration applies to User scope only unless it says otherwise, since Versions 1 to 5 edit user-level files and predate Repository scope; a Repository install starts at the current version. A new migration names the scopes it applies to and, for Repository scope, uses the files from SETUP.md's "Install Target" table.
 
 ## Version 1: Initial Codex Edition
 
