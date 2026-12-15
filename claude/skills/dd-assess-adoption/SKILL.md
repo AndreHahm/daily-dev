@@ -27,7 +27,7 @@ Look up what you can verify instead of asking. Only when the candidate itself is
 
 ## Step 2: Gather the Evidence
 
-Make a scratch directory outside the repository (`mktemp -d`). Launch the scouts as Agent tool calls (`model: "opus"`, no `subagent_type`, do not set `run_in_background`) in one message so they run at once: two calls at Tier 1, three at Tiers 2 and 3.
+Make a scratch directory outside the repository (`mktemp -d "${TMPDIR:-/tmp}/daily-dev-assess-adoption.XXXXXX"`). Launch the scouts as Agent tool calls (`model: "opus"`, no `subagent_type`, do not set `run_in_background`) in one message so they run at once: two calls at Tier 1, three at Tiers 2 and 3.
 
 | Tier | Scouts |
 |---|---|
