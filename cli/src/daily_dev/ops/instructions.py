@@ -6,9 +6,12 @@ its question was answered ``replace``, after showing the difference.
 
 import difflib
 import re
+import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from daily_dev.core import files as core_files
 from daily_dev.core import gitops
 from daily_dev.core.result import Action, UsageProblem
 from daily_dev.ops.base import Context
@@ -125,3 +128,73 @@ def plan(ctx: Context) -> None:
             result += render(section)
             ctx.ws.change(path, section.title, Action.added)
         ctx.ws.write_text(path, result, root=root)
+
+
+def strip(text: str, titles: set[str]) -> str:
+    """``text`` without the ``#`` sections named in ``titles``, outside fences; other lines stay as they are."""
+    out: list[str] = []
+    fenced = skipping = False
+    for line in text.splitlines(keepends=True):
+        if FENCE.match(line):
+            fenced = not fenced
+        elif not fenced and line.startswith("# "):
+            skipping = line[2:].strip() in titles
+        if not skipping:
+            out.append(line)
+    result = "".join(out).rstrip("\n")
+    return result + "\n" if result.strip() else ""
+
+
+def removable(ctx: Context) -> list[tuple[Path, Path | None, list[Section], list[str]]]:
+    """Each instructions file with Daily-Dev sections: its root, the sections, and the titles the user edited.
+
+    Codex in User scope may also have written a repository's own file, which install recorded.
+    """
+    target = ctx.target.instructions
+    candidates = [(target, ctx.root_for(target))]
+    for name in recorded(ctx):
+        path = Path(name)
+        if path != target:
+            candidates.append((path, gitops.toplevel(path.parent) if path.parent.is_dir() else None))
+    sections = {s.title: s for s in additions(ctx.source("ADDITIONS.md"))}
+    out = []
+    for path, root in dict.fromkeys(candidates):
+        found = [(title, body) for title, body in _existing(ctx, path) if title in sections]
+        if found:
+            edited = [title for title, body in found if body.strip() != sections[title].body.strip()]
+            out.append((path, root, [sections[title] for title, _ in found], edited))
+    return out
+
+
+def remove(ctx: Context) -> None:
+    """Remove the sections whose headings match ADDITIONS.md (D6), once the user agreed after seeing them."""
+    found = removable(ctx)
+    if found and ctx.answer("removeSections") != "remove":
+        ctx.ws.warnings.append("kept the instruction sections: " + ", ".join(str(path) for path, *_ in found))
+        return
+    for path, root, sections, _ in found:
+        text = strip(ctx.ws.read_text(path) or "", {s.title for s in sections})
+        for section in sections:
+            ctx.ws.change(path, section.title, Action.removed)
+        if text:
+            ctx.ws.act(_trash_copy(path, ctx.home))  # the removed text stays recoverable
+            ctx.ws.write_text(path, text, root=root)
+        else:
+            ctx.ws.remove(path, root=root)
+
+
+def _trash_copy(path: Path, home: Path) -> Callable[[], None]:
+    def copy() -> None:
+        folder = core_files.temp_dir("instructions")
+        shutil.copy2(path, folder / path.name)
+        core_files.trash(folder / path.name, home=home)
+        folder.rmdir()
+
+    return copy
+
+
+def recorded(ctx: Context) -> list[str]:
+    """The instruction files install recorded besides the edition's own one."""
+    obj = (ctx.ws.read_json(ctx.target.record) or {}).get(ctx.edition.name)
+    value = obj.get("instructionsFiles") if isinstance(obj, dict) else None
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []

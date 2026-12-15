@@ -203,3 +203,26 @@ def remove_table(doc: TOMLDocument, parents: Sequence[str], name: str) -> bool:
         if grand is not None:
             del grand[parents[-1]]
     return True
+
+
+def remove_key(doc: TOMLDocument, keys: Sequence[str]) -> bool:
+    """Remove one key, then each table it leaves empty; return whether the document changed."""
+    *parents, leaf = keys
+    try:
+        node = _parent(doc, parents, create=False)
+    except TypeError:
+        return False
+    if node is None or leaf not in node:
+        return False
+    del node[leaf]
+    for depth in range(len(parents), 0, -1):
+        table = _parent(doc, parents[:depth], create=False)
+        if table is None or list(table) or _comments(table):
+            break  # a table that still holds a key or the user's comment stays
+        remove_table(doc, parents[: depth - 1], parents[depth - 1])
+    return True
+
+
+def _comments(table: Any) -> bool:
+    body = _container(table)
+    return body is not None and any(isinstance(item, Comment) for _, item in body.body)

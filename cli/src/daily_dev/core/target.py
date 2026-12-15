@@ -153,15 +153,19 @@ def resolve(edition: Edition, scope: Scope, root: Path | None = None, *, home: P
     )
 
 
-def installs(home: Path | None = None) -> list[InstallTarget]:
-    """Every install from the records, without asking git: the User installs first, then each repository's."""
+def installs(home: Path | None = None, *, partial: bool = False) -> list[InstallTarget]:
+    """Every install from the records, without asking git: the User installs first, then each repository's.
+
+    A User install counts once it is complete (``lastUpdateHead``); with ``partial``, so does one an interrupted
+    install left behind, which uninstall still removes.
+    """
     home = home or Path.home()
     found = []
     config = daily_dev_home(home) / "config.json"
     shared = _safe_read(config)
     for edition in EDITIONS.values():
         obj = shared.get(edition.name)
-        if isinstance(obj, dict) and obj.get("lastUpdateHead"):
+        if isinstance(obj, dict) and (obj.get("lastUpdateHead") or (partial and obj)):
             found.append(InstallTarget(edition, Scope.user, home, config))
     for path in sorted((daily_dev_home(home) / "projects").glob("*.json")):
         raw = _safe_read(path)

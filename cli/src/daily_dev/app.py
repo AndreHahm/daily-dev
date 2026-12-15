@@ -9,6 +9,7 @@ from typer.core import TyperGroup
 from daily_dev.commands.help import help_command
 from daily_dev.commands.init import init
 from daily_dev.commands.install import install
+from daily_dev.commands.uninstall import uninstall
 from daily_dev.commands.version import cli_version, version
 from daily_dev.core.result import emit, envelope, scrub
 
@@ -96,6 +97,7 @@ def root(
 
 app.command("install")(install)
 app.command("init")(init)
+app.command("uninstall")(uninstall)
 app.command("help")(help_command)
 app.command("version")(version)
 

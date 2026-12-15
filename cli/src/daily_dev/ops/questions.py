@@ -12,10 +12,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from daily_dev.core import tomlfile
 from daily_dev.core.answers import Answer, Option, Question
 from daily_dev.core.editions import EDITIONS
 from daily_dev.core.target import InstallTarget
-from daily_dev.ops import clone, instructions, mcp, skills
+from daily_dev.ops import clone, codex_settings, instructions, mcp, skills
 from daily_dev.ops.base import Context
 
 O = Option
@@ -308,3 +309,41 @@ def shared(
         return out
 
     return build
+
+
+def for_uninstall(ctx: Context) -> list[Question]:
+    """The questions before one install is removed; each recommends keeping what may be the user's."""
+    ed, out = ctx.edition, []
+    for name in skills.edited(ctx):
+        opts = (O("keep", "Keep it"), O("trash", "Move it to the trash too"))
+        text = f"{ctx.target.skills / name} differs from Daily-Dev's {name}, so you may have customized it."
+        out.append(_q(ctx, f"removeCustomized.{name}", text, opts))
+    found = instructions.removable(ctx)
+    if found:
+        listing = "\n".join(
+            f"  {path}: " + ", ".join(f"{s.title} (edited)" if s.title in edited else s.title for s in sections)
+            for path, _, sections, edited in found
+        )
+        opts = (O("remove", "Remove them"), O("keep", "Keep them"))
+        edited = any(e for *_, e in found)  # --yes keeps text the user wrote
+        text = f"Remove Daily-Dev's instruction sections? A copy of each file goes to the trash.\n{listing}"
+        out.append(_q(ctx, "removeSections", text, opts, yes="keep" if edited else None))
+    t = ctx.target
+    if "sl" in ed.settings:
+        text = (
+            f"Remove the shared settings too: the task-tools setting in {t.settings('s')}, which other tools may "
+            f"rely on, and the skill permissions and status line in {t.settings('sl')}?"
+        )
+    else:
+        text = (
+            f"Remove the Codex settings in {t.settings('toml')} too (tools.update_plan.enabled, "
+            "features.default_mode_request_user_input, agents.max_threads)? Other workflows may rely on them."
+        )
+    out.append(_q(ctx, "removeShared", text, (O("keep", "Keep them"), O("remove", "Remove them"))))
+    if ctx.repository and "toml" in ed.settings:
+        user_toml = ctx.home / ".codex" / "config.toml"
+        if user_toml.is_file() and tomlfile.get(tomlfile.load(user_toml), codex_settings.trust_entry(ctx)):
+            opts = (O("keep", "Keep it"), O("remove", "Remove it"))
+            text = f"Remove the project's trust_level from {user_toml}? You may want it for other reasons."
+            out.append(_q(ctx, "removeTrust", text, opts))
+    return out

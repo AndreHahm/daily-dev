@@ -5,6 +5,7 @@ from collections.abc import Callable
 from contextlib import nullcontext
 from pathlib import Path
 
+from daily_dev.commands import uninstall
 from daily_dev.core import gitops, target
 from daily_dev.core.answers import Answer, Answers
 from daily_dev.core.editions import Scope, selected
@@ -29,7 +30,7 @@ from daily_dev.ops import (
     self_install,
     skills,
 )
-from daily_dev.ops.base import Context, StepFailed, Workspace
+from daily_dev.ops.base import Context, StepFailed, Workspace, commit_list
 from daily_dev.options import (
     Answers as AnswersOption,
 )
@@ -88,19 +89,6 @@ def _repo_mode(ws: Workspace, config: Path) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _commit_list(ws: Workspace, roots: set[Path]) -> list[str]:
-    """Changed files inside a repository that git does not ignore: the user commits them."""
-    out = set()
-    for change in ws.changes:
-        path = Path(change.file)
-        for root in roots:
-            if not path.is_relative_to(root) or path == root or path.relative_to(root).parts[0] == ".git":
-                continue
-            if not gitops.is_ignored(root, str(path.relative_to(root))):
-                out.add(str(path))
-    return sorted(out)
-
-
 def install_report(opts: Options, home: Path) -> Report:
     ws = Workspace(home, dry_run=opts.dry_run)
     report = Report(changes=ws.changes, warnings=ws.warnings, dry_run=opts.dry_run)
@@ -130,15 +118,35 @@ def install_report(opts: Options, home: Path) -> Report:
         found = list(questions.shared(self_install.needed(ws, repo, config), repo, repository)(answers))
         for ctx in contexts:
             ctx.answers = answers
+            names = clone.skill_names(repo, ctx.edition.source)
+            if conflict := scope.question(ctx, names):
+                found.append(conflict)
+                if ctx.answer("otherScope") == "uninstall":
+                    other = Context(ws, scope.other_installs(ctx)[0], repo, answers, mode)
+                    asked = questions.for_uninstall(other)
+                    found += asked
+                    if all(q.id in answers for q in asked):
+                        qid = f"{ctx.edition.name}.confirmUninstall"
+                        found += [q for q in [uninstall.confirm_question(qid, other)] if q is not None]
             found += questions.for_edition(_with_instructions(ctx))
         return found
 
     answers = opts.answers.resolve_all(build)
     contexts = [_with_instructions(dataclasses.replace(ctx, answers=answers)) for ctx in contexts]
+    # Every check passes before the other scope's install is removed, so a refusal never leaves neither.
+    removals = []
     for ctx in contexts:
+        removed = ctx.answer("otherScope") == "uninstall" and ctx.answer("confirmUninstall") != "stop"
+        if removed:
+            removals.append(_removal(ctx, repo, answers, mode))
         scope.check(
-            ctx, clone.skill_names(repo, ctx.edition.source), any(hooks.enabled(ctx, f) for f in hooks.FEATURES)
+            ctx,
+            clone.skill_names(repo, ctx.edition.source),
+            any(hooks.enabled(ctx, f) for f in hooks.FEATURES),
+            conflicts=not removed,
         )
+    for other in removals:
+        uninstall.remove_install(other)
 
     ws.record(config, [(("repoMode",), mode)])
     resolver_install.user_copy(ws, repo)
@@ -157,7 +165,7 @@ def install_report(opts: Options, home: Path) -> Report:
                 report.problem("not-ignored", problem)
     ws.warnings.extend(w for w in opts.answers.warnings if w not in ws.warnings)
     roots = {ctx.target.root for ctx in contexts if ctx.target.root is not None}
-    report.data = {"targets": [ctx.target.to_json() for ctx in contexts], "commit": _commit_list(ws, roots)}
+    report.data = {"targets": [ctx.target.to_json() for ctx in contexts], "commit": commit_list(ws, roots)}
     hint = self_install.path_hint()
     notes = [hint] if hint else []
     if report.data["commit"]:
@@ -167,6 +175,19 @@ def install_report(opts: Options, home: Path) -> Report:
     )
     report.data["notes"] = notes
     return report
+
+
+def _removal(ctx: Context, repo: Path, answers: dict[str, Answer], mode: str) -> Context:
+    """The other scope's install to remove first; refused when skills it keeps would still shadow this one."""
+    other = Context(ctx.ws, scope.other_installs(ctx)[0], repo, answers, mode)
+    left = skills.kept(other) if other.target.scope is Scope.user else []
+    if left:
+        msg = (
+            f"uninstalling the User install would keep {', '.join(left)} in {other.target.skills}, which would "
+            f"shadow this install's skills; answer trash for them or move them away, then run install again"
+        )
+        raise scope.ScopeConflict(msg)
+    return other
 
 
 def _text(value: Answer | None) -> str | None:
