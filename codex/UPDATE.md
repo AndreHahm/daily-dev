@@ -374,8 +374,7 @@ Write the new HEAD to `codex.lastUpdateHead`:
 
 ```bash
 head=$(git -C ~/.daily-dev/repo rev-parse HEAD)
-cfg_tmp=$(mktemp)
-jq --arg head "$head" '.codex.lastUpdateHead = $head' ~/.daily-dev/config.json > "$cfg_tmp" && mv "$cfg_tmp" ~/.daily-dev/config.json
+jq --arg head "$head" '.codex.lastUpdateHead = $head' ~/.daily-dev/config.json > ~/.daily-dev/config.json.dd-tmp && mv ~/.daily-dev/config.json.dd-tmp ~/.daily-dev/config.json
 rm -rf "$HOME/.daily-dev/update-tmp"
 ```
 

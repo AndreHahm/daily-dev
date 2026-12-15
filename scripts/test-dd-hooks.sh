@@ -79,7 +79,7 @@ echo 'not json' | "$scrub" >/dev/null 2>&1
 
 # --- Claude task continuation (Stop) ---
 cont="$ROOT/claude/hooks/dd-task-continuation.sh"
-CFG=$(mktemp -d) && [ -d "$CFG" ] || { echo "FAIL: cannot create a temporary folder"; exit 1; }
+CFG=$(mktemp -d "${TMPDIR:-/tmp}/daily-dev-hooks.XXXXXX") && [ -d "$CFG" ] || { echo "FAIL: cannot create a temporary folder"; exit 1; }
 trap 'rm -rf "$CFG"' EXIT
 task() { mkdir -p "$CFG/tasks/$1"; jq -cn --arg id "$2" --arg s "$3" '{id: $id, subject: ("task " + $id), status: $s, blocks: [], blockedBy: []}' > "$CFG/tasks/$1/$2.json"; }
 stop_input() { jq -cn --arg sid "$1" --argjson active "$2" '{hook_event_name: "Stop", session_id: $sid, stop_hook_active: $active}'; }

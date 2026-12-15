@@ -27,7 +27,7 @@ Look up what you can verify instead of asking. Only when the candidate itself is
 
 ## Step 2: Gather the Evidence
 
-Make a scratch directory outside the repository (`mktemp -d`). Spawn the scouts as Codex sub-agents (inherited model defaults) in a single batch so they run in parallel: two at Tier 1, three at Tiers 2 and 3.
+Make a scratch directory outside the repository (`mktemp -d "${TMPDIR:-/tmp}/daily-dev-assess-adoption.XXXXXX"`). Spawn the scouts as Codex sub-agents (inherited model defaults) in a single batch so they run in parallel: two at Tier 1, three at Tiers 2 and 3.
 
 | Tier | Scouts |
 |---|---|

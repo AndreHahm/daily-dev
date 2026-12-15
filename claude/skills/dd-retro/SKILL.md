@@ -54,7 +54,7 @@ If `AskUserQuestion` is unavailable, read this session only.
 
 Read the ledger with `ledger-read`. Mine the current session from your own context, leaving out everything since `/dd-retro` was invoked, since this run's own steps are not friction. For **This session only**, skip the rest of this step.
 
-Otherwise run `sessions`. For a time-based scope pass `--since` and `--limit 200`; for a count, pass it as `--limit`. Drop the `active` session, which you already mine from context. When `total` is larger than the sessions returned, name how many were left out. Make a scratch directory outside the repository (`mktemp -d`), never inside it, and run `extract` for the chosen sessions into it.
+Otherwise run `sessions`. For a time-based scope pass `--since` and `--limit 200`; for a count, pass it as `--limit`. Drop the `active` session, which you already mine from context. When `total` is larger than the sessions returned, name how many were left out. Make a scratch directory outside the repository (`mktemp -d "${TMPDIR:-/tmp}/daily-dev-retro.XXXXXX"`), never inside it, and run `extract` for the chosen sessions into it.
 
 If no session is left to read and the current session holds nothing before this run, say so, mark the remaining tasks deleted via `TaskUpdate`, and skip to the TaskList line at the end of Step 10.
 
