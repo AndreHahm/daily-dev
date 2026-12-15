@@ -16,6 +16,7 @@ before giving up. Requires gh, authenticated for the repository.
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import time
@@ -69,6 +70,9 @@ def parse_time(value):
     if not value:
         return None
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    # gh reports an unfinished check's completedAt as year 1; that means no time, not a very old one.
+    if parsed.year < 2000:
+        return None
     # A time without a zone is taken as UTC, so that it compares with GitHub's times.
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
@@ -100,6 +104,12 @@ def normalize_check(item):
         "startedAt": item.get("startedAt"),
         "completedAt": item.get("completedAt"),
     }
+
+
+def actions_run_id(url):
+    """The workflow run ID in a GitHub Actions run, attempt, or job URL, or None for any other check."""
+    match = re.search(r"/actions/runs/(\d+)(?:[/?#]|$)", url or "")
+    return match.group(1) if match else None
 
 
 def fetch_threads(owner, repo, number):
@@ -200,15 +210,24 @@ def snapshot(repo, number, since):
     since_time = parse_time(since)
     activity = []
 
-    # A workflow that ran again on the same head lists the check once per run; keep the newest.
+    # Separate runs of one workflow on the same head (another event, a reopened PR, another branch
+    # at the same commit) each list their checks; a re-run lists only its latest attempt. Per
+    # workflow and name, keep the check that started last, plus every check from its Actions run,
+    # since one run can hold several jobs of the same name. Without a run ID, keep only that check.
+    all_checks = [normalize_check(c) for c in pr.get("statusCheckRollup") or []]
     latest_check = {}
-    for check in (normalize_check(c) for c in pr.get("statusCheckRollup") or []):
+    for check in all_checks:
         key = (check["workflow"], check["name"])
         if key not in latest_check or (check["startedAt"] or "") >= (latest_check[key]["startedAt"] or ""):
             latest_check[key] = check
-    checks = list(latest_check.values())
+    checks = []
+    for check in all_checks:
+        newest = latest_check[(check["workflow"], check["name"])]
+        run = actions_run_id(check["url"])
+        if check is newest or (run is not None and run == actions_run_id(newest["url"])):
+            checks.append(check)
     # A running check is activity too, so the PR never counts as quiet while CI runs.
-    activity += [parse_time(c["completedAt"] or c["startedAt"]) for c in checks]
+    activity += [parse_time(c["completedAt"]) or parse_time(c["startedAt"]) for c in checks]
 
     unresolved = []
     for t in threads:
@@ -323,7 +342,7 @@ def fingerprint(snap, comment_keys):
     key = {
         "state": snap["state"], "isDraft": snap["isDraft"], "head": snap["headSha"],
         "mergeable": snap["mergeable"], "mergeState": snap["mergeStateStatus"],
-        "checks": sorted((c["name"] or "", c["state"]) for c in snap["checks"]),
+        "checks": sorted((c["name"] or "", c["state"], c["url"] or "") for c in snap["checks"]),
         "threads": sorted((t["id"], t["lastAt"] or "") for t in snap["unresolvedThreads"]),
         "reviews": [(r["author"], r["state"], r["submittedAt"]) for r in snap["reviews"]],
         "comments": sorted((a or "", t or "") for a, t in comment_keys),

@@ -48,10 +48,10 @@ A non-zero exit means the PR state is unknown, never that the PR has nothing goi
 Keep the watch's state in `.daily-dev/watch-pr/<N>.json`, so that it survives a long wait and a context compaction:
 
 ```json
-{"repo": "<owner>/<repo>", "pr": 0, "mode": "fix", "startedAt": "<utc>", "deadline": 0, "startHead": "<sha>", "feedbackCheckedAt": null, "pass": 0, "reruns": {"<head-sha>": ["<check name>"]}, "left": {"<head-sha>": ["<check name>"]}, "blockers": [], "events": []}
+{"repo": "<owner>/<repo>", "pr": 0, "mode": "fix", "startedAt": "<utc>", "deadline": 0, "startHead": "<sha>", "feedbackCheckedAt": null, "pass": 0, "reruns": {"<head-sha>": ["<check name>"]}, "left": {"<head-sha>": ["<check url>"]}, "blockers": [], "events": []}
 ```
 
-`mode` is `fix` or `watch-only` (Step 1). `left` holds failing checks the user chose to leave, each by its name, and runs that failed to start, each by its `path`, which no check name can match. `blockers` lists what only the user can clear, each with what they have to do. `events` is a short log for the report: one line per thing the watch did or found. Update the file with `apply_patch` whenever a value changes.
+`mode` is `fix` or `watch-only` (Step 1). `left` holds failing checks the user chose to leave, each by its `url`, which names one job even when several share a name (by its name when it has no `url`), and runs that failed to start, each by its `path`. A check or run is in `left` when its entry under that same key is there. `blockers` lists what only the user can clear, each with what they have to do. `events` is a short log for the report: one line per thing the watch did or found. Update the file with `apply_patch` whenever a value changes.
 
 ## Step 1: Resolve the PR
 
@@ -100,7 +100,7 @@ Run the `$dd-investigate` skill with the failing checks' names and log tails, an
 
 Skip this step when Step 5 did not run.
 
-Show the root cause and the fix you propose, then use `request_user_input` with **Fix and push** (Recommended) and **Leave it**. On **Leave it**, add the checks (by name) and the runs that failed to start (by `path`) to `left` for this head and skip Step 7.
+Show the root cause and the fix you propose, then use `request_user_input` with **Fix and push** (Recommended) and **Leave it**. On **Leave it**, add the checks (by `url`, or by name when there is none) and the runs that failed to start (by `path`) to `left` for this head and skip Step 7.
 
 Before changing anything, make sure the local branch matches the PR head: run `git fetch`, then compare `git rev-parse HEAD` with `headSha`. If the local branch is only behind, run `git merge --ff-only @{u}`. If it is ahead or has diverged, the next push would also publish commits the PR does not have yet, so add that to `blockers` and skip Step 7.
 
