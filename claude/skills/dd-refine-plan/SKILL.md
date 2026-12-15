@@ -7,6 +7,8 @@ description: "Iteratively review and revise a planning artifact until no new fin
 
 Loop the review pipeline over a planning artifact until no new findings are accepted. Writes back to the artifact file(s) in place. Supports plans, shells, and specs.
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 ## Task Tracking
 
 At the start of every invocation (including re-runs from Step 5), use `TaskCreate` to create a task for each step:
@@ -25,24 +27,24 @@ Ignore an `iteration=<N>` argument when resolving the type, path, or slug; Step 
 
 1. **Explicit argument** — If the user specified a type (e.g., "refine plan", "refine shells", "refine spec"), use it
 2. **Conversation context** — Infer from conversation (e.g., if `/dd-draft-plan` just ran, type is plan)
-3. **Auto-detect** — Check `.daily-dev/` for existing artifacts. If multiple types exist, use `AskUserQuestion`
+3. **Auto-detect** — Check `<artifacts>/` for existing artifacts. If multiple types exist, use `AskUserQuestion`
 
 ### Resolve the Artifact File(s)
 
 #### Plan
 
 1. **Explicit path** — use it
-2. **Explicit slug** — resolve to `.daily-dev/plans/<slug>.md`
-3. **Single file** — Glob `.daily-dev/plans/*.md`. If exactly one file exists, use it
+2. **Explicit slug** — resolve to `<artifacts>/plans/<slug>.md`
+3. **Single file** — Glob `<artifacts>/plans/*.md`. If exactly one file exists, use it
 4. **Most recent** — most recently modified file
-5. **Legacy fallback** — `.daily-dev/plan.md` if `.daily-dev/plans/` does not exist
+5. **Legacy fallback** — `.daily-dev/plan.md` if `<artifacts>/plans/` does not exist
 6. **Nothing found** — tell the user to run `/dd-planning` (for a new task) or `/dd-pick-next-shell` (for existing shells) and stop
 
 #### Shells
 
-1. **Explicit spec slug** — Glob `.daily-dev/shells/<slug>-*.md`
+1. **Explicit spec slug** — Glob `<artifacts>/shells/<slug>-*.md`
 2. **Explicit spec path** — derive slug from filename, glob as above
-3. **Single spec** — Glob `.daily-dev/specs/*.md`. If exactly one, derive slug and glob for shells
+3. **Single spec** — Glob `<artifacts>/specs/*.md`. If exactly one, derive slug and glob for shells
 4. **Most recent spec** — most recently modified spec, derive slug and glob
 5. **Nothing found** — tell the user to run `/dd-draft-shells` first and stop
 
@@ -51,10 +53,10 @@ For shells, read each shell file and extract from its YAML frontmatter: `spec` (
 #### Spec
 
 1. **Explicit path** — use it
-2. **Explicit slug** — resolve to `.daily-dev/specs/<slug>.md`
-3. **Single file** — Glob `.daily-dev/specs/*.md`. If exactly one, use it
+2. **Explicit slug** — resolve to `<artifacts>/specs/<slug>.md`
+3. **Single file** — Glob `<artifacts>/specs/*.md`. If exactly one, use it
 4. **Most recent** — most recently modified
-5. **Legacy fallback** — `.daily-dev/spec.md` if `.daily-dev/specs/` does not exist
+5. **Legacy fallback** — `.daily-dev/spec.md` if `<artifacts>/specs/` does not exist
 6. **Nothing found** — tell the user to run `/dd-draft-spec` first and stop
 
 If multiple candidates exist and the choice is non-obvious, use `AskUserQuestion`.

@@ -102,4 +102,4 @@ Then update or check the active plan and proceed to any remaining task.
 
 - Run the `$dd-commit-rules` skill before every commit; do not commit without loading it first.
 - Never stage or commit files containing secrets (`.env`, credentials, API keys). Warn if detected.
-- Don't reference `.daily-dev/` content (filenames, requirement IDs, shell references, headings) in branch names. `.daily-dev/` is gitignored, so these references would be opaque to anyone reading without local copies.
+- Don't reference Daily-Dev's working files, in `.daily-dev/` or the artifact root (filenames, requirement IDs, shell references, headings), in branch names. Gitignored files are missing for anyone reading without local copies, and a tracked artifact root holds working notes that move or get deleted, so these references would not stay meaningful.

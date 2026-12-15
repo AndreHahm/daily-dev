@@ -5,7 +5,9 @@ description: "Deep architecture report that fans out parallel inspections across
 
 # Map Codebase
 
-Deep architecture report. Fans out parallel inspections across different aspects of the codebase, synthesizes their findings, and writes `.daily-dev/codebase-map.md` and, unless settings choose Markdown only, `.daily-dev/codebase-map.html`. Analysis-only.
+Deep architecture report. Fans out parallel inspections across different aspects of the codebase, synthesizes their findings, and writes `<artifacts>/codebase-map.md` and, unless settings choose Markdown only, `<artifacts>/codebase-map.html`. Analysis-only.
+
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 ## Task Tracking
 
@@ -63,7 +65,7 @@ After all dimension reports are complete (from sub-agents or the sequential fall
 2. Identify cross-cutting themes, connections between dimensions, and architectural trade-offs.
 3. Write a brief executive summary (3-5 sentences) capturing the system's essential character.
 4. Resolve contradictions or overlaps between dimension reports.
-5. Write `.daily-dev/codebase-map.md` using the report template. Output the executive summary as text before writing the file.
+5. Write `<artifacts>/codebase-map.md` using the report template. Output the executive summary as text before writing the file.
 
 ### Report Template
 
@@ -117,8 +119,8 @@ Read the report format first: run `~/.daily-dev/bin/dd-config get reports.mapCod
 Convert the markdown report into a styled, interactive HTML page.
 
 1. Run the `$dd-frontend-design` skill to load design principles.
-2. Read `.daily-dev/codebase-map.md` for the full report content.
-3. Write a self-contained `.daily-dev/codebase-map.html` (single file, no external dependencies beyond Google Fonts) that presents the architecture report with:
+2. Read `<artifacts>/codebase-map.md` for the full report content.
+3. Write a self-contained `<artifacts>/codebase-map.html` (single file, no external dependencies beyond Google Fonts) that presents the architecture report with:
    - Executive summary card
    - Sticky navigation between sections
    - Collapsible dimension sections

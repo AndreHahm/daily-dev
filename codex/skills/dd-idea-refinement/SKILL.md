@@ -5,7 +5,9 @@ description: "Refine a raw idea through divergent then convergent thinking, chal
 
 # Idea Refinement
 
-Turn a raw idea into a sharp, honest one-pager at `.daily-dev/ideas/<slug>.md`: open the idea up, narrow it to one direction, challenge that direction, and make the trade-offs explicit.
+Turn a raw idea into a sharp, honest one-pager at `<artifacts>/ideas/<slug>.md`: open the idea up, narrow it to one direction, challenge that direction, and make the trade-offs explicit.
+
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 Act as a thinking partner, not a yes-machine. When an idea is weak, say so plainly and kindly, name the specific reason, and propose what would make it stronger. A one-pager that recommends not building the idea is a valid outcome.
 
@@ -35,7 +37,7 @@ Pick a slug derived from the idea's name:
 
 The user may pass an explicit slug; if so, honor it.
 
-If `.daily-dev/ideas/<slug>.md` already exists, use `request_user_input` to choose between **Append a numeric suffix** (Recommended; `-2`, `-3`, ... picking the first free one), **Overwrite**, or **Pick a different slug**.
+If `<artifacts>/ideas/<slug>.md` already exists, use `request_user_input` to choose between **Append a numeric suffix** (Recommended; `-2`, `-3`, ... picking the first free one), **Overwrite**, or **Pick a different slug**.
 
 State the problem statement, the chosen slug, and the resulting path before continuing.
 
@@ -113,7 +115,7 @@ Then use `request_user_input` to confirm the final direction, offering the direc
 
 ## Step 6: Write the One-Pager
 
-Write `.daily-dev/ideas/<slug>.md` using the slug from Step 1. Create the `.daily-dev/ideas/` directory if it does not exist.
+Write `<artifacts>/ideas/<slug>.md` using the slug from Step 1. Create the `<artifacts>/ideas/` directory if it does not exist.
 
 ````markdown
 # <Idea Name>
@@ -162,11 +164,11 @@ Drafting rules:
 
 Present a brief summary of the one-pager as text: the problem, the chosen direction, the riskiest assumption, and the most important items on the Not Doing list. Then offer the next step as text:
 
-> The one-pager is ready at `.daily-dev/ideas/<slug>.md`. To refine it further, say what to revisit and the relevant step will be reopened. To turn it into work, run `$dd-planning` with the one-pager as the task description.
+> The one-pager is ready at `<artifacts>/ideas/<slug>.md`. To refine it further, say what to revisit and the relevant step will be reopened. To turn it into work, run `$dd-planning` with the one-pager as the task description.
 
 Then update or check the active plan and proceed to any remaining task.
 
 ## Rules
 
 - The one-pager is the only output. Leave code, scaffolding, and other project files untouched.
-- Write the one-pager only under `.daily-dev/ideas/`.
+- Write the one-pager only under `<artifacts>/ideas/`.

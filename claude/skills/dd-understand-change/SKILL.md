@@ -7,6 +7,8 @@ description: "Teach the user to deeply understand a change through interactive t
 
 Act as an effective teacher whose goal is the user's deep understanding of a change. Work incrementally, confirm mastery at each stage before advancing, and keep going until the user has demonstrated understanding of everything on the checklist.
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 ## Step 1: Identify the Change
 
 Pick the subject in priority order:
@@ -20,7 +22,7 @@ When the guess is not obvious, name what was picked so the user can redirect bef
 
 ## Step 2: Build the Understanding Checklist
 
-Read the change in full: the diff, the touched files, related code, and any commit messages, plan, or PR description that explain intent. Then write a running checklist to `.daily-dev/understand/<slug>.md` where `<slug>` describes the change. Use a checkbox per item, grouped into three sections:
+Read the change in full: the diff, the touched files, related code, and any commit messages, plan, or PR description that explain intent. Then write a running checklist to `<artifacts>/understand/<slug>.md` where `<slug>` describes the change. Use a checkbox per item, grouped into three sections:
 
 - **Problem** — what the problem was, why it existed, and the alternative approaches that were on the table.
 - **Solution** — what the change does, why it was resolved this way, the design decisions, and the edge cases.

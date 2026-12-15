@@ -7,6 +7,8 @@ description: "Turn SWOT or audit findings into a ranked, evidence-traced backlog
 
 Convert analysis findings into a prioritized backlog where every item traces to a finding, then let the user decide which items to record or plan.
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 ## Task Tracking
 
 At the start, use `update_plan` to track each step:
@@ -22,7 +24,7 @@ At the start, use `update_plan` to track each step:
 Use the first source that exists:
 
 1. A findings file or report named in the invocation input (the text after the skill name, from the user or a calling skill)
-2. `.daily-dev/swot.md` or `.daily-dev/audit.md`. When both exist, use the more recently modified one and say which you picked.
+2. `<artifacts>/swot.md` or `<artifacts>/audit.md`. When both exist, use the more recently modified one and say which you picked.
 3. Findings already in the conversation (a SWOT, audit, review, or gap analysis)
 
 When the user asks for issue themes, use the repository's GitHub issues instead, clustered into themes (see Issue Themes below).
@@ -153,4 +155,4 @@ Then update or check the active plan and proceed to any remaining task.
 ## Rules
 
 - Every backlog item traces to at least one source finding. Drop ideas that do not.
-- Steps 1-3 create or modify no repository files outside `.daily-dev/`, stage files, or commit. `.daily-dev/` files are local working files; keep references to them out of source code and out of acceptance criteria that describe code.
+- Steps 1-3 create or modify no repository files outside `.daily-dev/` and `<artifacts>/`, stage files, or commit. Files in either are working files; keep references to them out of source code and out of acceptance criteria that describe code.

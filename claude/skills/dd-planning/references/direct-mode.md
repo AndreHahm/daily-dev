@@ -1,6 +1,6 @@
 # Planning: Direct Mode
 
-Run `/dd-implement`. Direct mode goes straight to implementation; `.daily-dev/plans/` stays untouched.
+Run `/dd-implement`. Direct mode goes straight to implementation; `<artifacts>/plans/` stays untouched.
 
 ## Task Tracking
 
@@ -16,5 +16,5 @@ Then use the TaskList tool and proceed to any remaining task.
 
 ## Rules
 
-- Direct mode applies the change via `/dd-implement` and leaves `.daily-dev/plans/` untouched.
+- Direct mode applies the change via `/dd-implement` and leaves `<artifacts>/plans/` untouched.
 - If the work turns out to need writing down — unclear scope surfaces, the approach needs surveying first, or context risks being lost across sessions — stop and re-route through plan mode.

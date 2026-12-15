@@ -5,7 +5,9 @@ description: "Produce an implementation plan at .daily-dev/plans/<slug>.md. Use 
 
 # Draft Plan
 
-Produce an implementation plan at `.daily-dev/plans/<slug>.md`. Capture the task, survey patterns, escalate decisions, discuss, and draft.
+Produce an implementation plan at `<artifacts>/plans/<slug>.md`. Capture the task, survey patterns, escalate decisions, discuss, and draft.
+
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 ## Task Tracking
 
@@ -33,19 +35,19 @@ Generate a slug for the plan file from the task title:
 
 Example: "Add request caching to the API client" → `add-request-caching-to-the-api-client`.
 
-If `.daily-dev/plans/<slug>.md` already exists, append `-2`, `-3`, etc. until the path is free. Do not overwrite.
+If `<artifacts>/plans/<slug>.md` already exists, append `-2`, `-3`, etc. until the path is free. Do not overwrite.
 
-The user may pass an explicit slug or path in their request (e.g., "draft plan as `auth-rewrite`"). If so, honor it. If `.daily-dev/plans/<slug>.md` exists in that case, use `AskUserQuestion` to ask whether to overwrite, append a numeric suffix, or pick a different slug.
+The user may pass an explicit slug or path in their request (e.g., "draft plan as `auth-rewrite`"). If so, honor it. If `<artifacts>/plans/<slug>.md` exists in that case, use `AskUserQuestion` to ask whether to overwrite, append a numeric suffix, or pick a different slug.
 
 State the chosen slug and the resulting plan path before continuing.
 
 ### Spec-Derived Input
 
-If the task references an existing spec at `.daily-dev/specs/<slug>.md` (when a spec path is passed as input), treat the spec as the source of truth for product decisions and discussion areas. Read the spec, then:
+If the task references an existing spec at `<artifacts>/specs/<slug>.md` (when a spec path is passed as input), treat the spec as the source of truth for product decisions and discussion areas. Read the spec, then:
 
 - In Step 4, skip escalation for any product decision the spec resolves. Only escalate questions the spec did not answer.
 - In Step 5, skip deep-dive areas the spec covers. Only discuss areas the spec did not address.
-- Forward the spec's slug as the plan slug so the plan and spec share a slug. If `.daily-dev/plans/<spec-slug>.md` already exists, do not auto-suffix (that would break the shared-slug invariant). Use `AskUserQuestion` to ask whether to overwrite or pick a different slug, mirroring Step 1's explicit-slug collision handling.
+- Forward the spec's slug as the plan slug so the plan and spec share a slug. If `<artifacts>/plans/<spec-slug>.md` already exists, do not auto-suffix (that would break the shared-slug invariant). Use `AskUserQuestion` to ask whether to overwrite or pick a different slug, mirroring Step 1's explicit-slug collision handling.
 
 A question is resolved by the spec only when the spec makes a definitive statement that answers it. Mentions without a chosen direction, open questions in the spec, and deferred decisions do not count as resolved; escalate those normally.
 
@@ -118,7 +120,7 @@ Then use `AskUserQuestion` to offer **Confirm and write the plan** (Recommended)
 
 Synthesize the task description, pattern survey findings, consulted skill and doc context, resolved product decisions, and deep-dive discussion outcomes into a complete plan document.
 
-Create `.daily-dev/plans/` if it does not exist. Write the plan to `.daily-dev/plans/<slug>.md` using the slug picked in Step 1 (or the override path from Step 1) using this structure:
+Create `<artifacts>/plans/` if it does not exist. Write the plan to `<artifacts>/plans/<slug>.md` using the slug picked in Step 1 (or the override path from Step 1) using this structure:
 
 ````markdown
 ---

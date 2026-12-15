@@ -7,6 +7,8 @@ description: "Build throwaway static HTML prototypes so the user can try competi
 
 Build a throwaway prototype at the fidelity that answers the question, let the user judge it, and keep their decision for the work that follows. Do not fake the dimension being tested: a question about how a flow or control behaves is settled by driving it, so a screen that only looks right does not answer it; a question about how a layout or palette reads is settled by seeing it at real finish, so a thin sketch does not answer it either. The user's judgment of the artifact settles the question, never yours.
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 If you are a subagent, stop before creating any tasks: report that prototyping needs a person to try the options, then use the TaskList tool and proceed to any remaining task.
 
 ## Task Tracking
@@ -36,7 +38,7 @@ When there are several questions, start with the one that would be most expensiv
 
 ## Step 2: Build the Prototype
 
-Build under `.daily-dev/prototypes/<YYYY-MM-DD>-<slug>/`, with one child directory per question (`01-<question>/`, `02-<question>/`). Write static, self-contained HTML, CSS, and SVG that open from the file system; recreate what the question needs from the current product rather than standing up the app, and leave the product's own files untouched. Default to the web even for a non-web product, unless the user names a technology or the dimension cannot be shown in a browser without faking it; then build in the medium the dimension needs and say so first.
+Build under `<artifacts>/prototypes/<YYYY-MM-DD>-<slug>/`, with one child directory per question (`01-<question>/`, `02-<question>/`). Write static, self-contained HTML, CSS, and SVG that open from the file system; recreate what the question needs from the current product rather than standing up the app, and leave the product's own files untouched. Default to the web even for a non-web product, unless the user names a technology or the dimension cannot be shown in a browser without faking it; then build in the medium the dimension needs and say so first.
 
 Throwaway means unmaintained, not thin. A driving question gets enough interaction to drive the flow or state model; a seeing question gets the finish needed to judge it. Where the product already has a visual language, keep it for everything except the dimension being judged, so the variants differ only in what the question is about. For a seeing question, read [references/craft-floor.md](references/craft-floor.md), and when the dimension is a visual direction, also run the `/dd-frontend-design` skill for it; where the two disagree, the craft floor's limits win.
 

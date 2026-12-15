@@ -7,6 +7,8 @@ description: "Stage implementation changes for commit with precise file selectio
 
 Stage implementation changes with precise file selection.
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 ## Step 1: Identify Changes
 
 Run `git status` to see all modified, added, and deleted files.
@@ -20,6 +22,7 @@ git add <file1> <file2> ...
 ```
 
 - Do not use `git add -A` or `git add .`
+- Never stage files under `<artifacts>/`. Daily-Dev's durable files stay out of work commits; when git shows them as changes, say so in one line and leave them for the user to commit separately
 - If a file contains both relevant and unrelated changes, use `git add -p <file>` to stage only the relevant hunks
 - Never stage files containing secrets (`.env`, credentials, API keys). Warn if detected.
 

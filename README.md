@@ -187,6 +187,8 @@ Outside auto mode, Claude Code asks before most shell commands. Setup can add tw
 
 Daily-Dev works with no configuration. When you want to change its defaults, settings come in layers, highest first: a request in your prompt for one run, `.daily-dev/config.local.json` (your overrides for one repository, gitignored), `.daily-dev.json` at the repository root (the team's settings, tracked), the `settings` object in `~/.daily-dev/config.json` (your defaults everywhere), and each skill's own default. Skills read them through one resolver, `~/.daily-dev/bin/dd-config`, which checks every value against [the schema](config/config.schema.json) and skips an invalid one with a warning. Run [`/dd-config`](claude/skills/dd-config/SKILL.md) (Claude Code) or [`$dd-config`](codex/skills/dd-config/SKILL.md) (Codex) to see what is set and where, to explain a key, or to change one; `/dd-config init` adds a reference file listing every key to a repository.
 
+A team can move Daily-Dev's durable files (plans, specs, shells, handoffs, the improvements backlog, the threat model, and reports) out of `.daily-dev/` by setting `artifactRoot` in `.daily-dev.json`, for example to a tracked `docs/daily-dev`. Only the team file can set it, and an unusable value stops the skill rather than falling back. Transient files such as watch state and drafts stay in `.daily-dev/`.
+
 ## Prompt Examples
 
 These are prompts you can type directly into Claude Code or Codex (use `$skill-name` in Codex). Skill names work as natural words in your sentences.

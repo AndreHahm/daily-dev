@@ -5,7 +5,9 @@ description: "Expand a shell into a full implementation plan. Verifies Consumes 
 
 # Expand Shell
 
-Expand a shell into a full implementation plan. The shell's Context, Produces, Consumes, Covers, and high-level Implementation Steps are authoritative. Expansion adds a pattern survey, concrete references, and verification, writes the plan to `.daily-dev/plans/<shell-slug>.md`, and deletes the source shell once the plan is in place.
+Expand a shell into a full implementation plan. The shell's Context, Produces, Consumes, Covers, and high-level Implementation Steps are authoritative. Expansion adds a pattern survey, concrete references, and verification, writes the plan to `<artifacts>/plans/<shell-slug>.md`, and deletes the source shell once the plan is in place.
+
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 ## Task Tracking
 
@@ -24,11 +26,11 @@ Use `TaskCreate` to create a task for each step:
 Determine which shell to expand:
 
 1. **Explicit path** — If a file path was passed, use it
-2. **Single candidate** — Glob `.daily-dev/shells/*.md` and filter to shells whose `depends_on` are all satisfied (see satisfaction check below). If exactly one match, use it
+2. **Single candidate** — Glob `<artifacts>/shells/*.md` and filter to shells whose `depends_on` are all satisfied (see satisfaction check below). If exactly one match, use it
 3. **Multiple candidates** — If multiple matches, use `AskUserQuestion` to let the user choose
-4. **Nothing found** — If no shells exist in `.daily-dev/shells/`, say so and stop
+4. **Nothing found** — If no shells exist in `<artifacts>/shells/`, say so and stop
 
-A `depends_on` entry is satisfied when `.daily-dev/plans/<dep-slug>.md` exists with `status: done` in its frontmatter.
+A `depends_on` entry is satisfied when `<artifacts>/plans/<dep-slug>.md` exists with `status: done` in its frontmatter.
 
 Read the shell file. Parse the YAML frontmatter:
 
@@ -45,12 +47,12 @@ Parse these body fields:
 - **Implementation Steps (High-Level)** (named tasks without file paths)
 - **Open Questions** (decisions deferred to now)
 
-Compute the shell slug from the filename (basename without `.md`). The expanded plan will be written to `.daily-dev/plans/<shell-slug>.md`.
+Compute the shell slug from the filename (basename without `.md`). The expanded plan will be written to `<artifacts>/plans/<shell-slug>.md`.
 
 **Verify Consumes are present in the current codebase.** For each Consumes entry:
 
 - If marked "from existing codebase," grep or read relevant files to confirm the artifact still exists at the expected conceptual location
-- If the entry references a prior shell's Produces, verify that the corresponding plan at `.daily-dev/plans/<prior-slug>.md` has `status: done` AND that the artifact is actually present in the current codebase (the prior implementation may have diverged)
+- If the entry references a prior shell's Produces, verify that the corresponding plan at `<artifacts>/plans/<prior-slug>.md` has `status: done` AND that the artifact is actually present in the current codebase (the prior implementation may have diverged)
 
 If any Consumes entry fails verification, escalate via `AskUserQuestion`:
 
@@ -92,7 +94,7 @@ Expand the shell into a full plan using:
 4. A Verification section with specific test commands and expected observable results for this shell's work
 5. A Context Files section listing the files an implementer needs to read in full
 
-Create `.daily-dev/plans/` if it does not exist. Write the plan to `.daily-dev/plans/<shell-slug>.md` using this structure:
+Create `<artifacts>/plans/` if it does not exist. Write the plan to `<artifacts>/plans/<shell-slug>.md` using this structure:
 
 ````markdown
 ---
@@ -153,7 +155,7 @@ State the plan path before proceeding.
 
 ## Step 5: Verify the Plan Against the Shell
 
-Re-read the shell at `.daily-dev/shells/<shell-slug>.md` and the drafted plan at `.daily-dev/plans/<shell-slug>.md`. Confirm the plan honors the shell's structural contract by checking each item below:
+Re-read the shell at `<artifacts>/shells/<shell-slug>.md` and the drafted plan at `<artifacts>/plans/<shell-slug>.md`. Confirm the plan honors the shell's structural contract by checking each item below:
 
 - **Produces** — Every artifact listed in the shell's Produces is created by at least one Implementation Step in the plan.
 - **Consumes** — Every dependency listed in the shell's Consumes is referenced in the Implementation Steps, Context Files, or Pattern Survey.
@@ -176,7 +178,7 @@ Do not delete the shell until the user approves.
 
 ## Step 7: Delete the Shell
 
-Delete the source shell at `.daily-dev/shells/<shell-slug>.md`. The plan is now the authoritative artifact for this work.
+Delete the source shell at `<artifacts>/shells/<shell-slug>.md`. The plan is now the authoritative artifact for this work.
 
 Then use the TaskList tool and proceed to any remaining task.
 

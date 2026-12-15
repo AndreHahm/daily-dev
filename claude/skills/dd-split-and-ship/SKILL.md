@@ -7,6 +7,8 @@ description: "Execute an approved split plan by creating separate branches, comm
 
 Ship an approved split plan as separate branches, commits, and PRs.
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 ## Task Tracking
 
 At the start, use `TaskCreate` to create a task for each step:
@@ -26,7 +28,7 @@ A split plan must exist in the conversation. The plan specifies an ordered list 
    - Current branch: `git symbolic-ref --short -q HEAD`. Empty output means a detached HEAD, which has no branch or PR to stay on, so every group gets a new branch in Step 2.
    - Open PR: `gh pr list --head <current-branch> --state open --json number,url,headRepositoryOwner`. Exit 0 with `[]` means no PR. A non-zero exit means unknown, not "no PR". In a fork, count only a PR whose `headRepositoryOwner` owns the remote you push to.
 3. Save all staged changes, then unstage everything (`git reset`)
-4. Stash all changes including untracked files (`git stash --include-untracked`) so files can be selectively restored per group
+4. Stash all changes including untracked files, except those under the artifact root, so files can be selectively restored per group: `git stash --include-untracked -- . ':(exclude)<artifacts>'`. Daily-Dev's durable files stay out of work commits, and keeping them out of the stash means dropping it later cannot lose them
 
 Verify `git stash list` shows the saved changes before proceeding.
 
@@ -64,4 +66,4 @@ Then use the TaskList tool and proceed to any remaining task.
 - Never lose uncommitted work. If any step fails (commit hook, push, PR creation), stop and report the failure, which groups have been shipped, and that the stash still contains all changes for recovery.
 - Stacked PRs target the previous group's branch. Independent PRs target the default branch.
 - For stacked groups, the PR description should note the dependency chain.
-- Don't reference `.daily-dev/` content (filenames, requirement IDs, shell references, headings) in branch names. `.daily-dev/` is gitignored, so these references would be opaque to anyone reading without local copies.
+- Don't reference Daily-Dev's working files, in `.daily-dev/` or the artifact root (filenames, requirement IDs, shell references, headings), in branch names. Gitignored files are missing for anyone reading without local copies, and a tracked artifact root holds working notes that move or get deleted, so these references would not stay meaningful.

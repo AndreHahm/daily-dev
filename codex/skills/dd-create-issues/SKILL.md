@@ -7,6 +7,8 @@ description: "File findings as GitHub issues: gather them from an audit, the imp
 
 Turn findings into GitHub issues for the current repository. Issues are visible to everyone with access to the repository, so nothing is created without the user's confirmation, and drafts never contain secrets, credentials, or details from outside the repository.
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 Optional: the invocation input (the text after the skill name, from the user or a calling skill) names the source (a file path, "audit", "improvements", or "suggested features") or selects findings.
 
 ## Task Tracking
@@ -27,7 +29,7 @@ Take the findings from the first source that applies:
 
 1. The source or findings named in the invocation input
 2. Findings in the conversation, such as review results or an analysis the user just discussed
-3. The local working files: `.daily-dev/audit.md`, `.daily-dev/improvements.md`, and a suggested-features list in the conversation or in `.daily-dev/`. When more than one exists, use `request_user_input` to ask which to file.
+3. The local working files: `<artifacts>/audit.md`, `<artifacts>/improvements.md`, and a suggested-features list in the conversation or in `<artifacts>/`. When more than one exists, use `request_user_input` to ask which to file.
 
 For each finding, note its summary, evidence (file paths, symbols, observations), suggested direction, and where it came from. If no findings are available, tell the user, call `update_plan` with a shortened step list that omits the remaining steps, and skip to the continuation line at the end of Step 7.
 
@@ -53,7 +55,7 @@ For each new finding, draft:
 - **Body:** what is wrong or missing and why it matters, the evidence with repository-relative file paths, a suggested direction, and links to related issues
 - **Labels:** only labels that already exist in the repository (`gh label list --json name --limit 100`); leave them out when none fit
 
-Leave out local working-file paths under `.daily-dev/` and anything that identifies the user's other projects. Write each body to `.daily-dev/issues/<slug>.md` with the Write tool.
+Leave out local working-file paths under `.daily-dev/` or `<artifacts>/` and anything that identifies the user's other projects. Write each body to `<artifacts>/issues/<slug>.md` with `apply_patch`.
 
 ## Step 5: Confirm
 
@@ -64,10 +66,10 @@ Output the drafts as text, followed by the duplicates and resolved findings with
 Create each confirmed issue:
 
 ```bash
-gh issue create --title "<title>" --body-file .daily-dev/issues/<slug>.md [--label "<label>"]
+gh issue create --title "<title>" --body-file <artifacts>/issues/<slug>.md [--label "<label>"]
 ```
 
-If a finding came from an entry in `.daily-dev/improvements.md`, add the issue URL to that entry so it is not filed twice.
+If a finding came from an entry in `<artifacts>/improvements.md`, add the issue URL to that entry so it is not filed twice.
 
 ## Step 7: Report
 

@@ -6,17 +6,17 @@ Read the signals top to bottom and stop at the first that fits. Each row names t
 
 | Signal | Usual next skill |
 |---|---|
-| A handoff in `.daily-dev/handoff/` newer than the last commit, and the user is starting a session | `/dd-resume-handoff` |
-| Uncommitted implementation changes | `/dd-finalize`, which also moves work off the default branch |
-| A plan in `.daily-dev/plans/` with `status: draft` | `/dd-refine-plan` |
+| A handoff in `<artifacts>/handoff/` newer than the last commit, and the user is starting a session | `/dd-resume-handoff` |
+| Uncommitted implementation changes outside `<artifacts>/` | `/dd-finalize`, which also moves work off the default branch |
+| A plan in `<artifacts>/plans/` with `status: draft` | `/dd-refine-plan` |
 | A plan with `status: ready` | `/dd-implement-plan` |
-| A spec in `.daily-dev/specs/` with no shells yet | `/dd-draft-shells` |
-| A shell in `.daily-dev/shells/` with no matching plan in `.daily-dev/plans/` | `/dd-pick-next-shell` |
+| A spec in `<artifacts>/specs/` with no shells yet | `/dd-draft-shells` |
+| A shell in `<artifacts>/shells/` with no matching plan in `<artifacts>/plans/` | `/dd-pick-next-shell` |
 | A branch with commits and no open PR | `/dd-create-pr`, which pushes the branch first |
 | An open PR with unresolved review threads, or comments since its last push | `/dd-resolve-pr-comments` |
 | An open PR with checks pending or failing, or waiting for review | `/dd-watch-pr` |
 | A clean default branch and a new task | `/dd-planning` |
-| A clean default branch and no task in mind | `/dd-pick-next-issue`, or `/dd-implement-improvements` when `.daily-dev/improvements.md` has entries |
+| A clean default branch and no task in mind | `/dd-pick-next-issue`, or `/dd-implement-improvements` when `<artifacts>/improvements.md` has entries |
 
 Plans with `status: done` are finished; skip them.
 

@@ -33,7 +33,8 @@ Checks:
      states such a default, the skill runs that command, and the key's
      x-usedBy lists exactly the skills that name it. Both editions of a skill
      name the same keys, apart from the subagents.<edition> keys, and no
-     SKILL.md hard-codes model: "opus" in place of that setting.
+     SKILL.md hard-codes model: "opus" in place of that setting, or names a
+     durable artifact as a literal .daily-dev/ path after its intro.
 """
 
 import json
@@ -251,6 +252,7 @@ def check_invocation_and_size():
 
 
 SETTING_REF = re.compile(r"`([a-z][A-Za-z]*(?:\.[A-Za-z]+)*)`\s+\(default:?\s+(?:`([^`]*)`|(unset))\)")
+DURABLE = re.compile(r"(?<![~\w/])\.daily-dev/(plans|specs|shells|ideas|improvements\.md|handoff|understand|threat-model\.md|audit\.(?:md|html)|onboarding\.(?:md|html)|swot\.(?:md|html)|codebase-map\.(?:md|html)|test-plan\.md|retro-ledger\.jsonl|prototypes|issues)")
 RESOLVER_GET = re.compile(r"~/\.daily-dev/bin/dd-config get ([^`\n&|;>]+)")
 # Keys only one edition reads: its own subagents, and the peer it calls (Codex for Claude, Claude for Codex).
 EDITION_KEYS = {"subagents.claude.": "claude", "subagents.codex.": "codex", "peerReview.codex.": "claude", "peerReview.claude.": "codex"}
@@ -315,6 +317,17 @@ def check_settings():
                             problem(f"{rel}: `{key}` belongs to the other edition")
                         keys.add(key)
             body = read(os.path.join(base, "SKILL.md"))
+            intro = re.search(r"^# .*\n\n(?:.+\n)+\n", body, re.M)
+            after = body[intro.end():] if intro else body
+            refs = sorted(set(DURABLE.findall(after)))
+            if refs:
+                problem(f"{base}/SKILL.md: names durable path(s) {', '.join('.daily-dev/' + r for r in refs)} literally; write <artifacts>/... after reading artifactRoot")
+            if "Below, `<artifacts>` stands" in body:
+                for n, line in enumerate(body.splitlines(), 1):
+                    if "`.daily-dev/`" in line and "<artifacts>" not in line and "artifact root" not in line:
+                        problem(f"{base}/SKILL.md:{n}: names `.daily-dev/` in a skill that writes durable files to <artifacts>; say which one is meant")
+            if "<artifacts>/" in body and "Below, `<artifacts>` stands" not in body:
+                problem(f"{base}/SKILL.md: uses <artifacts>/ without reading artifactRoot after its intro")
             if 'model: "opus"' in body:
                 problem(f"{base}/SKILL.md: hard-codes model: \"opus\"; read subagents.{ed}.model instead")
             if keys and not calls and s != "dd-config":
