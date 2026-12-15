@@ -39,6 +39,8 @@ Always check for project-specific testing skills or MCP tools first. Use the fal
 
 ## Step 4: Generate the Test Plan
 
+Read the dev-server setting first: run `~/.daily-dev/bin/dd-config get commands.devServer`, using `commands.devServer` (default unset). When `commands.devServer` is set, the plan's dev server line names it. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
+
 For each level, generate specific, actionable test scenarios tailored to the actual change. Each scenario needs exact steps and an expected outcome. Aim scenarios at the behaviors existing coverage leaves open; add one for a covered behavior only when there is reason to doubt its test.
 
 ### Level 1: Basic Functionality

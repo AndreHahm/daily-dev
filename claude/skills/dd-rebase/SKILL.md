@@ -69,7 +69,7 @@ git range-diff origin/<target> <hash> HEAD
 
 Every original commit should reappear with the same added and removed lines, apart from the conflict resolutions; differences only in surrounding context lines are expected. Report a commit that is missing or whose added or removed lines changed otherwise, since an intended change may have been lost. When the rebase dropped commits as already on the target, or the branch no longer differs from the target, report that the branch's work may already be upstream.
 
-Then run the project's test command (from its docs, agent instructions, or build configuration). If the tests pass, continue with Step 5.
+Read the project's commands from settings first: run `~/.daily-dev/bin/dd-config get commands.test`, using `commands.test` (default unset). A set `commands.test` is the test command to run, as written; otherwise find it as below. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. Then run the project's test command (from its docs, agent instructions, or build configuration). If the tests pass, continue with Step 5.
 
 If they fail outside resolve mode, report the failures without changing code. In resolve mode, run the `/dd-investigate` skill with the failing output to find the root cause, apply the fix as a new commit on top of the rebased branch, and re-run the tests. If investigation cannot identify a root cause, stop and report its findings.
 

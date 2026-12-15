@@ -5,7 +5,7 @@ description: "Developer onboarding guide that composes architecture mapping, too
 
 # Onboard
 
-Developer onboarding pipeline. Composes `/dd-map-codebase`, `/dd-review-tooling`, and `/dd-review-agentic-setup` with inline agents, then synthesizes everything into `.daily-dev/onboarding.md` and `.daily-dev/onboarding.html`. Analysis-only.
+Developer onboarding pipeline. Composes `/dd-map-codebase`, `/dd-review-tooling`, and `/dd-review-agentic-setup` with inline agents, then synthesizes everything into `.daily-dev/onboarding.md` and, unless settings choose Markdown only, `.daily-dev/onboarding.html`. Analysis-only.
 
 ## Task Tracking
 
@@ -94,6 +94,8 @@ After all agents complete:
 ```
 
 ## Step 3: Generate HTML Report
+
+Read the report format first: run `~/.daily-dev/bin/dd-config get reports.onboard.format reports.format`, using `reports.onboard.format` (default unset) and `reports.format` (default unset). The first one set is the format; with neither set it is `both`. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When the format is `md`, say that settings skipped the HTML report and mark this task deleted with `TaskUpdate`; the Markdown report is the result. Otherwise continue below.
 
 Convert the markdown report into a styled, interactive HTML page.
 

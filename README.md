@@ -136,7 +136,7 @@ Two pipelines run alongside the main loop instead of inside it. They are not par
 
 ### Project-Wide Audit
 
-[`/dd-audit`](claude/skills/dd-audit/SKILL.md) fans out to all analysis skills in parallel (correctness, security, API usage, consistency, simplicity, test coverage, dependencies, tooling, dead code, agentic setup), evaluates the combined findings, and produces a health report at `.daily-dev/audit.md` with a dashboard and an interactive HTML version. Run it to assess codebase health before a major release, after onboarding to a new project, or on a regular cadence.
+[`/dd-audit`](claude/skills/dd-audit/SKILL.md) fans out to all analysis skills in parallel (correctness, security, API usage, consistency, simplicity, test coverage, dependencies, tooling, dead code, agentic setup), evaluates the combined findings, and produces a health report at `.daily-dev/audit.md` with a dashboard and, unless settings choose Markdown only, an interactive HTML version. Run it to assess codebase health before a major release, after onboarding to a new project, or on a regular cadence.
 
 [`/dd-audit`](claude/skills/dd-audit/SKILL.md) is analysis-only: it produces the report and stops there. When you're ready to act on findings, use [`/dd-apply-findings`](claude/skills/dd-apply-findings/SKILL.md) or address them manually.
 
