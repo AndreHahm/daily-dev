@@ -30,6 +30,8 @@ Walk me through the Daily-Dev setup. Read SETUP.md from the AndreHahm/daily-dev 
 
 The agent reads the root [`SETUP.md`](SETUP.md), picks the file that matches its harness ([`claude/SETUP.md`](claude/SETUP.md) or [`codex/SETUP.md`](codex/SETUP.md)), clones the repo, installs skills, configures the environment, and walks you through each step interactively.
 
+Setup first asks where Daily-Dev should live. **User** scope installs it for every repository. **Repository** scope installs it for one git repository only: skills, hooks, and settings go into that repository's `.claude/` (or `.agents/` and `.codex/` for Codex), which keeps Daily-Dev out of other projects when you use another skill collection at user level. You choose whether a Repository install is committed or kept out of git. Each edition has one scope per repository, because a user-level skill would shadow the repository's copy. Updates, the health check, and uninstall handle both scopes.
+
 ### Updating
 
 Run [`/dd-update-daily-dev`](claude/skills/dd-update-daily-dev/SKILL.md) (Claude Code) or [`$dd-update-daily-dev`](codex/skills/dd-update-daily-dev/SKILL.md) (Codex) to update all skills. It fetches the latest update instructions from GitHub, builds a changelog, handles conflict detection for customized skills, and manages exclusions.

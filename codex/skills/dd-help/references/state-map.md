@@ -51,6 +51,6 @@ Plans with `status: done` are finished; skip them.
 | A skill keeps asking a question you always answer the same way, uses a model or command you don't want, or ignores a setting | Run `$dd-config`: it shows each setting with the layer that set it and any warning, and changes one |
 | A skill is missing, or install, config, or hook problems | Run `$dd-check-daily-dev`, which also finds skills excluded in `~/.daily-dev/config.json` |
 | A skill behaves like an older version | Run `$dd-update-daily-dev`; start a new session if the change does not show |
-| Skills never track their steps | Set `tools.update_plan.enabled = true` in `~/.codex/config.toml` (Daily-Dev's setup does this) and start a new session |
+| Skills never track their steps | Set `tools.update_plan.enabled = true` in `~/.codex/config.toml`, or in the repository's `.codex/config.toml` for a Repository install, which also needs the project trusted (Daily-Dev's setup does both), and start a new session |
 | Skills never ask structured questions outside Plan mode | Enable the `default_mode_request_user_input` feature (Step 4 of `~/.daily-dev/repo/codex/SETUP.md`) |
 | The agent loses its place after a compaction | Turn on the compaction reminder hook (Step 8 of `~/.daily-dev/repo/codex/SETUP.md`), then trust it in `/hooks`, since Codex skips a new hook until it is trusted; until then, say "continue" |

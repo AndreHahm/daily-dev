@@ -34,11 +34,13 @@ Discover the project CLAUDE.md/AGENTS.md files (the root file and any nested one
 
 Read `~/.daily-dev/config.json` for `repoMode`. If `repoMode` is `"fork"` or `"source"`, daily-dev skill improvements can be contributed upstream.
 
+The installed skills folder `<skills>` is `<root>/.claude/skills` when the current repository has a Repository install of Daily-Dev (a file in `~/.daily-dev/projects/` whose `claude.root` is the repository's top level (`git rev-parse --show-toplevel`) or, in a linked worktree, its main checkout (the parent of `git rev-parse --path-format=absolute --git-common-dir`)), and `~/.claude/skills` otherwise.
+
 If `~/.daily-dev/repo/` exists, identify which installed skills are daily-dev skills:
 
 - List directories in `~/.daily-dev/repo/claude/skills/`
-- Any skill in `~/.claude/skills/` that has a matching directory in `~/.daily-dev/repo/claude/skills/` is a daily-dev skill
-- Skills only in `~/.claude/skills/` (no match in the repo) are user/project skills
+- Any skill in `<skills>/` that has a matching directory in `~/.daily-dev/repo/claude/skills/` is a daily-dev skill
+- Skills only in `<skills>/` (no match in the repo) are user/project skills
 
 **Verification rule (mandatory before routing in Step 4):** For every candidate skill that is about to be routed as daily-dev, confirm with a fresh `test -d ~/.daily-dev/repo/claude/skills/<name>` check that the skill actually lives in the daily-dev repo. Do not rely on remembered listings from earlier in the session, filename hits in grep output, or assumptions based on where a SKILL.md was read from. A miss here mislabels a user/project skill as daily-dev, triggers the contribution flow unnecessarily, and can introduce session-specific content into a shared skill — so the check is not optional.
 
@@ -50,7 +52,7 @@ If `~/.daily-dev/repo/` exists, identify which installed skills are daily-dev sk
 
 Before scanning for lessons, identify which skills were loaded during this session:
 
-- Scan the conversation for Skill tool invocations and SKILL.md reads from `~/.claude/skills/`
+- Scan the conversation for Skill tool invocations and SKILL.md reads from `<skills>/`
 - Build a list of session skills, marking each as daily-dev or user/project skill (using the detection from Step 1)
 - This list informs routing in Step 4: when a lesson clearly arose from a specific skill's workflow, that skill is the natural routing target
 
@@ -94,7 +96,7 @@ Assign each surviving lesson to exactly one destination.
 | **Project CLAUDE.md / AGENTS.md** | Intentional project decisions: conventions, architecture, stack choices, build setup, module boundaries. Also factual corrections to CLAUDE.md content (wrong commands, outdated paths, incorrect conventions) — fix these directly, do not defer to Project improvements. When the lesson applies only to one subtree, route it to the nearest enclosing CLAUDE.md/AGENTS.md; reserve the root file for project-wide decisions. |
 | **Existing user/project skill** | Lesson would improve a skill's instructions, supporting files, or reference materials, add a missing edge case, correct its workflow, or refine its trigger conditions. Route to any skill whose *domain* covers the lesson — not just the skill worked on in this session. Changes go to the skill file directly. No contribution flow. |
 | **New skill** | A cohesive body of knowledge emerged that deserves its own on-demand context. The test: would this knowledge be too large for a CLAUDE.md section, and should it only be loaded when relevant? See the skill categories table below. |
-| **Existing daily-dev skill** | Same criteria as **Existing user/project skill** above, but for daily-dev skills. **Before routing here, run `test -d ~/.daily-dev/repo/claude/skills/<name>`; if the directory does not exist, route to the Existing user/project skill destination instead.** Changes go to the installed copy at `~/.claude/skills/`. If `repoMode` is `"fork"` or `"source"`, flag for contribution (see Step 6). |
+| **Existing daily-dev skill** | Same criteria as **Existing user/project skill** above, but for daily-dev skills. **Before routing here, run `test -d ~/.daily-dev/repo/claude/skills/<name>`; if the directory does not exist, route to the Existing user/project skill destination instead.** Changes go to the installed copy at `<skills>/`. If `repoMode` is `"fork"` or `"source"`, flag for contribution (see Step 6). |
 | **No destination** | Does not clearly fit any destination. Drop it. Routing a weak lesson is worse than losing it. |
 
 **Skill categories:**
@@ -134,7 +136,7 @@ Output a table as text before making any changes:
 | # | Lesson | Destination | Action |
 |---|--------|-------------|--------|
 | 1 | Always use X for... | Project AGENTS.md | Append to ## Conventions |
-| 2 | The /dd-create-pr skill should... | ~/.claude/skills/dd-create-pr | Update Step 2 |
+| 2 | The /dd-create-pr skill should... | <skills>/dd-create-pr | Update Step 2 |
 | 3 | Multi-step deploy workflow | New project skill | Create new skill |
 | 4 | User prefers short commit msgs | Auto memory | Append to MEMORY.md |
 ```
@@ -154,7 +156,7 @@ Use `TaskCreate` to add one task per approved change before executing any of the
 5. **New skills** — Run `/dd-create-skill` for each new skill. Provide the trigger conditions and relevant context from the session.
 6. **Updates to daily-dev skills** — For each lesson routed to a daily-dev skill:
    1. Read `~/.daily-dev/repo/claude/SKILL-CONVENTIONS.md` so daily-dev-specific conventions are in context before any editing.
-   2. Run `/dd-create-skill` to update the installed copy at `~/.claude/skills/<name>/`.
+   2. Run `/dd-create-skill` to update the installed copy at `<skills>/<name>/`.
    3. Read the upstream setting first: run `.daily-dev/bin/dd-config get selfImprove.contributeUpstream` from the repository root, using `selfImprove.contributeUpstream` (default `ask`). Never run it while git tracks a file in `.daily-dev/bin` (`git ls-files .daily-dev/bin` prints a path): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the defaults; if it exits 1, use the defaults and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When it is `never`, skip the upstream offer in this item and say in one line that settings turned it off. After the edit is in place and reviewed, if `repoMode` is `"fork"` or `"source"` and settings did not turn the offer off, use `AskUserQuestion` to ask "These daily-dev skill improvements could benefit other users. Submit them upstream?" When the user confirms, run `/dd-contribute-daily-dev`.
 
 Then use the TaskList tool and proceed to any remaining task.

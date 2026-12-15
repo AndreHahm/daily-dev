@@ -17,11 +17,17 @@ Determine the upstream remote based on `repoMode`:
 git -C ~/.daily-dev/repo fetch <remote>
 ```
 
+### Install Targets
+
+Daily-Dev is installed either for the user or for single repositories; see [SETUP.md](SETUP.md) Step 1, "Install Scope". The User install exists when `~/.daily-dev/config.json` has `claude.lastUpdateHead`. Each file in `~/.daily-dev/projects/` with a `claude` object is a Repository install of `claude.root`. If that root no longer exists, ask whether to drop the record, and skip it.
+
+Run Phase 1 Step 2 to Phase 3 Step 6 once for each install target, starting with the User install. For each one, first run the Install Target block from SETUP.md Step 1 with that target's scope and root, which writes `~/.daily-dev/target-claude.sh`; every command below loads that file, and the prose names its variables (`skills`, `s`, `sl`, `cfg`, `hooks`, `instr`). Commands written inline in prose and tables also use those variables, so start each one with `. ~/.daily-dev/target-claude.sh;`. Skip a migration that does not apply to the target's scope; MIGRATION.md's preface sets the default. After the last target, remove `~/.daily-dev/target-claude.sh`.
+
 ### Step 2: Run Migrations
 
 **Current version: 9**
 
-Read `configVersion` from `~/.daily-dev/config.json`, looking at `claude.configVersion` first and falling back to top-level `configVersion` for legacy installs (default: `0` if missing). Migrations run before any head comparison so legacy users on a current commit still pick up schema migrations.
+Read `configVersion` from `$cfg`, looking at `claude.configVersion` first and falling back to top-level `configVersion` for legacy installs (default: `0` if missing). Migrations run before any head comparison so legacy users on a current commit still pick up schema migrations.
 
 If `configVersion` equals the current version, skip to Step 3.
 
@@ -37,13 +43,13 @@ For each migration where the version number is greater than `configVersion`, in 
 2. Otherwise, follow the migration's **Steps**.
 3. After completing (or skipping) the migration, continue to the next one.
 
-After all migrations are processed, set `claude.configVersion` to the current version in `~/.daily-dev/config.json`.
+After all migrations are processed, set `claude.configVersion` to the current version in `$cfg`.
 
 If any migration initialized config and reported completion (e.g., a first-time migration that sets up the repo), stop here. The user can run `/dd-update-daily-dev` again to continue with the normal update flow.
 
 ### Step 3: Compare State
 
-Read from `~/.daily-dev/config.json`:
+Read from `$cfg`:
 
 - `claude.excludeSkills` (default: `[]`)
 - `claude.lastUpdateHead` — the commit hash from the last update
@@ -54,7 +60,7 @@ Compare `claude.lastUpdateHead` with the fetched main HEAD:
 git -C ~/.daily-dev/repo rev-parse <remote>/main
 ```
 
-If they match, report that Daily-Dev is already up to date and stop.
+If they match, report that this install is already up to date and move on to the next install target, or stop after the last one.
 
 ### Step 4: Build Changelog
 
@@ -125,7 +131,7 @@ Then use `AskUserQuestion` to ask whether to proceed with the update. If the use
 
 ## Phase 2: Resolution
 
-**Link mode:** if `claude.linkSkills` is `true`, the installed skills are links into `~/.daily-dev/repo`, so the pull in Phase 3 Step 1 updates them and there are no installed copies to compare or merge. Skip Phase 2 and Phase 3 Steps 2 and 3. Before the pull, check `git -C ~/.daily-dev/repo status --short`: local edits are the maintainer's work in progress, so ask whether to commit or stash them first. After the pull, link every new skill folder (`ln -sfn ~/.daily-dev/repo/claude/skills/<name> ~/.claude/skills/<name>`, minus `claude.excludeSkills`). When that name is already taken in `~/.claude/skills/` by a folder or by a link that points outside `~/.daily-dev/repo/claude/skills/`, leave it in place and report it instead of replacing it. Then remove the links in `~/.claude/skills/` that point into `~/.daily-dev/repo/claude/skills/` (check with `readlink`) and whose target no longer exists or whose name is now in `claude.excludeSkills`. Never remove a real folder or a link that points elsewhere; both are the user's own. Then continue with Phase 3 Step 4.
+**Link mode:** if `claude.linkSkills` is `true`, the installed skills are links into `~/.daily-dev/repo`, so the pull in Phase 3 Step 1 updates them and there are no installed copies to compare or merge. Skip Phase 2 and Phase 3 Steps 2 and 3. Before the pull, check `git -C ~/.daily-dev/repo status --short`: local edits are the maintainer's work in progress, so ask whether to commit or stash them first. After the pull, link every new skill folder (`ln -sfn ~/.daily-dev/repo/claude/skills/<name> "$skills/<name>"`, minus `claude.excludeSkills`). When that name is already taken in `$skills/` by a folder or by a link that points outside `~/.daily-dev/repo/claude/skills/`, leave it in place and report it instead of replacing it. Then remove the links in `$skills/` that point into `~/.daily-dev/repo/claude/skills/` (check with `readlink`) and whose target no longer exists or whose name is now in `claude.excludeSkills`. Never remove a real folder or a link that points elsewhere; both are the user's own. Then continue with Phase 3 Step 4.
 
 ### Step 1: Build the Audit Matrix
 
@@ -134,10 +140,13 @@ Detection runs over **every** skill in the union of installed, old upstream, and
 Materialize the old upstream skill tree once:
 
 ```bash
-rm -rf "$HOME/.daily-dev/update-tmp" && mkdir -p "$HOME/.daily-dev/update-tmp"
+rm -rf "$HOME/.daily-dev/update-tmp" && mkdir -p "$HOME/.daily-dev/update-tmp/new"
 git -C ~/.daily-dev/repo archive <lastUpdateHead> -- claude/skills/ 2>/dev/null | tar -x -C "$HOME/.daily-dev/update-tmp"
+git -C ~/.daily-dev/repo archive <remote>/main -- claude/skills/ | tar -x -C "$HOME/.daily-dev/update-tmp/new"
 mkdir -p "$HOME/.daily-dev/update-tmp/claude/skills"
 ```
+
+The new upstream tree at `$HOME/.daily-dev/update-tmp/new/claude/skills` serves the **Already current** check below.
 
 Each shell command runs in a fresh shell, so the old upstream tree lives at the fixed path `$HOME/.daily-dev/update-tmp` rather than in a variable. Every later step refers to that path directly; Phase 3 Step 6 removes it.
 
@@ -146,15 +155,16 @@ The trailing `mkdir -p` handles the case where `<lastUpdateHead>` predates the `
 Enumerate the union of skill names from three sources, deduplicated:
 
 ```bash
+. ~/.daily-dev/target-claude.sh || exit 1
 # Old upstream
 git -C ~/.daily-dev/repo ls-tree -d --name-only <lastUpdateHead> -- claude/skills/ | xargs -n1 basename
 # New upstream
 git -C ~/.daily-dev/repo ls-tree -d --name-only <remote>/main -- claude/skills/ | xargs -n1 basename
 # Installed
-ls -1 ~/.claude/skills/ 2>/dev/null
+ls -1 "$skills" 2>/dev/null
 ```
 
-**User-managed links:** an installed entry that is a symlink (`test -L ~/.claude/skills/<name>`) is the user's own link, for example to a fork of the skill, because copy mode installs only folders. Categorize it as **User-managed link** before rename detection and skip all flags for it. Never diff, merge, overwrite, migrate, or remove it: `git diff --no-index` compares the link rather than its content, so the skill would show as customized, and Merge or Overwrite would replace the link with a copy. List it in the summary so the user knows it was left alone.
+**User-managed links:** an installed entry that is a symlink (`test -L "$skills/<name>"`) is the user's own link, for example to a fork of the skill, because copy mode installs only folders. Categorize it as **User-managed link** before rename detection and skip all flags for it. Never diff, merge, overwrite, migrate, or remove it: `git diff --no-index` compares the link rather than its content, so the skill would show as customized, and Merge or Overwrite would replace the link with a copy. List it in the summary so the user knows it was left alone.
 
 **Detect skill renames** before flag computation. A skill rename is signaled when `git diff --name-status -M` reports an `R` status on a `SKILL.md` between two skill directories:
 
@@ -172,7 +182,7 @@ Build a map of `(old → new)` pairs. For names appearing as either side of a re
 
 | Sub-case | Detection | Default |
 |---|---|---|
-| **Renamed, clean** | `git diff --no-index --quiet -- "$HOME/.daily-dev/update-tmp/claude/skills/<old-name>" ~/.claude/skills/<old-name>` exits 0 | Auto-migrate in Phase 3 |
+| **Renamed, clean** | `git diff --no-index --quiet -- "$HOME/.daily-dev/update-tmp/claude/skills/<old-name>" "$skills/<old-name>"` exits 0 | Auto-migrate in Phase 3 |
 | **Renamed, customized** | same diff exits 1 | Ask user (Migrate / Skip / Exclude) |
 
 If git's rename detection threshold isn't met (e.g., the rename also rewrote `SKILL.md` substantially), the rename falls through to the standard matrix as Removed-upstream + New-upstream — data is still safe (Removed-upstream prompts on customized installs); the UX just doesn't recognize the rename.
@@ -183,8 +193,8 @@ For each remaining `<name>` (i.e., names not paired in the rename map), compute 
 |---|---|
 | `old_exists` | `git -C ~/.daily-dev/repo cat-file -e <lastUpdateHead>:claude/skills/<name>/SKILL.md 2>/dev/null` (exit 0 means exists) |
 | `new_exists` | `git -C ~/.daily-dev/repo cat-file -e <remote>/main:claude/skills/<name>/SKILL.md 2>/dev/null` (exit 0 means exists) |
-| `installed_exists` | `test -d ~/.claude/skills/<name>` |
-| `clean` | only when `old_exists` and `installed_exists` are both true: `git diff --no-index --quiet -- "$HOME/.daily-dev/update-tmp/claude/skills/<name>" ~/.claude/skills/<name>` (exit 0 → clean, exit 1 → customized) |
+| `installed_exists` | `test -d "$skills/<name>"` |
+| `clean` | only when `old_exists` and `installed_exists` are both true: `git diff --no-index --quiet -- "$HOME/.daily-dev/update-tmp/claude/skills/<name>" "$skills/<name>"` (exit 0 → clean, exit 1 → customized) |
 
 Use `git diff --no-index` rather than POSIX `diff -rq`. Git diff understands file modes (regular vs executable), symlinks, and gitlinks; POSIX diff misses mode and symlink target changes.
 
@@ -204,9 +214,11 @@ Combine the flags into one of these categories:
 
 When `old_exists` and `new_exists` are both true and the upstream content is identical between `<lastUpdateHead>` and `<remote>/main` for that skill, mark the entry as **No-op** regardless of the `clean` flag — the skill didn't actually change upstream.
 
+When `new_exists` and `installed_exists` are both true and the installed copy already equals the new upstream (`git diff --no-index --quiet -- "$HOME/.daily-dev/update-tmp/new/claude/skills/<name>" "$skills/<name>"` exits 0), mark the entry as **Already current**, before the other categories. This happens when a teammate committed the update to a repository whose install is tracked, and it needs no action.
+
 ### Step 2: Resolve
 
-For each category that requires user input, use `AskUserQuestion`. Auto-handled categories (no prompt): **Modified, clean**, **Removed upstream, clean**, **Renamed, clean**, **New upstream**, **User-local**, **User-managed link**, **User-uninstalled**, **Already gone**, **No-op**.
+For each category that requires user input, use `AskUserQuestion`. Auto-handled categories (no prompt): **Already current**, **Modified, clean**, **Removed upstream, clean**, **Renamed, clean**, **New upstream**, **User-local**, **User-managed link**, **User-uninstalled**, **Already gone**, **No-op**.
 
 **Modified, customized**
 
@@ -264,15 +276,16 @@ Options:
 Before proceeding to Phase 3, snapshot the entire installed directory of every skill where the user chose **Merge** (Modified-customized) or **Migrate** (Renamed-customized). The saved tree must include any customized files under `scripts/`, `references/`, `assets/`, or net-new paths the user added.
 
 ```bash
+. ~/.daily-dev/target-claude.sh || exit 1
 # For Modified-customized + Merge:
 saved="$HOME/.daily-dev/update-tmp/saved/<name>"
 mkdir -p "$(dirname "$saved")"
-cp -r ~/.claude/skills/<name>/ "$saved"
+cp -r "$skills/<name>/" "$saved"
 
 # For Renamed-customized + Migrate (key the snapshot under the NEW name so Phase 3 Step 3 finds it next to the fresh install):
 saved="$HOME/.daily-dev/update-tmp/saved/<new-name>"
 mkdir -p "$(dirname "$saved")"
-cp -r ~/.claude/skills/<old-name>/ "$saved"
+cp -r "$skills/<old-name>/" "$saved"
 ```
 
 ## Phase 3: Execution
@@ -292,20 +305,20 @@ For each skill in the audit matrix that is not excluded, execute the action dete
 
 | Category | Action |
 |---|---|
-| Modified, clean | `rm -rf ~/.claude/skills/<name>` then `cp -r ~/.daily-dev/repo/claude/skills/<name> ~/.claude/skills/<name>` |
-| Modified, customized + Merge | `rm -rf ~/.claude/skills/<name>` then `cp -r ~/.daily-dev/repo/claude/skills/<name> ~/.claude/skills/<name>` (Step 3 then re-applies the saved customizations) |
+| Modified, clean | `rm -rf "$skills/<name>"` then `cp -r ~/.daily-dev/repo/claude/skills/<name> "$skills/<name>"` |
+| Modified, customized + Merge | `rm -rf "$skills/<name>"` then `cp -r ~/.daily-dev/repo/claude/skills/<name> "$skills/<name>"` (Step 3 then re-applies the saved customizations) |
 | Modified, customized + Overwrite | same as Modified, clean |
 | Modified, customized + Skip | no action |
-| Removed upstream, clean | `rm -rf ~/.claude/skills/<name>`, warn the user |
-| Removed upstream, customized + Remove | `rm -rf ~/.claude/skills/<name>` |
+| Removed upstream, clean | `rm -rf "$skills/<name>"`, warn the user |
+| Removed upstream, customized + Remove | `rm -rf "$skills/<name>"` |
 | Removed upstream, customized + Keep | no action |
-| Collision + Overwrite | `rm -rf ~/.claude/skills/<name>` then `cp -r ~/.daily-dev/repo/claude/skills/<name> ~/.claude/skills/<name>` |
+| Collision + Overwrite | `rm -rf "$skills/<name>"` then `cp -r ~/.daily-dev/repo/claude/skills/<name> "$skills/<name>"` |
 | Collision + Keep | no action |
-| Renamed, clean | `rm -rf ~/.claude/skills/<old-name>` then `cp -r ~/.daily-dev/repo/claude/skills/<new-name> ~/.claude/skills/<new-name>` |
-| Renamed, customized + Migrate | `rm -rf ~/.claude/skills/<old-name>` then `cp -r ~/.daily-dev/repo/claude/skills/<new-name> ~/.claude/skills/<new-name>` (Step 3 then re-applies the saved customizations to the new path) |
+| Renamed, clean | `rm -rf "$skills/<old-name>"` then `cp -r ~/.daily-dev/repo/claude/skills/<new-name> "$skills/<new-name>"` |
+| Renamed, customized + Migrate | `rm -rf "$skills/<old-name>"` then `cp -r ~/.daily-dev/repo/claude/skills/<new-name> "$skills/<new-name>"` (Step 3 then re-applies the saved customizations to the new path) |
 | Renamed, customized + Skip | no action |
-| New upstream | `cp -r ~/.daily-dev/repo/claude/skills/<name> ~/.claude/skills/<name>` |
-| User-local, User-managed link, User-uninstalled, Already gone, No-op | no action |
+| New upstream | `cp -r ~/.daily-dev/repo/claude/skills/<name> "$skills/<name>"` |
+| Already current, User-local, User-managed link, User-uninstalled, Already gone, No-op | no action |
 
 ### Step 3: Merge Customized Skills
 
@@ -315,8 +328,8 @@ For each skill where the user chose **Merge** (Modified-customized) or **Migrate
 
    | User choice | Install path | Saved tree | Old upstream baseline |
    |---|---|---|---|
-   | Merge (Modified) | `~/.claude/skills/<name>/` | `$HOME/.daily-dev/update-tmp/saved/<name>/` | `$HOME/.daily-dev/update-tmp/claude/skills/<name>/` |
-   | Migrate (Renamed) | `~/.claude/skills/<new-name>/` | `$HOME/.daily-dev/update-tmp/saved/<new-name>/` | `$HOME/.daily-dev/update-tmp/claude/skills/<old-name>/` |
+   | Merge (Modified) | `"$skills/<name>/"` | `$HOME/.daily-dev/update-tmp/saved/<name>/` | `$HOME/.daily-dev/update-tmp/claude/skills/<name>/` |
+   | Migrate (Renamed) | `"$skills/<new-name>/"` | `$HOME/.daily-dev/update-tmp/saved/<new-name>/` | `$HOME/.daily-dev/update-tmp/claude/skills/<old-name>/` |
 
 2. Walk the saved customized tree. For each file path relative to the skill root:
    - **Present in saved, absent in fresh upstream** — net-new user file. Copy back to the install verbatim.
@@ -329,7 +342,7 @@ For each skill where the user chose **Merge** (Modified-customized) or **Migrate
 If `claude/ADDITIONS.md` changed since `claude.lastUpdateHead` (detected in Phase 1 Step 4):
 
 1. Read `claude/ADDITIONS.md` from `~/.daily-dev/repo/`
-2. Read `~/.claude/CLAUDE.md`
+2. Read `$instr`
 3. For each `##` section in `claude/ADDITIONS.md`:
    - If no matching `#` section exists in the user's file → **new**
    - If a matching section exists but content differs → **changed**
@@ -345,10 +358,10 @@ New:
 Changed:
 - "Section Name" — what changed
 
-Apply to ~/.claude/CLAUDE.md?
+Apply to $instr?
 ```
 
-5. If approved, update `~/.claude/CLAUDE.md`:
+5. If approved, update `$instr`:
    - Append new sections as `#` headers
    - Replace changed sections with the updated content
 
@@ -358,7 +371,7 @@ Never overwrite unrelated user instructions.
 
 First refresh the settings resolver with the commands from [SETUP.md](SETUP.md) Step 1, "Install the Settings Resolver". Always run them, since every skill reads its settings through the resolver. A project copy in a repository's `.daily-dev/bin/` keeps the old version until `~/.daily-dev/bin/dd-config bin sync`, run in that repository, refreshes it. Until then, a skill that asks it for a newer key gets exit 1 and says Daily-Dev needs updating, and `bin status` there reports that the copies differ.
 
-Skip the rest of this step unless `claude.secretProtection.enabled` or `claude.taskContinuation.enabled` is `true`, or `claude.permissionPresets.presets` is non-empty, in `~/.daily-dev/config.json`. Every command below is safe to repeat: the copy overwrites the scripts, hooks that are already registered are skipped, and rules that are not managed are never touched.
+Skip the rest of this step unless `claude.secretProtection.enabled` or `claude.taskContinuation.enabled` is `true`, or `claude.permissionPresets.presets` is non-empty, in `$cfg`. Every command below is safe to repeat: the copy overwrites the scripts, hooks that are already registered are skipped, and rules that are not managed are never touched.
 
 1. If either hook feature is enabled, reinstall the hook scripts with the commands from [SETUP.md](SETUP.md) Step 6, item 1.
 2. If `claude.secretProtection.enabled` is `true`, re-register its hooks with the commands from SETUP.md Step 6, item 2.
@@ -366,7 +379,7 @@ Skip the rest of this step unless `claude.secretProtection.enabled` or `claude.t
 4. If `claude.secretProtection.enabled` is `true`, reconcile the deny rules with the presets listed in `claude.secretProtection.presets`. Rules the presets gained are added and recorded as managed; managed rules the presets dropped are removed. Rules that are not managed are never touched:
 
    ```bash
-   s=~/.claude/settings.json; cfg=~/.daily-dev/config.json
+   . ~/.daily-dev/target-claude.sh || exit 1
    want=$(jq -cn --argjson names "$(jq -c '.claude.secretProtection.presets' "$cfg")" '[inputs | select(.name as $n | $names | index($n)) | (.deny // [])[]] | unique' ~/.daily-dev/repo/claude/presets/*.json)
    new=$(jq -c --argjson w "$want" '(.permissions.deny // []) as $have | [$w[] | select(. as $r | $have | index($r) | not)]' "$s")
    drop=$(jq -c --argjson w "$want" '[.claude.secretProtection.managedDeny[] | select(. as $r | $w | index($r) | not)]' "$cfg")
@@ -378,7 +391,7 @@ Skip the rest of this step unless `claude.secretProtection.enabled` or `claude.t
 5. If `claude.permissionPresets.presets` is non-empty, reconcile the allow, ask, and deny rules with those presets in the same way, tracked under `claude.permissionPresets.managed`:
 
    ```bash
-   s=~/.claude/settings.json; cfg=~/.daily-dev/config.json
+   . ~/.daily-dev/target-claude.sh || exit 1
    for kind in allow ask deny; do
      want=$(jq -cn --argjson names "$(jq -c '.claude.permissionPresets.presets' "$cfg")" --arg k "$kind" '[inputs | select(.name as $n | $names | index($n)) | (.[$k] // [])[]] | unique' ~/.daily-dev/repo/claude/presets/*.json)
      new=$(jq -c --argjson w "$want" --arg k "$kind" '(.permissions[$k] // []) as $have | [$w[] | select(. as $r | $have | index($r) | not)]' "$s")
@@ -396,11 +409,14 @@ Include the added and removed rule counts in the final summary.
 Write the new HEAD to `claude.lastUpdateHead`:
 
 ```bash
+. ~/.daily-dev/target-claude.sh || exit 1
 head=$(git -C ~/.daily-dev/repo rev-parse HEAD)
-jq --arg head "$head" '.claude.lastUpdateHead = $head' ~/.daily-dev/config.json > ~/.daily-dev/config.json.dd-tmp && mv ~/.daily-dev/config.json.dd-tmp ~/.daily-dev/config.json
+jq --arg head "$head" '.claude.lastUpdateHead = $head' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
 rm -rf "$HOME/.daily-dev/update-tmp"
 ```
 
 If Phase 2 added new exclusions, merge them into `claude.excludeSkills` via Edit.
 
-Report a summary of what was updated.
+In Repository scope, changes to tracked files (`settings.json`, a tracked `CLAUDE.md`, and the skills and scripts when `claude.skillsTracked` is `true`) show up in that repository: leave them uncommitted and tell the user to commit them.
+
+If another install target is left, go back to Phase 1 Step 2 for it. The pull in Phase 3 Step 1 has already run, so on later targets it changes nothing. Report a summary of what was updated for each install target.

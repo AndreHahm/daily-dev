@@ -50,9 +50,71 @@ git clone https://github.com/AndreHahm/daily-dev.git ~/.daily-dev/repo
 
 Same as clone, but the user has push access to origin.
 
+### Install Scope
+
+Ask the user where Daily-Dev's skills should load, explaining that the choice holds for this machine and, for Repository, for one repository. Use `request_user_input` when it is available:
+
+- **User** (Recommended): in every repository. Skills go to `~/.agents/skills`, Codex settings to `~/.codex/config.toml`, and hooks to `~/.codex/hooks.json`.
+- **Repository**: in one git repository only. This suits a user who keeps another skill collection at user level and wants Daily-Dev's skills, Codex settings, and hooks to stay inside one repository. Setup runs once per repository.
+
+For **Repository**, ask which repository (default: the one holding the current directory) and set `<root>` to its top level, `git -C <dir> rev-parse --show-toplevel`. If that fails, stop and tell the user that Repository scope needs a git repository, so run `git init` there first: Codex finds project skills from the nearest `.git`, and the settings resolver and the git-based skills need one too.
+
+**One scope per edition.** Codex loads skills of the same name from both scopes and lets neither override the other. A plain `$name` mention that matches two skills is ambiguous, so Codex injects neither, and the skill does not load at all. Before installing, look for an install in the other scope:
+
+- For Repository scope, a user-level install exists when `~/.daily-dev/config.json` has `codex.lastUpdateHead`, or when `~/.agents/skills/` holds a folder named like a skill in `~/.daily-dev/repo/codex/skills/`.
+- For User scope, a repository install exists for each file in `~/.daily-dev/projects/` that has a `codex` object.
+
+If one exists, say which and why it conflicts, then ask with **Uninstall it first** (Recommended), which follows [Uninstall](#uninstall) for that install and then continues, and **Stop**.
+
+### Install Target
+
+The scope decides where every later step writes. Write it once to `~/.daily-dev/target-codex.sh`; every later command loads that file, so the commands run unchanged in either scope. For Repository scope, change the first line to `scope=repository; root="<root>"`, with the repository's absolute path inside the double quotes. Run the block again after Step 6 records `codex.instructions`, and at the start of an update or uninstall for each install it handles:
+
+```bash
+scope=user; root=""   # Repository scope: scope=repository; root="/absolute/path/to/repo"
+t=~/.daily-dev/target-codex.sh; mkdir -p ~/.daily-dev/projects
+if [ "$scope" = repository ]; then
+  root=$(git -C "$root" rev-parse --show-toplevel) || { echo "not a git repository: $root" >&2; exit 1; }
+  cfg=~/.daily-dev/projects/$(printf %s "$root" | tr -c 'A-Za-z0-9' '-').json
+  instr=$(jq -r '.codex.instructions // "AGENTS.md"' "$cfg" 2>/dev/null) || instr=AGENTS.md
+  case "$instr" in "~/"*) instr="$HOME/${instr:2}" ;; /*) ;; *) instr="$root/$instr" ;; esac
+  ex=$(git -C "$root" rev-parse --path-format=absolute --git-path info/exclude)
+  printf '%s=%q\n' scope repository root "$root" cfg "$cfg" ex "$ex" \
+    skills "$root/.agents/skills" toml "$root/.codex/config.toml" h "$root/.codex/hooks.json" \
+    hooks "$root/.codex/hooks" hookcmd 'f="$(git rev-parse --show-toplevel 2>/dev/null)"/.codex/hooks' hooktail '; [ ! -x "$f" ] || exec "$f"' \
+    instr "$instr" > "$t"
+else
+  printf '%s=%q\n' scope user root "" cfg "$HOME/.daily-dev/config.json" ex "" \
+    skills "$HOME/.agents/skills" toml "$HOME/.codex/config.toml" h "$HOME/.codex/hooks.json" \
+    hooks "$HOME/.daily-dev/hooks/codex" hookcmd "$HOME/.daily-dev/hooks/codex" hooktail "" \
+    instr "$HOME/.codex/AGENTS.md" > "$t"
+fi
+cat "$t"
+```
+
+The file sets these variables, which the later steps name. A command written inline in prose that uses one starts with `. ~/.daily-dev/target-codex.sh;`:
+
+| Variable | What it holds | User scope | Repository scope |
+|---|---|---|---|
+| `skills` | Installed skills | `~/.agents/skills` | `<root>/.agents/skills` |
+| `toml` | Codex settings: plan tool, structured user input, subagent limit | `~/.codex/config.toml` | `<root>/.codex/config.toml` |
+| `h` | Hook registrations | `~/.codex/hooks.json` | `<root>/.codex/hooks.json` |
+| `cfg` | Install record | `~/.daily-dev/config.json` | `~/.daily-dev/projects/<id>.json` |
+| `hooks` | Hook scripts | `~/.daily-dev/hooks/codex` | `<root>/.codex/hooks` |
+| `instr` | Instructions for the additions | `~/.codex/AGENTS.md` (Step 6 may also use the project `AGENTS.md`) | `<root>/AGENTS.md` or `~/.codex/AGENTS.md`, from `codex.instructions` (default `AGENTS.md`) |
+| `ex` | The repository's exclude file | none | `.git/info/exclude`, as `git rev-parse --git-path` names it |
+
+A registered hook command is `$hookcmd/<script>$hooktail`. In User scope that is the script's absolute path, `/home/<user>/.daily-dev/hooks/codex/<script>`. In Repository scope it is `f="$(git rev-parse --show-toplevel 2>/dev/null)"/.codex/hooks/<script>; [ ! -x "$f" ] || exec "$f"`, so the registration in a tracked `hooks.json` works for every teammate, and it exits quietly where the script is missing, as in a teammate's clone or a linked worktree whose scripts are kept out of git. Codex runs a hook command through the user's shell (`$SHELL -lc`, or `/bin/sh` when `SHELL` is unset) in the session's working directory, which may be a subdirectory of the repository, so the command finds the repository root with `git rev-parse --show-toplevel`, as Codex's hook docs recommend. This is checked against the source (openai/codex `codex-rs/hooks/src/engine/command_runner.rs` at `rust-v0.173.0`, checked 2026-12-15), not in a live Codex session. Codex reads a folder's hooks from `hooks.json` or from a `[hooks]` table in that folder's `config.toml`, not both: if `<root>/.codex/config.toml` already has a `[hooks]` table, say so and ask the user to move those hooks into `<root>/.codex/hooks.json` before Steps 7 and 8, or skip those steps.
+
+`<id>` is the root path with every character other than a letter or digit replaced by `-`. The install record has the same `codex` object as `~/.daily-dev/config.json`, plus `codex.root`, `codex.skillsTracked`, and `codex.instructions`. It shares the file with a `claude` object when the Claude edition is installed in the same repository. The shared values (`repoMode`, `oracle`, `settings`) stay in `~/.daily-dev/config.json`.
+
+**Repository scope and git.** Daily-Dev is MIT-licensed, so the user may commit it with the repository. Ask whether to commit the installed skills and hook scripts, with **Keep them out of git** (Recommended) and **Commit them with the repository**. Record the answer as `codex.skillsTracked` (`false` or `true`) in `$cfg`. To keep them out, append `/.agents/skills/dd-*/` and `/.codex/hooks/dd-*.sh` to `$ex`, skipping lines already present, with `mkdir -p "$(dirname "$ex")"` first. Excluded files exist only in the checkout that has them: the exclude file is shared by every worktree of the repository, but a linked worktree or a teammate's clone has no copies, so its skills are missing and its hooks do nothing until setup runs there too.
+
+`<root>/.codex/config.toml` and `<root>/.codex/hooks.json` hold the shared settings and are committed like any other project file. A teammate's Codex skips them until that teammate trusts the project and each hook (see "Trust the Project" below). Setup and updates leave every change to a tracked file uncommitted (`.codex/config.toml`, `.codex/hooks.json`, a tracked `AGENTS.md`, the `.gitignore`, and committed skills and scripts), and tell the user to commit them.
+
 ### Excluded Skills
 
-Read `~/.daily-dev/config.json` and check for a `codex.excludeSkills` array. If it exists, those skills should be excluded from installation. Example config:
+Read `$cfg` and check for a `codex.excludeSkills` array. If it exists, those skills should be excluded from installation. On a fresh install there is none yet: show the skill list from [`SKILL-INDEX.md`](SKILL-INDEX.md) and ask which skills to leave out, suggesting `dd-consult-oracle` off macOS. Write the answer to `codex.excludeSkills` in `$cfg` right away (creating the file with `{}` when it is missing), because the install loop below reads it from there. Example config:
 
 ```json
 {
@@ -62,59 +124,74 @@ Read `~/.daily-dev/config.json` and check for a `codex.excludeSkills` array. If 
 }
 ```
 
-For clone mode, add `dd-contribute-daily-dev` to `codex.excludeSkills` since it requires a fork or source access.
+For clone mode, add `dd-contribute-daily-dev` to `codex.excludeSkills` in `$cfg` since it requires a fork or source access.
 
 ### Install Skills
 
-Install Codex skills into `~/.agents/skills`, skipping any in `codex.excludeSkills`:
+Install Codex skills into `$skills`, skipping any in `codex.excludeSkills`:
 
 The loop reads the exclusion list with `jq`. Check `jq --version` first; if it is missing, install it now (see the jq entry in Step 3), because without it the loop installs every skill.
 
 ```bash
-mkdir -p ~/.agents/skills
-exclude=$(jq -r '.codex.excludeSkills // [] | .[]' ~/.daily-dev/config.json 2>/dev/null)
+. ~/.daily-dev/target-codex.sh || exit 1
+mkdir -p "$skills"
+exclude=$(jq -r '.codex.excludeSkills // [] | .[]' "$cfg" 2>/dev/null)
 for skill in ~/.daily-dev/repo/codex/skills/*; do
   [ -d "$skill" ] || continue
   name=$(basename "$skill")
   echo "$exclude" | grep -qxF "$name" && continue
   # A link here is the user's own (or an earlier link-mode install); cp would write into its target.
-  [ -L ~/.agents/skills/"$name" ] && { echo "kept existing link: $name"; continue; }
-  cp -R "$skill" ~/.agents/skills/
+  [ -L "$skills/$name" ] && { echo "kept existing link: $name"; continue; }
+  cp -R "$skill" "$skills/"
 done
 ```
 
 Many skills depend on each other, so installing only a subset can leave gaps in pipelines like `$dd-finalize`.
 
-**Maintainers (fork or source mode):** to work on Daily-Dev itself, link the skills instead of copying them, so edits in `~/.daily-dev/repo` take effect in the next session without an update. Ask the user whether to **Copy** (Recommended) or **Link**. For **Link**, first clear any copies from an earlier install (real folders only; the loop keeps existing links), because `ln` would otherwise create the link inside the existing folder: compare each copied skill with the repo (`diff -rq`), ask about any skill the user customized, and move the copies to the system trash. Then run the loop above with `ln -sfn "$skill" ~/.agents/skills/"$name"` in place of the `cp` line, and set `codex.linkSkills` to `true` in `~/.daily-dev/config.json` (Initialize Config below). Linked skills cannot carry local customizations apart from the repo's own working tree.
+**Maintainers (fork or source mode):** to work on Daily-Dev itself, link the skills instead of copying them, so edits in `~/.daily-dev/repo` take effect in the next session without an update. Ask the user whether to **Copy** (Recommended) or **Link**. For **Link**, first clear any copies from an earlier install (real folders only; the loop keeps existing links), because `ln` would otherwise create the link inside the existing folder: compare each copied skill with the repo (`diff -rq`), ask about any skill the user customized, and move the copies to the system trash. Then run the loop above with `ln -sfn "$skill" "$skills/$name"` in place of the `cp` line, and set `codex.linkSkills` to `true` in `$cfg` (Initialize Config below). Linked skills cannot carry local customizations apart from the repo's own working tree. In Repository scope, offer **Link** only when the skills stay out of git, since a committed link points into one user's home.
 
-Verify installation by confirming the skill directories exist in `~/.agents/skills/`.
+Verify installation by confirming the skill directories exist in `$skills`.
 
 ### Enable the Plan Tool
 
-Daily-Dev workflow skills track their steps with `update_plan`. Since Codex 0.152.0 the tool is off by default, so without this setting the skills lose the task tracking that keeps nested pipelines on course. Enable it in `~/.codex/config.toml`. If the setting already exists, either in a `[tools.update_plan]` table or as `update_plan` under `[tools]`, set `enabled = true` there; otherwise append the table at the end of the file. Keep every other setting unchanged:
+Daily-Dev workflow skills track their steps with `update_plan`. Since Codex 0.152.0 the tool is off by default, so without this setting the skills lose the task tracking that keeps nested pipelines on course. Enable it in `$toml`, creating the file and its folder if missing. If the setting already exists, either in a `[tools.update_plan]` table or as `update_plan` under `[tools]`, set `enabled = true` there; otherwise append the table at the end of the file. Keep every other setting unchanged:
 
 ```toml
 [tools.update_plan]
 enabled = true
 ```
 
-The setting takes effect in new sessions.
+The setting takes effect in new sessions. In Repository scope it reaches every teammate, and only once the project is trusted (next section).
+
+### Trust the Project
+
+Repository scope only; skip this in User scope. Codex reads `<root>/.codex/config.toml` and `<root>/.codex/hooks.json` only for a trusted project, and a repository cannot trust itself: the trust lives in the user's `~/.codex/config.toml`. Project skills load without trust. So until the project is trusted, the skills run, but the plan tool, structured user input, the subagent limit, and the hooks do not. Say so plainly. Linked worktrees of the repository share the main checkout's trust.
+
+Ask how to trust it, with **Use Codex's trust prompt** (Recommended), which Codex shows when it starts in an untrusted project, so the user accepts it in the next session in `<root>`, and **Add the entry now**. For **Add the entry now**, add this to `~/.codex/config.toml`, or set `trust_level` in the table if it already exists, keeping every other setting unchanged. It is the only change Repository-scope setup makes under `~/.codex/`, and only with the user's approval:
+
+```toml
+[projects."<root>"]
+trust_level = "trusted"
+```
+
+Each hook from Steps 7 and 8 also needs its own trust in `/hooks`, which those steps cover.
 
 ### Initialize Config
 
-Create or update `~/.daily-dev/config.json`:
+Create or update `$cfg`, and keep the shared values in `~/.daily-dev/config.json`:
 
 ```bash
-mkdir -p ~/.daily-dev
+mkdir -p ~/.daily-dev/projects
 ```
 
-Set:
+Set `repoMode` in `~/.daily-dev/config.json`, and the `codex` values in `$cfg`:
 
 - `repoMode` (top-level) to `"clone"`, `"fork"`, or `"source"` based on the user's choice
 - `codex.excludeSkills` to any excluded Codex skill names
 - `codex.linkSkills` to `true` if the user chose to link the skills
 - `codex.lastUpdateHead` to the current HEAD: `git -C ~/.daily-dev/repo rev-parse HEAD`
 - `codex.configVersion` to the highest version number in `~/.daily-dev/repo/codex/MIGRATION.md`
+- In Repository scope, also `codex.root` to `<root>` and `codex.skillsTracked` to the answer from Install Target. Step 6 adds `codex.instructions`.
 
 Preserve any existing config values (`repoMode`, `oracle`, `claude` if the Claude edition is also installed).
 
@@ -131,9 +208,24 @@ Example shape:
 }
 ```
 
+A Repository install record, `~/.daily-dev/projects/<id>.json`, holds only the `codex` object (and `claude` when that edition is installed there too):
+
+```json
+{
+  "codex": {
+    "root": "/path/to/repo",
+    "skillsTracked": false,
+    "instructions": "AGENTS.md",
+    "excludeSkills": [],
+    "lastUpdateHead": "<HEAD>",
+    "configVersion": 5
+  }
+}
+```
+
 ### Install the Settings Resolver
 
-Skills read their settings through the resolver `dd-config`, which both editions share. It has two copies. Skills run the project copy in a repository's `.daily-dev/bin/`, so that they keep working in a sandbox that reaches only the repository; each worktree gets its own. Skills never run a project copy that git tracks. The user copy in `~/.daily-dev/bin/` only restores the project copy: a skill that finds no project copy runs `~/.daily-dev/bin/dd-config bin sync`, which checks the user copy against its `SHA256SUMS` and copies it into the repository. Install the user copy, its schema, and its checksums; the copy is safe to repeat:
+Skills read their settings through the resolver `dd-config`, which both editions share. It has two copies. Skills run the project copy in a repository's `.daily-dev/bin/`, so that they keep working in a sandbox that reaches only the repository; each worktree gets its own. Skills never run a project copy that git tracks. The user copy in `~/.daily-dev/bin/` only restores the project copy: a skill that finds no project copy runs `~/.daily-dev/bin/dd-config bin sync`, which checks the user copy against its `SHA256SUMS` and copies it into the repository. This step creates the user copy in `~/.daily-dev/bin/` from the clone's `~/.daily-dev/repo/config/`, which holds `dd-config`, its schema `config.schema.json`, and `SHA256SUMS`. Both scopes use the same user copy. The copy is safe to repeat:
 
 ```bash
 mkdir -p ~/.daily-dev/bin
@@ -165,11 +257,13 @@ grep -qxF '.daily-dev/' ~/.config/git/ignore 2>/dev/null || echo '.daily-dev/' >
 
 Do not set `core.excludesfile` — the XDG path works automatically without it.
 
+**Repository scope:** leave the global gitignore alone. If git already tracks files under `<root>/.daily-dev/` (`git -C "$root" ls-files .daily-dev` prints a path), the team's `.gitignore` decides what stays out, and `$dd-check-daily-dev` checks that it ignores what must: say so and leave it. Otherwise, when `codex.skillsTracked` is `true`, append `/.daily-dev/` to `<root>/.gitignore`, so that teammates who get the committed install ignore it too (their handoffs and retro ledger can hold personal data); when it is `false`, append it to `$ex`.
+
 ## Step 3: Install Prerequisites
 
 ### jq (Required)
 
-The install, setup, and update commands read and write `~/.daily-dev/config.json` with `jq`. Without it, the install loop cannot read `excludeSkills` and silently installs every skill.
+The install, setup, and update commands read and write the shared `~/.daily-dev/config.json` and the install's record `$cfg` (the same file in User scope, a file in `~/.daily-dev/projects/` in Repository scope) with `jq`. Without it, the install loop cannot read `excludeSkills` from `$cfg` and silently installs every skill.
 
 Install it from your package manager (for example `brew install jq` or `sudo apt install jq`). Verify: `jq --version`.
 
@@ -205,7 +299,7 @@ Codex's `request_user_input` tool — used by Daily-Dev skills for structured ch
 
 Without it, Daily-Dev skills that ask a structured question in Default mode either error with `request_user_input is unavailable in Default mode` or silently fall back to free-form chat, losing the option-list UI.
 
-Ask the user whether to enable it. If yes, add `default_mode_request_user_input = true` under `[features]` in `~/.codex/config.toml` (create the section if it doesn't exist; preserve existing keys).
+Ask the user whether to enable it. If yes, add `default_mode_request_user_input = true` under `[features]` in `$toml` (create the section if it doesn't exist; preserve existing keys).
 
 The flag is experimental upstream and off by default. Revisit this step if Codex stabilizes, renames, or default-enables it.
 
@@ -213,7 +307,7 @@ The flag is experimental upstream and off by default. Revisit this step if Codex
 
 Codex caps concurrent subagents at `agents.max_threads`, which defaults to 6. Several Daily-Dev skills fan out into more parallel agents than that, and Codex errors with `AgentLimitReached` when the cap is hit — slow and noisy under the default.
 
-Ask the user whether to raise it. If yes, add the following under `[agents]` in `~/.codex/config.toml` (create the section if it doesn't exist; preserve existing keys):
+Ask the user whether to raise it. If yes, add the following under `[agents]` in `$toml` (create the section if it doesn't exist; preserve existing keys):
 
 ```toml
 [agents]
@@ -226,7 +320,11 @@ This setting cannot be combined with `[features.multi_agent_v2]` — Codex rejec
 
 ## Step 6: Add AGENTS.md Additions
 
-Read [`ADDITIONS.md`](ADDITIONS.md) from `~/.daily-dev/repo/codex/` and add the sections to the user's Codex instructions. Ask the user which target to use: user-global (recommended, applies to every project), project-local, or both.
+Read [`ADDITIONS.md`](ADDITIONS.md) from `~/.daily-dev/repo/codex/` and add the sections to the user's Codex instructions, the file or files `instr` names.
+
+In User scope, ask the user which target to use: user-global (recommended, applies to every project), project-local, or both.
+
+In Repository scope, ask where the additions go, with **The repository's `AGENTS.md`** (Recommended), tracked and shared with the team, and **The global `~/.codex/AGENTS.md`**, which reaches every project on this machine. Codex has no personal, untracked file that adds instructions for one repository: `AGENTS.override.md` replaces a folder's `AGENTS.md` instead of adding to it. Record the choice as `codex.instructions` in `$cfg` (`AGENTS.md` or `~/.codex/AGENTS.md`), then run the Install Target block again so that `instr` names it.
 
 - **User-global setup:** append to `~/.codex/AGENTS.md` (create the file if missing). This is the global instruction file Codex loads regardless of project.
 - **Project-local setup:** append to the repository's root `AGENTS.md`. Codex walks from the project root down to the current working directory and merges every `AGENTS.md` it finds along the way.
@@ -237,64 +335,65 @@ Do not overwrite existing user instructions. Merge by section heading.
 
 ## Step 7: Secret Protection
 
-Optional hooks that keep the agent from printing credentials. They are written to the user-level `~/.codex/hooks.json`, so they cover every project.
+Optional hooks that keep the agent from printing credentials. They are written to the install target's `$h`: in User scope they cover every project, in Repository scope that repository, for every teammate who trusts them.
 
 - `dd-secret-guard.sh` (`PreToolUse`, shell): blocks full environment dumps, printing secret-looking variables, reading process environments, and HTTP requests with a secret variable in a header.
 - `dd-secret-scrub.sh` (`PreToolUse`, shell): rewrites commands likely to print credentials (environment listings, `.env` files, credential stores, `curl`, `wget`) so that known token formats, private keys, and secret-looking `KEY=value` lines in their output become `[REDACTED]`. The command still runs inside Codex's sandbox. Codex accepts a rewritten command only when the hook marks it as allowed, and it does not document whether that also skips an approval prompt the original command would have triggered.
 
 Codex cannot replace MCP tool output from a hook, so MCP results are not scrubbed, and Codex has no static deny list like Claude Code's permission rules; its sandbox modes cover that ground. The scrubber cannot redact secrets it does not recognize.
 
-Ask the user whether to enable the hooks, with **Enable** (Recommended) and **Skip** as options. If the user skips, set `codex.secretProtection` to `{"enabled": false}` in `~/.daily-dev/config.json` and continue with the next step.
+Ask the user whether to enable the hooks, with **Enable** (Recommended) and **Skip** as options. If the user skips, set `codex.secretProtection` to `{"enabled": false}` in `$cfg` and continue with the next step.
 
 1. Install the hook scripts. Updates overwrite them, so local edits are not kept:
 
    ```bash
-   mkdir -p ~/.daily-dev/hooks/codex
-   cp ~/.daily-dev/repo/codex/hooks/dd-*.sh ~/.daily-dev/hooks/codex/
-   chmod +x ~/.daily-dev/hooks/codex/dd-*.sh
+   . ~/.daily-dev/target-codex.sh || exit 1
+   mkdir -p "$hooks"
+   cp ~/.daily-dev/repo/codex/hooks/dd-*.sh "$hooks/"
+   chmod +x "$hooks"/dd-*.sh
    ```
 
-2. Register the hooks in `~/.codex/hooks.json`, skipping any that are already registered:
+2. Register the hooks in `$h`, skipping any that are already registered:
 
    ```bash
-   h=~/.codex/hooks.json; [ -f "$h" ] || echo '{"hooks": {}}' > "$h"
-   jq --arg g "$HOME/.daily-dev/hooks/codex/dd-secret-guard.sh" --arg c "$HOME/.daily-dev/hooks/codex/dd-secret-scrub.sh" '
+   . ~/.daily-dev/target-codex.sh || exit 1; mkdir -p "$(dirname "$h")"; [ -f "$h" ] || echo '{"hooks": {}}' > "$h"
+   jq --arg g "$hookcmd/dd-secret-guard.sh$hooktail" --arg c "$hookcmd/dd-secret-scrub.sh$hooktail" '
      def add(ev; m; cmd): .hooks[ev] = ((.hooks[ev] // []) | if any(.[]; any(.hooks[]?; .command == cmd)) then . else . + [{matcher: m, hooks: [{type: "command", command: cmd, timeout: 10}]}] end);
      add("PreToolUse"; "^Bash$"; $g) | add("PreToolUse"; "^Bash$"; $c)' "$h" > "$h.dd-tmp" && mv "$h.dd-tmp" "$h"
    ```
 
-3. Record the choice in `~/.daily-dev/config.json`:
+3. Record the choice in `$cfg`:
 
    ```bash
-   cfg=~/.daily-dev/config.json
+   . ~/.daily-dev/target-codex.sh || exit 1
    jq '.codex.secretProtection = {enabled: true}' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
    ```
 
-4. Tell the user that Codex skips new hooks until they are trusted: in the next Codex session, open `/hooks` and trust `dd-secret-guard.sh` and `dd-secret-scrub.sh`. Until then they do nothing. `$dd-update-daily-dev` keeps them current.
+4. Tell the user that Codex skips new hooks until they are trusted: in the next Codex session, open `/hooks` and trust `dd-secret-guard.sh` and `dd-secret-scrub.sh`. Until then they do nothing. In Repository scope, `/hooks` lists them only once the project is trusted (Step 1, "Trust the Project"), and each teammate trusts them in their own Codex. `$dd-update-daily-dev` keeps them current.
 
 ## Step 8: Task Continuation
 
 An optional hook that keeps multi-step workflows going after Codex compacts the conversation. `dd-compact-reminder.sh` runs as a `SessionStart` hook with the matcher `compact`, right after a compaction, and adds a reminder to the agent's context: if it was working through a multi-step workflow, restore the remaining steps with `update_plan` from the summary and continue. Codex keeps no plan state a hook can read, so the reminder is the same after every compaction.
 
-Ask the user whether to enable it, with **Enable** (Recommended) and **Skip** as options. If the user skips, set `codex.taskContinuation` to `{"enabled": false}` in `~/.daily-dev/config.json` and continue with the next step.
+Ask the user whether to enable it, with **Enable** (Recommended) and **Skip** as options. If the user skips, set `codex.taskContinuation` to `{"enabled": false}` in `$cfg` and continue with the next step.
 
 1. Install the hook scripts with the commands from Step 7, item 1.
-2. Register the hook in `~/.codex/hooks.json`, unless it is already registered:
+2. Register the hook in `$h`, unless it is already registered:
 
    ```bash
-   h=~/.codex/hooks.json; [ -f "$h" ] || echo '{"hooks": {}}' > "$h"
-   jq --arg r "$HOME/.daily-dev/hooks/codex/dd-compact-reminder.sh" '
+   . ~/.daily-dev/target-codex.sh || exit 1; mkdir -p "$(dirname "$h")"; [ -f "$h" ] || echo '{"hooks": {}}' > "$h"
+   jq --arg r "$hookcmd/dd-compact-reminder.sh$hooktail" '
      .hooks.SessionStart = ((.hooks.SessionStart // []) | if any(.[]; any(.hooks[]?; .command == $r)) then . else . + [{matcher: "compact", hooks: [{type: "command", command: $r, timeout: 10}]}] end)' "$h" > "$h.dd-tmp" && mv "$h.dd-tmp" "$h"
    ```
 
 3. Record the choice:
 
    ```bash
-   cfg=~/.daily-dev/config.json
+   . ~/.daily-dev/target-codex.sh || exit 1
    jq '.codex.taskContinuation = {enabled: true}' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
    ```
 
-4. Tell the user that Codex skips new hooks until they are trusted: in the next Codex session, open `/hooks` and trust `dd-compact-reminder.sh`. `$dd-update-daily-dev` keeps it current.
+4. Tell the user that Codex skips new hooks until they are trusted: in the next Codex session, open `/hooks` and trust `dd-compact-reminder.sh`, in Repository scope once the project is trusted. `$dd-update-daily-dev` keeps it current.
 
 ## Step 9: Oracle Setup
 
@@ -336,16 +435,20 @@ Present the user with a summary of how to get started:
 
 Remove the Codex edition of Daily-Dev when the user asks for it. This is not part of setup's plan. Confirm the plan with the user before removing anything, and prefer the system trash (`gio trash` on Linux, `trash` on macOS where installed) over `rm -rf` so mistakes can be undone. Never touch the `.daily-dev/` folders inside the user's projects; they hold the user's plans and notes.
 
-1. **Skills:** for each name in `~/.daily-dev/repo/codex/skills/`, remove `~/.agents/skills/<name>` (a folder, or a link that points into `~/.daily-dev/repo/codex/skills/`; leave a link that points elsewhere, since it is the user's own). Before removing a copied folder, compare it with the repo (`diff -rq`) and ask about any skill the user customized.
-2. **Hooks:** remove every hook registration in `~/.codex/hooks.json` that points into `~/.daily-dev/hooks/codex/`, dropping groups and events that end up empty, then remove that folder:
+Uninstall removes one install at a time. The User install is recorded in `~/.daily-dev/config.json`, and each Repository install in a file in `~/.daily-dev/projects/` that has a `codex` object. Ask which to remove when there are several, and run the [Install Target](#install-target) block for it. Removals from tracked files (`.codex/config.toml`, `.codex/hooks.json`, a tracked `AGENTS.md`, committed skills and scripts) show up as changes in the repository: leave them uncommitted and tell the user to commit them.
+
+1. **Skills:** for each name in `~/.daily-dev/repo/codex/skills/`, remove `"$skills/<name>"` (a folder, or a link that points into `~/.daily-dev/repo/codex/skills/`; leave a link that points elsewhere, since it is the user's own). Before removing a copied folder, compare it with the repo (`diff -rq`) and ask about any skill the user customized.
+2. **Hooks:** remove every hook registration in `$h` that starts with `$hookcmd/`, dropping groups and events that end up empty, then remove the Daily-Dev scripts in `$hooks` (`dd-*.sh`) and the folder if it is empty:
 
    ```bash
-   h=~/.codex/hooks.json
-   jq --arg p "$HOME/.daily-dev/hooks/codex/" 'if .hooks then .hooks |= (map_values(map(.hooks |= map(select((.command // "") | startswith($p) | not))) | map(select(.hooks | length > 0))) | with_entries(select(.value | length > 0))) else . end' "$h" > "$h.dd-tmp" && mv "$h.dd-tmp" "$h"
+   . ~/.daily-dev/target-codex.sh || exit 1
+   jq --arg p "$hookcmd/" 'if .hooks then .hooks |= (map_values(map(.hooks |= map(select((.command // "") | startswith($p) | not))) | map(select(.hooks | length > 0))) | with_entries(select(.value | length > 0))) else . end' "$h" > "$h.dd-tmp" && mv "$h.dd-tmp" "$h"
    ```
 
-3. **Instructions:** remove the sections of `~/.codex/AGENTS.md`, or the project `AGENTS.md` the user chose in Step 6, that match `~/.daily-dev/repo/codex/ADDITIONS.md`, after showing them to the user.
-4. **Codex settings:** ask before removing the settings from Steps 1, 4, and 5 in `~/.codex/config.toml` (`tools.update_plan.enabled`, `default_mode_request_user_input`, `agents.max_threads`); other workflows may rely on them. Leave `hooks.state` entries alone; Codex ignores entries for hooks that no longer exist.
-5. **Daily-Dev home:** if `~/.daily-dev/config.json` still has a `claude` object, the Claude edition is installed: remove only the `codex` object from the config, and keep `~/.daily-dev/bin` and the `settings` object, which both editions share. Otherwise ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups).
-6. Tell the user what was removed, and that the `.daily-dev` entry in the global gitignore was left in place because project folders may still exist.
+3. **Instructions:** remove the sections of `$instr`, the file or files the user chose in Step 6, that match `~/.daily-dev/repo/codex/ADDITIONS.md`, after showing them to the user.
+4. **Codex settings:** ask before removing the settings from Steps 1, 4, and 5 in `$toml` (`tools.update_plan.enabled`, `default_mode_request_user_input`, `agents.max_threads`); other workflows may rely on them. Leave `hooks.state` entries alone; Codex ignores entries for hooks that no longer exist. For a Repository install, also leave the project's `trust_level` in `~/.codex/config.toml`, which the user may want for other reasons, unless the user asks to remove it.
+5. **Install record:** for a Repository install, remove the `codex` object from `$cfg`, and the file once it holds nothing else, then remove `/.agents/skills/dd-*/` and `/.codex/hooks/dd-*.sh` from `$ex`, unless another install record in `~/.daily-dev/projects/` belongs to a worktree of the same repository (the exclude file is shared). Keep `/.daily-dev/` and any line for a personal file, because those files stay behind and can hold personal data. For the User install, remove the `codex` object from `~/.daily-dev/config.json`.
+6. **Daily-Dev home:** keep `~/.daily-dev` while another install remains: a `claude` or `codex` object in `~/.daily-dev/config.json`, or any file in `~/.daily-dev/projects/`. Both editions share `~/.daily-dev/bin`, the clone, and the `settings` object. When no install remains, ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups).
+7. Tell the user what was removed, and that the `.daily-dev` entry in the global gitignore, or in the repository's exclude file or `.gitignore`, was left in place because project folders may still exist.
+8. Remove `~/.daily-dev/target-codex.sh`.
 

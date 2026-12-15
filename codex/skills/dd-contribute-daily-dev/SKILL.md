@@ -59,12 +59,15 @@ If either command fails or prints nothing, stop and report the error.
 
 ## Step 2: Mirror Installed Skill Changes
 
-Port session corrections from `~/.agents/skills/<name>/` (where edits land first) into `~/.daily-dev/repo/codex/skills/<name>/` (the basis for the contribution), leaving any persistent local customizations in the installed copy untouched.
+The installed skills folder `<skills>` is `<root>/.agents/skills` when the current repository has a Repository install of Daily-Dev (a file in `~/.daily-dev/projects/` whose `codex.root` is the repository's top level (`git rev-parse --show-toplevel`) or, in a linked worktree, its main checkout (the parent of `git rev-parse --path-format=absolute --git-common-dir`)), and `~/.agents/skills` otherwise. `<cfg>` is that install's record: the Repository install's file, or `~/.daily-dev/config.json`.
+
+Port session corrections from `<skills>/<name>/` (where edits land first) into `~/.daily-dev/repo/codex/skills/<name>/` (the basis for the contribution), leaving any persistent local customizations in the installed copy untouched.
 
 Detect drifted skills:
 
 ```bash
-for skill in ~/.agents/skills/*/; do
+skills=~/.agents/skills   # or <root>/.agents/skills for a Repository install
+for skill in "$skills"/*/; do
   name=$(basename "$skill")
   repo_dir=~/.daily-dev/repo/codex/skills/"$name"
   [ -d "$repo_dir" ] || continue
@@ -243,9 +246,9 @@ Report the pushed commit hash.
 
 ## Step 10: Update Config
 
-In source mode, update `~/.daily-dev/config.json` so the next `$dd-update-daily-dev` does not re-surface the just-pushed changes:
+In source mode, update `<cfg>` (Step 2) so the next `$dd-update-daily-dev` does not re-surface the just-pushed changes:
 
-1. Read `~/.daily-dev/config.json`
+1. Read `<cfg>`
 2. Set `codex.lastUpdateHead` (creating the `codex` object or key if missing) to the current HEAD: `git -C ~/.daily-dev/repo rev-parse HEAD`
 3. Write the updated config back
 

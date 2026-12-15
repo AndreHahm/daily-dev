@@ -1,6 +1,6 @@
 # Codex Additions
 
-Daily-Dev-recommended additions for Codex instructions. For project-local setup, merge these sections into `AGENTS.md`. For user-global setup, merge them into the user's configured Codex instruction file.
+Daily-Dev-recommended additions for Codex instructions. For project-local setup, merge these sections into `AGENTS.md`. For user-global setup, merge them into the user's configured Codex instruction file. A Repository-scope install uses the one file setup recorded: the repository's `AGENTS.md` or `~/.codex/AGENTS.md`.
 
 Each `##` section below maps to a same-named section in the target instruction file.
 
