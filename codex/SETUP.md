@@ -133,13 +133,15 @@ Example shape:
 
 ### Install the Settings Resolver
 
-Skills read their settings through `~/.daily-dev/bin/dd-config`, which both editions share. Install it and its schema; the copy is safe to repeat:
+Skills read their settings through the resolver `dd-config`, which both editions share. It has two copies. Skills run the project copy in a repository's `.daily-dev/bin/`, so that they keep working in a sandbox that reaches only the repository; each worktree gets its own. Skills never run a project copy that git tracks. The user copy in `~/.daily-dev/bin/` only restores the project copy: a skill that finds no project copy runs `~/.daily-dev/bin/dd-config bin sync`, which checks the user copy against its `SHA256SUMS` and copies it into the repository. Install the user copy, its schema, and its checksums; the copy is safe to repeat:
 
 ```bash
 mkdir -p ~/.daily-dev/bin
-cp ~/.daily-dev/repo/config/dd-config ~/.daily-dev/repo/config/config.schema.json ~/.daily-dev/bin/
+cp ~/.daily-dev/repo/config/dd-config ~/.daily-dev/repo/config/config.schema.json ~/.daily-dev/repo/config/SHA256SUMS ~/.daily-dev/bin/
 chmod +x ~/.daily-dev/bin/dd-config
 ```
+
+The project copy must stay out of git, since anyone who can push could change a tracked one. The global gitignore entry in Step 2 covers it; a repository that tracks `.daily-dev/` ignores `.daily-dev/bin/` itself. `~/.daily-dev/bin/dd-config bin status`, run in a repository, checks both copies.
 
 Settings are optional, and with none every skill keeps its built-in behavior. Personal defaults go in the `settings` object of `~/.daily-dev/config.json`, a team's in `.daily-dev.json` at a repository's root, and personal overrides for one repository in `.daily-dev/config.local.json`. The `$dd-config` skill shows, explains, and changes them.
 

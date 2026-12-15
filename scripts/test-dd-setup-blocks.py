@@ -295,7 +295,7 @@ def test_resolver(tmp):
         for _ in range(2):  # a repeated install must leave the same result
             run(doc, "~/.daily-dev/repo/config/dd-config", home)
         bindir = os.path.join(home, ".daily-dev/bin")
-        for name in ("dd-config", "config.schema.json"):
+        for name in ("dd-config", "config.schema.json", "SHA256SUMS"):
             with open(os.path.join(ROOT, "config", name), "rb") as a, open(os.path.join(bindir, name), "rb") as b:
                 check(a.read() == b.read(), f"{doc}: installs an exact copy of {name}")
         check(os.access(os.path.join(bindir, "dd-config"), os.X_OK), f"{doc}: the installed resolver is executable")
@@ -304,6 +304,17 @@ def test_resolver(tmp):
                            env={"HOME": home, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull})
         got = json.loads(r.stdout)["settings"]["watchPr.duration"] if r.returncode == 0 else r.stderr
         check(got == {"value": "3h", "source": "user"}, f"{doc}: the installed resolver reads the user layer, got {got}")
+        repo = os.path.join(home, "work")
+        env = {"HOME": home, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
+        os.makedirs(repo)
+        subprocess.run(["git", "init", "-q"], cwd=repo, env=env, check=True)
+        with open(os.path.join(repo, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
+            f.write(".daily-dev\n")
+        r = subprocess.run([os.path.join(bindir, "dd-config"), "bin", "sync"], cwd=repo, capture_output=True, text=True, env=env)
+        check(r.returncode == 0 and os.path.isfile(os.path.join(repo, ".daily-dev", "bin", "dd-config")),
+              f"{doc}: the installed user copy restores a project copy, got {r.returncode} {r.stdout} {r.stderr}")
+        r = subprocess.run([os.path.join(repo, ".daily-dev", "bin", "dd-config"), "bin", "status"], cwd=repo, capture_output=True, text=True, env=env)
+        check(r.returncode == 0, f"{doc}: both copies pass bin status after the restore, got {r.returncode} {r.stdout}")
 
 
 def main():

@@ -356,7 +356,7 @@ Never overwrite unrelated user instructions.
 
 ### Step 5: Refresh Hooks and Rules
 
-First refresh the settings resolver with the commands from [SETUP.md](SETUP.md) Step 1, "Install the Settings Resolver". Always run them, since every skill reads its settings through the resolver.
+First refresh the settings resolver with the commands from [SETUP.md](SETUP.md) Step 1, "Install the Settings Resolver". Always run them, since every skill reads its settings through the resolver. A project copy in a repository's `.daily-dev/bin/` keeps the old version until `~/.daily-dev/bin/dd-config bin sync`, run in that repository, refreshes it. Until then, a skill that asks it for a newer key gets exit 1 and says Daily-Dev needs updating, and `bin status` there reports that the copies differ.
 
 Skip the rest of this step unless `claude.secretProtection.enabled` or `claude.taskContinuation.enabled` is `true`, or `claude.permissionPresets.presets` is non-empty, in `~/.daily-dev/config.json`. Every command below is safe to repeat: the copy overwrites the scripts, hooks that are already registered are skipped, and rules that are not managed are never touched.
 

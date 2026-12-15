@@ -35,8 +35,8 @@ Each skill is self-contained. Skills compose other skills to any depth via `/ski
 ## Key Files
 
 - `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `claude.{excludeSkills, lastUpdateHead, configVersion, secretProtection, taskContinuation, permissionPresets, linkSkills}`; the parallel `codex.*` object is present when the Codex edition is also installed.
-- `config/` — The settings resolver `dd-config` and its schema `config.schema.json`, shared by both editions. Setup installs them to `~/.daily-dev/bin/`; `scripts/test-dd-config.py` tests the resolver.
-- Settings layers — `.daily-dev/config.local.json` (local), `.daily-dev.json` at a repository root (team), and the `settings` object of `~/.daily-dev/config.json` (user). Skills read them only through `~/.daily-dev/bin/dd-config`; `/dd-config` shows and changes them.
+- `config/` — The settings resolver `dd-config` and its schema `config.schema.json`, shared by both editions. Setup installs them, with `SHA256SUMS`, to `~/.daily-dev/bin/` (the user copy); `dd-config bin sync` there restores the project copy `.daily-dev/bin/` that skills run, and `dd-config bin status` checks both against their checksums. `scripts/test-dd-config.py` tests the resolver.
+- Settings layers — `.daily-dev/config.local.json` (local), `.daily-dev.json` at a repository root (team), and the `settings` object of `~/.daily-dev/config.json` (user). Skills read them only through the project copy `.daily-dev/bin/dd-config`; `/dd-config` shows and changes them.
 - `~/.daily-dev/repo/` — Local clone or fork of the daily-dev repo (skill source for install/update)
 - `~/.claude/skills/` — Installed Claude Code skills
 - `~/.daily-dev/hooks/claude/` — Installed hook scripts, registered in `~/.claude/settings.json` when the user enables secret protection or task continuation

@@ -6,7 +6,7 @@ Read the signals top to bottom and stop at the first that fits. Each row names t
 
 | Signal | Usual next skill |
 |---|---|
-| A handoff in `<artifacts>/handoff/` newer than the last commit, and the user is starting a session | `/dd-resume-handoff` |
+| A handoff in `.daily-dev/handoff/` (never in the artifact root) newer than the last commit, and the user is starting a session | `/dd-resume-handoff` |
 | Uncommitted implementation changes outside `<artifacts>/` | `/dd-finalize`, which also moves work off the default branch |
 | A plan in `<artifacts>/plans/` with `status: draft` | `/dd-refine-plan` |
 | A plan with `status: ready` | `/dd-implement-plan` |

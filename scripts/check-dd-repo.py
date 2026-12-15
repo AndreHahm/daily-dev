@@ -252,8 +252,10 @@ def check_invocation_and_size():
 
 
 SETTING_REF = re.compile(r"`([a-z][A-Za-z]*(?:\.[A-Za-z]+)*)`\s+\(default:?\s+(?:`([^`]*)`|(unset))\)")
-DURABLE = re.compile(r"(?<![~\w/])\.daily-dev/(plans|specs|shells|ideas|improvements\.md|handoff|understand|threat-model\.md|audit\.(?:md|html)|onboarding\.(?:md|html)|swot\.(?:md|html)|codebase-map\.(?:md|html)|test-plan\.md|retro-ledger\.jsonl|prototypes|issues)")
-RESOLVER_GET = re.compile(r"~/\.daily-dev/bin/dd-config get ([^`\n&|;>]+)")
+DURABLE = re.compile(r"(?<![~\w/])\.daily-dev/(plans|specs|shells|ideas|improvements\.md|understand|threat-model\.md|audit\.(?:md|html)|onboarding\.(?:md|html)|swot\.(?:md|html)|codebase-map\.(?:md|html)|test-plan\.md|prototypes|issues)")
+# Skills run the project copy; the user copy only restores it (dd-config bin sync).
+RESOLVER_GET = re.compile(r"(?<![~\w/])\.daily-dev/bin/dd-config get ([^`\n&|;>]+)")
+USER_COPY_GET = re.compile(r"~/\.daily-dev/bin/dd-config (?:get|show|validate|set|unset|example)\b")
 # Keys only one edition reads: its own subagents, and the peer it calls (Codex for Claude, Claude for Codex).
 EDITION_KEYS = {"subagents.claude.": "claude", "subagents.codex.": "codex", "peerReview.codex.": "claude", "peerReview.claude.": "codex"}
 
@@ -298,6 +300,10 @@ def check_settings():
                 for f in (x for x in files if x.endswith(".md")):
                     rel = os.path.relpath(os.path.join(dirpath, f), ROOT)
                     text = read(rel)
+                    if RESOLVER_GET.search(text) and "git ls-files .daily-dev/bin" not in text:
+                        problem(f"{rel}: runs the project copy without the tracked-resolver guard (`git ls-files .daily-dev/bin`)")
+                    if USER_COPY_GET.search(text):
+                        problem(f"{rel}: runs ~/.daily-dev/bin/dd-config to read settings; run the project copy .daily-dev/bin/dd-config and let the user copy only restore it")
                     for m in RESOLVER_GET.finditer(re.sub(r"\\\n\s*", " ", text)):  # join continued lines
                         calls = True
                         asked |= {(rel, k) for k in m.group(1).split()
@@ -331,7 +337,7 @@ def check_settings():
             if 'model: "opus"' in body:
                 problem(f"{base}/SKILL.md: hard-codes model: \"opus\"; read subagents.{ed}.model instead")
             if keys and not calls and s != "dd-config":
-                problem(f"{base}: names settings but never runs ~/.daily-dev/bin/dd-config get")
+                problem(f"{base}: names settings but never runs .daily-dev/bin/dd-config get")
             for rel, k in sorted(asked):
                 if k not in leaves:
                     problem(f"{rel}: dd-config get asks for `{k}`, which is not in config/config.schema.json")
@@ -356,8 +362,32 @@ def check_settings():
             problem(f"{s}: only one edition names setting `{k}`")
 
 
+def check_resolver_files():
+    """config/SHA256SUMS records the resolver setup installs; the example file matches the schema."""
+    import hashlib
+    import subprocess
+    sums = {}
+    for line in read("config/SHA256SUMS").splitlines():
+        m = re.fullmatch(r"([0-9a-f]{64}) [ *](\S+)", line.strip())
+        if m:
+            sums[m.group(2)] = m.group(1)
+    for name in ("dd-config", "config.schema.json"):
+        with open(os.path.join(ROOT, "config", name), "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
+        if sums.get(name) != digest:
+            problem(f"config/SHA256SUMS: {name} does not match; run (cd config && sha256sum dd-config config.schema.json > SHA256SUMS)")
+    out = subprocess.run([sys.executable, os.path.join(ROOT, "config", "dd-config"), "example"],
+                         capture_output=True, text=True, cwd=ROOT)
+    example = os.path.join(".daily-dev", "config.example.json")
+    if not os.path.isfile(os.path.join(ROOT, example)):
+        problem(f"{example} is missing; run config/dd-config example > {example}")
+    elif out.returncode != 0 or json.loads(out.stdout) != json.loads(read(example)):
+        problem(f"{example} does not match config/dd-config example; run config/dd-config example > {example}")
+
+
 def main():
     check_editions()
+    check_resolver_files()
     check_links()
     check_invocation_and_size()
     check_settings()

@@ -5,9 +5,9 @@ description: "Write a handoff file at .daily-dev/handoff/<YYYY-MM-DD>-<slug>.md 
 
 # Create Handoff
 
-Write a session handoff file at `<artifacts>/handoff/<YYYY-MM-DD>-<slug>.md` so a fresh session can pick up where this one left off.
+Write a session handoff file at `.daily-dev/handoff/<YYYY-MM-DD>-<slug>.md` so a fresh session can pick up where this one left off. Handoffs stay in `.daily-dev/`, never in the artifact root, because handoffs can hold personal data or secrets.
 
-Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+Durable files this skill reads or writes live in the artifact root. Read it first: run `.daily-dev/bin/dd-config get artifactRoot` from the repository root, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. Never run it while git tracks a file in `.daily-dev/bin` (`git ls-files .daily-dev/bin` prints a path): stop and report it, because anyone who can push could change a tracked resolver. If the command is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again. The setting fails closed: on any non-zero exit, or when the command is still missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 ## Step 1: Resolve the Target Path
 
@@ -25,7 +25,7 @@ If the work is anchored to an existing artifact (a plan at `<artifacts>/plans/<s
 
 The user may pass an explicit slug or path; honor it.
 
-The target path is `<artifacts>/handoff/<YYYY-MM-DD>-<slug>.md`. If the path already exists, append `-2`, `-3`, etc. until the path is free.
+The target path is `.daily-dev/handoff/<YYYY-MM-DD>-<slug>.md` at the repository root, not under the artifact root. If the path already exists, append `-2`, `-3`, etc. until the path is free.
 
 State the chosen path before continuing.
 
@@ -47,7 +47,7 @@ When something is genuinely unclear and would leave a gap in the handoff, use `A
 
 ## Step 3: Write the Handoff File
 
-Run the `/dd-plain-prose` skill in author mode, with the next session's agent as the reader. Then create `<artifacts>/handoff/` if it does not exist. Write the file at the path picked in Step 1.
+Run the `/dd-plain-prose` skill in author mode, with the next session's agent as the reader. Then create `.daily-dev/handoff/` if it does not exist; it is not part of the artifact root. Then run two checks. First, if git tracks a file in it (`git ls-files .daily-dev/handoff` prints a path), stop before writing and ask the user to untrack the folder (`git rm -r --cached .daily-dev/handoff`). Then, if git does not ignore it (`git check-ignore -q .daily-dev/handoff/` exits non-zero), add a line `handoff/` to `.daily-dev/.gitignore`, creating the file when needed, and tell the user, because handoffs can hold personal data or secrets. Write the file at the path picked in Step 1.
 
 Lead with `# Handoff: <Task Title>`. Cover the items gathered in Step 2 in whatever structure fits the session — drafting, refining, implementing, and investigating sessions each have different shapes and don't all map to the same headings. Close with a clear statement of the next concrete action so the new session knows exactly what to do first.
 
