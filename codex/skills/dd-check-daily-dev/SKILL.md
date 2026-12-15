@@ -26,6 +26,7 @@ Run each check read-only and record the result as **ok**, **problem** (with the 
 5. **Codex settings in `~/.codex/config.toml`:** `tools.update_plan.enabled` is `true` (required: workflow skills track their steps with it). The optional settings from the setup guide, `default_mode_request_user_input` under `[features]` and `agents.max_threads`, are reported as on or off. Every section of `~/.daily-dev/repo/codex/ADDITIONS.md` appears in `~/.codex/AGENTS.md` or in the project's `AGENTS.md`.
 6. **Optional hooks:** if `codex.secretProtection.enabled` is `true`, its scripts exist and are executable in `~/.daily-dev/hooks/codex/`, they are registered in `~/.codex/hooks.json`, and `hooks.state` in `~/.codex/config.toml` has a trusted entry for each; an untrusted hook does not run. If the config does not mention `codex.secretProtection`, the feature has not been offered yet.
 7. **Global gitignore:** the file that `git config --global core.excludesfile` names ignores `.daily-dev`.
+8. **Daily-Dev settings:** `~/.daily-dev/bin/dd-config` and `~/.daily-dev/bin/config.schema.json` exist and match `~/.daily-dev/repo/config/` (`cmp`). `~/.daily-dev/bin/dd-config validate`, run from the current repository so that its team and local layers are read too, reports no problems. Git must not track, and must ignore, every file under the main checkout's `.daily-dev/` that the resolver uses: `bin/dd-config`, `bin/config.schema.json`, and `config.local.json`. A tracked one is a problem, because anyone who can push could change it, and the resolver refuses to run a tracked project copy. A project copy that differs from the user copy is a note, not a problem: the repository pinned an older resolver on purpose.
 
 ## Step 2: Report
 
@@ -38,6 +39,7 @@ Use `request_user_input` to ask which problems to fix, listing the fixable ones;
 - Missing skills: copy each one from the repo, as in the setup step that installs skills.
 - Pending migrations or an outdated install: run the `$dd-update-daily-dev` skill, which runs the migrations and updates the skills together.
 - Codex settings, additions, hooks, and the gitignore entry: the corresponding setup step.
+- Daily-Dev settings (check 8): a missing or outdated resolver, by the "Install the Settings Resolver" block in setup Step 1. Invalid settings, by the `$dd-config` skill, which sets or unsets them. A tracked file, by `git rm --cached` on it after the user agrees. A pinned project copy the user wants refreshed, by `$dd-config init`.
 - Leftover unprefixed folders: remove them, to the system trash where one is available, after confirming each one is an old copy of a Daily-Dev skill and not a skill of the user's own.
 
 After the fixes, re-run the checks for the problems that were fixed and report the result.

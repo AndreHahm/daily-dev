@@ -360,7 +360,9 @@ Never overwrite unrelated user instructions.
 
 ### Step 5: Refresh Hooks
 
-Skip this step unless `codex.secretProtection.enabled` or `codex.taskContinuation.enabled` is `true` in `~/.daily-dev/config.json`. Every command below is safe to repeat: the copy overwrites the scripts, and hooks that are already registered are skipped.
+First refresh the settings resolver with the commands from [SETUP.md](SETUP.md) Step 1, "Install the Settings Resolver". Always run them, since every skill reads its settings through the resolver.
+
+Skip the rest of this step unless `codex.secretProtection.enabled` or `codex.taskContinuation.enabled` is `true` in `~/.daily-dev/config.json`. Every command below is safe to repeat: the copy overwrites the scripts, and hooks that are already registered are skipped.
 
 1. Reinstall the hook scripts with the commands from [SETUP.md](SETUP.md) Step 7, item 1.
 2. If `codex.secretProtection.enabled` is `true`, re-register its hooks with the commands from SETUP.md Step 7, item 2.

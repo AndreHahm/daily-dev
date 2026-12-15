@@ -137,6 +137,18 @@ Example shape:
 }
 ```
 
+### Install the Settings Resolver
+
+Skills read their settings through `~/.daily-dev/bin/dd-config`, which both editions share. Install it and its schema; the copy is safe to repeat:
+
+```bash
+mkdir -p ~/.daily-dev/bin
+cp ~/.daily-dev/repo/config/dd-config ~/.daily-dev/repo/config/config.schema.json ~/.daily-dev/bin/
+chmod +x ~/.daily-dev/bin/dd-config
+```
+
+Settings are optional, and with none every skill keeps its built-in behavior. Personal defaults go in the `settings` object of `~/.daily-dev/config.json`, a team's in `.daily-dev.json` at a repository's root, and personal overrides for one repository in `.daily-dev/config.local.json`. The `/dd-config` skill shows, explains, and changes them.
+
 ## Step 2: Add `.daily-dev` to Global Gitignore
 
 Some skills store project-level files in a `.daily-dev/` directory (specs, plans, improvements). Add it to the user's global gitignore to keep project repos clean:
@@ -396,6 +408,6 @@ Remove the Claude edition of Daily-Dev when the user asks for it. This is not pa
 
 4. **Instructions:** remove the `~/.claude/CLAUDE.md` sections whose headings match the `##` sections of `~/.daily-dev/repo/claude/ADDITIONS.md`, after showing them to the user.
 5. **Shared settings:** ask before removing `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` and the `Skill(dd-...)` entries in `permissions.allow`; other tools may rely on the first.
-6. **Daily-Dev home:** if `~/.daily-dev/config.json` still has a `codex` object, the Codex edition is installed: remove only the `claude` object from the config. Otherwise ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups).
+6. **Daily-Dev home:** if `~/.daily-dev/config.json` still has a `codex` object, the Codex edition is installed: remove only the `claude` object from the config, and keep `~/.daily-dev/bin` and the `settings` object, which both editions share. Otherwise ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups).
 7. Tell the user what was removed, and that the `.daily-dev` entry in the global gitignore was left in place because project folders may still exist.
 

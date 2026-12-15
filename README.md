@@ -183,6 +183,10 @@ Workflow skills track their steps with Claude Code's task tools, and child skill
 
 Outside auto mode, Claude Code asks before most shell commands. Setup can add two optional presets for the Claude Code edition: [`dd-readonly`](claude/presets/dd-readonly.json) allows read-only git inspection and directory listing and asks before git commands that write output files, force-pushing, hard resets, and `git clean`; [`dd-dev-tools`](claude/presets/dd-dev-tools.json) allows test, lint, format, and type-check commands and asks before script runners, `make`, and package installs. Codex needs no equivalent, because it already runs sandboxed commands without prompting. See [Claude setup](claude/SETUP.md#step-8-permission-presets).
 
+## Settings
+
+Daily-Dev works with no configuration. When you want to change its defaults, settings come in layers, highest first: a request in your prompt for one run, `.daily-dev/config.local.json` (your overrides for one repository, gitignored), `.daily-dev.json` at the repository root (the team's settings, tracked), the `settings` object in `~/.daily-dev/config.json` (your defaults everywhere), and each skill's own default. Skills read them through one resolver, `~/.daily-dev/bin/dd-config`, which checks every value against [the schema](config/config.schema.json) and skips an invalid one with a warning. Run [`/dd-config`](claude/skills/dd-config/SKILL.md) (Claude Code) or [`$dd-config`](codex/skills/dd-config/SKILL.md) (Codex) to see what is set and where, to explain a key, or to change one; `/dd-config init` adds a reference file listing every key to a repository.
+
 ## Prompt Examples
 
 These are prompts you can type directly into Claude Code or Codex (use `$skill-name` in Codex). Skill names work as natural words in your sentences.

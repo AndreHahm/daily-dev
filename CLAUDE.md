@@ -22,7 +22,8 @@ claude/                   # Claude Code edition (canonical Claude tree)
 └── CLAUDE.md, AGENTS.md  # Edition-specific agent instructions
 codex/                    # Codex edition (parallel tree)
 assets/                   # Pipeline diagrams used by the README
-scripts/                  # Repo-maintenance scripts: test-dd-hooks.sh, test-dd-setup-blocks.py, check-dd-repo.py
+config/                   # Settings resolver (dd-config) and schema, shared by both editions
+scripts/                  # Repo-maintenance scripts: test-dd-hooks.sh, test-dd-setup-blocks.py, test-dd-config.py, check-dd-repo.py
 .github/workflows/        # CI running the scripts on pull requests
 README.md, CONTRIBUTING.md, SETUP.md, UPDATE.md, MIGRATION.md, SKILL-CONVENTIONS.md  # Root docs; the last four route to the editions
 ```
@@ -34,6 +35,8 @@ Each skill is self-contained. Skills compose other skills to any depth via `/ski
 ## Key Files
 
 - `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `claude.{excludeSkills, lastUpdateHead, configVersion, secretProtection, taskContinuation, permissionPresets, linkSkills}`; the parallel `codex.*` object is present when the Codex edition is also installed.
+- `config/` — The settings resolver `dd-config` and its schema `config.schema.json`, shared by both editions. Setup installs them to `~/.daily-dev/bin/`; `scripts/test-dd-config.py` tests the resolver.
+- Settings layers — `.daily-dev/config.local.json` (local), `.daily-dev.json` at a repository root (team), and the `settings` object of `~/.daily-dev/config.json` (user). Skills read them only through `~/.daily-dev/bin/dd-config`; `/dd-config` shows and changes them.
 - `~/.daily-dev/repo/` — Local clone or fork of the daily-dev repo (skill source for install/update)
 - `~/.claude/skills/` — Installed Claude Code skills
 - `~/.daily-dev/hooks/claude/` — Installed hook scripts, registered in `~/.claude/settings.json` when the user enables secret protection or task continuation

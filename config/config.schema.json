@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/AndreHahm/daily-dev/main/config/config.schema.json",
+  "title": "Daily-Dev settings",
+  "description": "Settings for Daily-Dev skills. Layers, highest first: a request in the prompt for one run, .daily-dev/config.local.json, .daily-dev.json at the repository root, the settings object of ~/.daily-dev/config.json, the default here. Only keys whose default is null accept null, which means unset: the skill keeps its own behavior. Keys starting with // or $ are comments and are ignored.",
+  "type": "object",
+  "patternProperties": {"^(//|\\$)": {}},
+  "additionalProperties": false,
+  "properties": {
+    "subagents": {
+      "type": "object",
+      "patternProperties": {"^(//|\\$)": {}},
+      "additionalProperties": false,
+      "properties": {
+        "claude": {
+          "type": "object",
+          "patternProperties": {"^(//|\\$)": {}},
+          "additionalProperties": false,
+          "properties": {
+            "model": {"type": "string", "pattern": "^[A-Za-z0-9._:/\\[\\]-]+$", "default": "opus", "x-usedBy": [], "description": "Model for the generic subagents Claude-edition skills launch: an alias such as opus, sonnet, or fable, a full model ID, or inherit for the session's own model."},
+            "effort": {"type": ["string", "null"], "enum": ["low", "medium", "high", "xhigh", "max", null], "default": null, "x-usedBy": [], "description": "Reasoning effort for those subagents. Unset keeps the harness default."}
+          }
+        },
+        "codex": {
+          "type": "object",
+          "patternProperties": {"^(//|\\$)": {}},
+          "additionalProperties": false,
+          "properties": {
+            "model": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9._:/\\[\\]-]+$", "default": null, "x-usedBy": [], "description": "Model for the sub-agents Codex-edition skills spawn. Unset inherits the Codex model defaults."},
+            "effort": {"type": ["string", "null"], "enum": ["low", "medium", "high", "xhigh", null], "default": null, "x-usedBy": [], "description": "Reasoning effort for those sub-agents. Unset inherits the Codex default."}
+          }
+        }
+      }
+    },
+    "peerReview": {
+      "type": "object",
+      "patternProperties": {"^(//|\\$)": {}},
+      "additionalProperties": false,
+      "properties": {
+        "mode": {"type": "string", "enum": ["auto", "off"], "default": "auto", "x-usedBy": [], "description": "auto lets skills send review content (diffs, plans) to the other edition's model for a second opinion; off skips that step, and the skill reports that config disabled it."},
+        "model": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9._:/\\[\\]-]+$", "default": null, "x-usedBy": [], "description": "Model the peer runs on. It must belong to the peer's family. Unset keeps the peer CLI's own default."},
+        "effort": {"type": ["string", "null"], "enum": ["low", "medium", "high", "xhigh", "max", null], "default": null, "x-usedBy": [], "description": "Reasoning effort for the peer. Unset keeps the peer CLI's own default."}
+      }
+    },
+    "oracleEscalation": {"type": "string", "enum": ["ask", "off"], "default": "ask", "x-usedBy": [], "description": "ask offers to consult the oracle when a skill is stuck; off never offers it."},
+    "commands": {
+      "type": "object",
+      "patternProperties": {"^(//|\\$)": {}},
+      "additionalProperties": false,
+      "properties": {
+        "test": {"type": ["string", "null"], "default": null, "x-usedBy": [], "description": "Command that runs the whole test suite. Unset: skills work it out from the project's docs and manifests. A team value runs on every contributor's machine."},
+        "testSingle": {"type": ["string", "null"], "pattern": "\\{target\\}", "default": null, "x-usedBy": [], "description": "Command that runs one test file or test, with {target} where the file or test name goes."},
+        "build": {"type": ["string", "null"], "default": null, "x-usedBy": [], "description": "Command that builds the project."},
+        "lint": {"type": ["string", "null"], "default": null, "x-usedBy": [], "description": "Command that lints the project."},
+        "devServer": {"type": ["string", "null"], "default": null, "x-usedBy": [], "description": "Command that starts the development server."},
+        "devServerPort": {"type": ["integer", "null"], "minimum": 1, "maximum": 65535, "default": null, "x-usedBy": [], "description": "Port the development server listens on."}
+      }
+    },
+    "reports": {
+      "type": "object",
+      "patternProperties": {"^(//|\\$)": {}},
+      "additionalProperties": false,
+      "properties": {
+        "format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for every report skill that has no setting of its own. Unset: each report keeps its own default."},
+        "audit": {"type": "object", "patternProperties": {"^(//|\\$)": {}}, "additionalProperties": false, "properties": {"format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}}},
+        "onboard": {"type": "object", "patternProperties": {"^(//|\\$)": {}}, "additionalProperties": false, "properties": {"format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}}},
+        "mapCodebase": {"type": "object", "patternProperties": {"^(//|\\$)": {}}, "additionalProperties": false, "properties": {"format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}}},
+        "swotAnalysis": {"type": "object", "patternProperties": {"^(//|\\$)": {}}, "additionalProperties": false, "properties": {"format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}}}
+      }
+    },
+    "ship": {
+      "type": "object",
+      "patternProperties": {"^(//|\\$)": {}},
+      "additionalProperties": false,
+      "properties": {
+        "defaultAction": {"type": "string", "enum": ["ask", "pr", "push", "commit"], "default": "ask", "x-usedBy": [], "description": "What dd-ship does without asking: open a PR, push, or only commit. ask keeps the question."},
+        "versionBump": {"type": "string", "enum": ["ask", "never"], "default": "ask", "x-usedBy": [], "description": "never skips the version-bump question."}
+      }
+    },
+    "branches": {
+      "type": "object",
+      "patternProperties": {"^(//|\\$)": {}},
+      "additionalProperties": false,
+      "properties": {
+        "pattern": {"type": ["string", "null"], "pattern": "\\{slug\\}", "default": null, "x-usedBy": [], "description": "Branch-name pattern with {slug} and optionally {type}, for example feat/{slug} or {type}/{slug}. Unset: names follow the repository's recent branches."},
+        "confirmName": {"type": "boolean", "default": true, "x-usedBy": [], "description": "false uses the suggested branch name without asking."}
+      }
+    },
+    "resolveFindings": {
+      "type": "object",
+      "patternProperties": {"^(//|\\$)": {}},
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "enum": ["ask", "direct", "plan"], "default": "ask", "x-usedBy": [], "description": "direct applies findings at once, plan drafts a plan first, ask keeps the question."},
+        "autoFinalize": {"type": "boolean", "default": true, "x-usedBy": [], "description": "false stops after applying findings on the direct path, before finalizing."}
+      }
+    },
+    "watchPr": {
+      "type": "object",
+      "patternProperties": {"^(//|\\$)": {}},
+      "additionalProperties": false,
+      "properties": {
+        "duration": {"type": "string", "pattern": "^[1-9][0-9]*(m|h)$", "default": "2h", "x-usedBy": [], "description": "How long a watch runs when no duration is given, as minutes (90m) or hours (2h)."},
+        "quietSeconds": {"type": "integer", "minimum": 0, "default": 300, "x-usedBy": [], "description": "How long the PR must be quiet before it can look ready."},
+        "reviewerGraceSeconds": {"type": "integer", "minimum": 0, "default": 900, "x-usedBy": [], "description": "How long to wait while a review looks to be on its way."},
+        "fixCi": {"type": "string", "enum": ["ask", "leave"], "default": "ask", "x-usedBy": [], "description": "ask offers to fix a real CI failure; leave records it for the user without offering."},
+        "autoUpdateDescription": {"type": "boolean", "default": true, "x-usedBy": [], "description": "false stops the watch from updating the PR description when the PR looks ready."}
+      }
+    },
+    "implement": {
+      "type": "object",
+      "patternProperties": {"^(//|\\$)": {}},
+      "additionalProperties": false,
+      "properties": {
+        "preview": {"type": "string", "enum": ["on", "ask", "off"], "default": "on", "x-usedBy": [], "description": "Whether dd-implement runs a preview for UI changes: on runs it, ask asks first, off skips it."}
+      }
+    },
+    "refinePlan": {
+      "type": "object",
+      "patternProperties": {"^(//|\\$)": {}},
+      "additionalProperties": false,
+      "properties": {
+        "maxAutoIterations": {"type": "integer", "minimum": 1, "default": 2, "x-usedBy": [], "description": "Refinement rounds before dd-refine-plan asks whether to continue."}
+      }
+    },
+    "polishCode": {
+      "type": "object",
+      "patternProperties": {"^(//|\\$)": {}},
+      "additionalProperties": false,
+      "properties": {
+        "maxAutoIterations": {"type": "integer", "minimum": 1, "default": 3, "x-usedBy": [], "description": "Polish rounds before dd-polish-code asks whether to continue."}
+      }
+    },
+    "audit": {
+      "type": "object",
+      "patternProperties": {"^(//|\\$)": {}},
+      "additionalProperties": false,
+      "properties": {
+        "createThreatModel": {"type": "string", "enum": ["ask", "always", "never"], "default": "ask", "x-usedBy": [], "description": "What dd-audit does when the project has no threat model."}
+      }
+    },
+    "projectSkills": {
+      "type": "object",
+      "patternProperties": {"^(//|\\$)": {}},
+      "additionalProperties": false,
+      "properties": {
+        "dir": {"type": ["string", "null"], "default": null, "x-usedBy": [], "description": "Repository-relative folder for project skills, such as .claude/skills. Unset: skills ask or look in the usual places."}
+      }
+    },
+    "selfImprove": {
+      "type": "object",
+      "patternProperties": {"^(//|\\$)": {}},
+      "additionalProperties": false,
+      "properties": {
+        "contributeUpstream": {"type": "string", "enum": ["ask", "never"], "default": "ask", "x-usedBy": [], "description": "never skips the offer to contribute a Daily-Dev skill change upstream."}
+      }
+    },
+    "aiReviewers": {"type": ["array", "null"], "items": {"type": "string", "pattern": "^[A-Za-z0-9-]+(\\[bot\\])?$"}, "default": null, "x-usedBy": [], "description": "GitHub logins of AI review bots. Unset: skills recognize them by their own judgment."},
+    "commit": {
+      "type": "object",
+      "patternProperties": {"^(//|\\$)": {}},
+      "additionalProperties": false,
+      "properties": {
+        "subjectMaxLength": {"type": "integer", "minimum": 20, "default": 100, "x-usedBy": [], "description": "Longest commit subject, in characters."},
+        "body": {"type": "string", "enum": ["none", "allowed", "required"], "default": "none", "x-usedBy": [], "description": "Whether commit messages carry a body."}
+      }
+    },
+    "artifactRoot": {"type": "string", "default": ".daily-dev", "x-layers": ["team"], "x-failClosed": true, "x-usedBy": [], "description": "Repository-relative folder for durable artifacts (plans, specs, handoffs, reports). Only .daily-dev.json can set it. It must stay inside the repository, not be the repository root, and not be under .git. An unusable value stops the skill instead of falling back."}
+  }
+}

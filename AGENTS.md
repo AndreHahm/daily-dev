@@ -19,7 +19,8 @@ codex/                    # Codex edition (canonical Codex tree)
 └── CLAUDE.md, AGENTS.md  # Edition-specific agent instructions
 claude/                   # Claude Code edition (parallel tree)
 assets/                   # Pipeline diagrams used by the README
-scripts/                  # Repo-maintenance scripts: test-dd-hooks.sh, test-dd-setup-blocks.py, check-dd-repo.py
+config/                   # Settings resolver (dd-config) and schema, shared by both editions
+scripts/                  # Repo-maintenance scripts: test-dd-hooks.sh, test-dd-setup-blocks.py, test-dd-config.py, check-dd-repo.py
 .github/workflows/        # CI running the scripts on pull requests
 README.md, CONTRIBUTING.md, SETUP.md, UPDATE.md, MIGRATION.md, SKILL-CONVENTIONS.md  # Root docs; the last four route to the editions
 ```
@@ -31,6 +32,8 @@ For Codex skill conventions, see [`codex/SKILL-CONVENTIONS.md`](codex/SKILL-CONV
 ## Key Files
 
 - `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `codex.{excludeSkills, lastUpdateHead, configVersion, secretProtection, taskContinuation, linkSkills}`; the parallel `claude.*` object is present when the Claude edition is also installed.
+- `config/` — The settings resolver `dd-config` and its schema `config.schema.json`, shared by both editions. Setup installs them to `~/.daily-dev/bin/`; `scripts/test-dd-config.py` tests the resolver.
+- Settings layers — `.daily-dev/config.local.json` (local), `.daily-dev.json` at a repository root (team), and the `settings` object of `~/.daily-dev/config.json` (user). Skills read them only through `~/.daily-dev/bin/dd-config`; `$dd-config` shows and changes them.
 - `~/.daily-dev/repo/` — Local clone or fork of the daily-dev repo (skill source for install/update)
 - `~/.agents/skills/` — Installed Codex skills
 - `~/.daily-dev/hooks/codex/` — Installed hook scripts, registered in `~/.codex/hooks.json` when the user enables secret protection or task continuation
