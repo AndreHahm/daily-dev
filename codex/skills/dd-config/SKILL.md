@@ -60,6 +60,7 @@ Go to Step 7.
 4. **Write it.** Run `dd-config set <key> <value> --layer <layer>`, or `dd-config unset <key> --layer <layer>` for a removal. The resolver reads the value as JSON when that fits the key's type, and as a plain string otherwise; it validates the value and keeps the other keys. If it exits 1, quote its message and go to Step 7.
 5. **Confirm the result.** Run `dd-config get <key>` and report the value now in effect, with its source. A higher layer can still override the new value; when one does, name that layer.
 
+6. **Move existing files for `artifactRoot`.** After the new value is written and confirmed, list the durable files in the old root: `plans/`, `specs/`, `shells/`, `ideas/`, `handoff/`, `understand/`, `prototypes/`, `issues/`, `improvements.md`, `threat-model.md`, `test-plan.md`, `retro-ledger.jsonl`, and the reports `audit`, `onboarding`, `swot`, and `codebase-map` (`.md` and `.html`). Offer to move them with **Move them** (Recommended) and **Leave them** via `request_user_input`. To move, create the new folder first (`mkdir -p <new root>`), then use `git mv` for tracked files and `mv` otherwise. Then offer to rewrite the `spec:` and similar frontmatter paths in moved shells and plans that still name the old root. When the old root was gitignored and the new one is not, say that the moved files are now visible to git, and that handoffs and `retro-ledger.jsonl` hold session details the team may not want committed. Transient files stay in `.daily-dev/`.
 Go to Step 7.
 
 ## Step 5: Init

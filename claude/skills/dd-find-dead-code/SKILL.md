@@ -7,6 +7,8 @@ description: "Find dead code using parallel subagent analysis and optional CLI t
 
 Identify dead code in a codebase. **Core rule: code only used in tests is still dead code.** Only production usage counts.
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 ## Step 1: Detect Languages, Scope & Test Boundaries
 
 Determine the project structure:
@@ -105,7 +107,7 @@ Apply these filters to the merged results from Steps 2 and 3:
 2. **Re-export chains**: Trace barrel files (`index.ts`, `__init__.py`) before declaring a symbol dead. A symbol re-exported through a barrel may have indirect consumers.
 3. **Dynamic usage**: Flag symbols that might be used via reflection (`getattr`, `importlib`, `reflect` package in Go, `proc_macro` in Rust), string-based lookups, or decorator/attribute registration as "likely dead" rather than "definite"
 4. **Cross-package references**: In monorepos, verify a symbol isn't imported by a sibling package before declaring it dead
-5. **Design docs / specs / roadmaps**: If the project has spec files, roadmaps, or TODO files (e.g., `.daily-dev/specs/`, `ROADMAP.md`, `TODO.md`), cross-reference test-only findings against them. Test-only APIs may be planned features awaiting integration — flag as **investigate** rather than **delete**
+5. **Design docs / specs / roadmaps**: If the project has spec files, roadmaps, or TODO files (e.g., `<artifacts>/specs/`, `ROADMAP.md`, `TODO.md`), cross-reference test-only findings against them. Test-only APIs may be planned features awaiting integration — flag as **investigate** rather than **delete**
 
 Classify each finding:
 - **Definite dead**: zero references outside its definition file

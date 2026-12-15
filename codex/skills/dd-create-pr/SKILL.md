@@ -91,4 +91,4 @@ stateDiagram-v2
 
 ## Rules
 
-- Don't reference `.daily-dev/` content (filenames, requirement IDs, shell references, headings) in the title or body. `.daily-dev/` is gitignored, so these references would be opaque to anyone reading without local copies.
+- Don't reference Daily-Dev's working files, in `.daily-dev/` or the artifact root (filenames, requirement IDs, shell references, headings), in the title or body. Gitignored files are missing for anyone reading without local copies, and a tracked artifact root holds working notes that move or get deleted, so these references would not stay meaningful.

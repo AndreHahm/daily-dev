@@ -5,11 +5,13 @@ description: "Migrate legacy files in .daily-dev/ to current formats. Covers pla
 
 # Migrate Daily-Dev Files
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 Current layouts:
 
-- Unexpanded shells live in `.daily-dev/shells/` with `spec:` and `depends_on:` frontmatter.
-- Plans live in `.daily-dev/plans/` with `status:` (required) and optional `spec:` for provenance.
-- `.daily-dev/improvements.md` entries use Type values `direct`, `investigate`, or `plan`. Legacy values `trivial` and `standard` map to `direct` and `plan` respectively.
+- Unexpanded shells live in `<artifacts>/shells/` with `spec:` and `depends_on:` frontmatter.
+- Plans live in `<artifacts>/plans/` with `status:` (required) and optional `spec:` for provenance.
+- `<artifacts>/improvements.md` entries use Type values `direct`, `investigate`, or `plan`. Legacy values `trivial` and `standard` map to `direct` and `plan` respectively.
 
 This skill migrates legacy shapes to those layouts.
 
@@ -19,7 +21,7 @@ Use `TaskCreate` to create a task for each step:
 
 1. Scan and classify existing files
 2. Migrate prompt plan indexes
-3. Process remaining files in `.daily-dev/plans/`
+3. Process remaining files in `<artifacts>/plans/`
 4. Normalize frontmatter on remaining plans
 5. Migrate `improvements.md` Type values
 6. Clean up and report
@@ -29,15 +31,15 @@ Use `TaskCreate` to create a task for each step:
 Scan for all legacy shapes:
 
 - **Prompt plan indexes** — Glob `.daily-dev/prompt-plans/*.md`. Also check for `.daily-dev/prompts.md` (oldest legacy format). Parse each index to determine whether prompts are inline (contain `### Prompt` sections with code blocks) or reference separate shell files (contain `**Shell:**` fields). Record the set of shell files each index references — Step 3 will skip these.
-- **Files in `.daily-dev/plans/*.md`** — Read each file's first 20 lines and classify:
-  - **Unexpanded shell** — has legacy `type: shell` frontmatter AND does not contain `## Pattern Survey`, OR has no frontmatter but contains `## Produces`, `## Consumes`, and `## Covers Spec Requirements` without `## Pattern Survey`. Target: `.daily-dev/shells/<filename>`.
-  - **Expanded plan** — contains `## Pattern Survey` (with or without `<!-- Expanded from:` marker, with or without legacy `type: shell`). Target: stays in `.daily-dev/plans/`, frontmatter normalized.
-  - **Regular plan** — no frontmatter or legacy `type: plan` frontmatter, not shell-shaped, no `## Pattern Survey`. Target: stays in `.daily-dev/plans/`, frontmatter normalized.
+- **Files in `<artifacts>/plans/*.md`** — Read each file's first 20 lines and classify:
+  - **Unexpanded shell** — has legacy `type: shell` frontmatter AND does not contain `## Pattern Survey`, OR has no frontmatter but contains `## Produces`, `## Consumes`, and `## Covers Spec Requirements` without `## Pattern Survey`. Target: `<artifacts>/shells/<filename>`.
+  - **Expanded plan** — contains `## Pattern Survey` (with or without `<!-- Expanded from:` marker, with or without legacy `type: shell`). Target: stays in `<artifacts>/plans/`, frontmatter normalized.
+  - **Regular plan** — no frontmatter or legacy `type: plan` frontmatter, not shell-shaped, no `## Pattern Survey`. Target: stays in `<artifacts>/plans/`, frontmatter normalized.
   - **Already-current plan** — has frontmatter with `status:` and no `type:`. Skip.
-- **Files in `.daily-dev/shells/*.md`** — if they already have current frontmatter (no `type:`, no `status:`, just `spec:` and `depends_on:`), they're migrated. Otherwise, queue for normalization in Step 3.
-- **`.daily-dev/improvements.md`** — read the file if it exists. Count entries whose `- **Type**:` line carries the legacy values `trivial` or `standard`. Queue these for rewriting in Step 5.
+- **Files in `<artifacts>/shells/*.md`** — if they already have current frontmatter (no `type:`, no `status:`, just `spec:` and `depends_on:`), they're migrated. Otherwise, queue for normalization in Step 3.
+- **`<artifacts>/improvements.md`** — read the file if it exists. Count entries whose `- **Type**:` line carries the legacy values `trivial` or `standard`. Queue these for rewriting in Step 5.
 
-Report what was found: number of indexes, unexpanded shells in `.daily-dev/plans/`, expanded plans in `.daily-dev/plans/`, regular plans, already-current plans, already-current shells, and improvements entries with legacy Type values. If nothing needs migration, report and stop.
+Report what was found: number of indexes, unexpanded shells in `<artifacts>/plans/`, expanded plans in `<artifacts>/plans/`, regular plans, already-current plans, already-current shells, and improvements entries with legacy Type values. If nothing needs migration, report and stop.
 
 ## Step 2: Migrate Prompt Plan Indexes
 
@@ -48,14 +50,14 @@ For each prompt plan index (including `.daily-dev/prompts.md` if present), parse
 
 ### Inline Prompts (Old Format)
 
-Indexes where each prompt contains a `### Prompt` section with a code block of concrete instructions. These are equivalent to expanded plans, so migrate them to `.daily-dev/plans/`.
+Indexes where each prompt contains a `### Prompt` section with a code block of concrete instructions. These are equivalent to expanded plans, so migrate them to `<artifacts>/plans/`.
 
 For each prompt entry:
 
 1. Generate a slug: `<spec-slug>-NN-<title-slug>` from the spec filename and prompt number/title
-2. If `.daily-dev/plans/<slug>.md` already exists with current frontmatter, skip this entry (collision)
+2. If `<artifacts>/plans/<slug>.md` already exists with current frontmatter, skip this entry (collision)
 3. Map the legacy status to a plan `status`: `done` → `done`, `pending` → `ready`, `in-progress` → `ready`
-4. Write a plan at `.daily-dev/plans/<slug>.md`:
+4. Write a plan at `<artifacts>/plans/<slug>.md`:
 
 ````markdown
 ---
@@ -82,46 +84,46 @@ spec: <source spec path>
 
 ### Shell-Based Prompt Plans (Newer Format)
 
-Indexes where each prompt references a separate shell file via a `**Shell:**` field. The referenced files may live in `.daily-dev/plans/` under the old layout. For each prompt entry:
+Indexes where each prompt references a separate shell file via a `**Shell:**` field. The referenced files may live in `<artifacts>/plans/` under the old layout. For each prompt entry:
 
 1. Read the referenced file at its original path. If missing, report the mismatch and skip
 2. Classify as unexpanded (no `## Pattern Survey`) or expanded (has `## Pattern Survey`)
 3. Determine target:
-   - **Unexpanded** → `.daily-dev/shells/<filename>`, frontmatter carries `spec:` and `depends_on:`
-   - **Expanded** → `.daily-dev/plans/<filename>`, frontmatter carries `status:` and `spec:`
+   - **Unexpanded** → `<artifacts>/shells/<filename>`, frontmatter carries `spec:` and `depends_on:`
+   - **Expanded** → `<artifacts>/plans/<filename>`, frontmatter carries `status:` and `spec:`
 4. Build frontmatter:
    - `spec` from the index's Source field
    - For unexpanded only: `depends_on` mapped from the index entry's Depends on field, converting prompt numbers to shell file slugs
    - For expanded only: `status` mapped from the index entry's Status field (`done` → `done`, `pending` → `ready`, `in-progress` → `ready`)
 5. If the target already exists with current frontmatter, skip
-6. Write the file to the target path with the new frontmatter prepended before the existing `# Plan:` heading (replacing any legacy frontmatter). Delete the original at `.daily-dev/plans/<filename>`.
+6. Write the file to the target path with the new frontmatter prepended before the existing `# Plan:` heading (replacing any legacy frontmatter). Delete the original at `<artifacts>/plans/<filename>`.
 
-## Step 3: Process Remaining Files in `.daily-dev/plans/`
+## Step 3: Process Remaining Files in `<artifacts>/plans/`
 
-Handles files in `.daily-dev/plans/` that were not recorded in Step 1 as referenced by a prompt-plan index. Skip index-referenced files even if Step 2 couldn't process them (missing source, collision, target-already-current) — they belong to Step 2's accounting and should not be reprocessed here as unexpanded shells.
+Handles files in `<artifacts>/plans/` that were not recorded in Step 1 as referenced by a prompt-plan index. Skip index-referenced files even if Step 2 couldn't process them (missing source, collision, target-already-current) — they belong to Step 2's accounting and should not be reprocessed here as unexpanded shells.
 
 For each unexpanded shell:
 
-1. Build frontmatter: `spec:` inferred from the spec slug embedded in the filename (`<spec-slug>-NN-<title>.md`) when a matching `.daily-dev/specs/<spec-slug>.md` exists (otherwise omit), `depends_on: []`
-2. Write to `.daily-dev/shells/<filename>` with the new frontmatter prepended before the `# Plan:` heading (replacing any legacy frontmatter)
-3. Delete the original at `.daily-dev/plans/<filename>`
+1. Build frontmatter: `spec:` inferred from the spec slug embedded in the filename (`<spec-slug>-NN-<title>.md`) when a matching `<artifacts>/specs/<spec-slug>.md` exists (otherwise omit), `depends_on: []`
+2. Write to `<artifacts>/shells/<filename>` with the new frontmatter prepended before the `# Plan:` heading (replacing any legacy frontmatter)
+3. Delete the original at `<artifacts>/plans/<filename>`
 
 For each expanded plan:
 
 1. Build frontmatter: `status: ready` (default), or `status: done` if legacy frontmatter had `status: done`, plus `spec:` inferred from the filename when a matching spec exists
 2. Rewrite the file in place with the normalized frontmatter (dropping legacy `type:`, `depends_on:`, and any other fields)
 
-For each file in `.daily-dev/shells/*.md` that needs normalization (queued from Step 1):
+For each file in `<artifacts>/shells/*.md` that needs normalization (queued from Step 1):
 
 1. Keep `spec:` and `depends_on:` if present, synthesize defaults if not (`depends_on: []`)
 2. Drop any legacy `type:` or `status:` fields
 3. Rewrite the file in place with the normalized frontmatter
 
-Create `.daily-dev/shells/` if it does not exist. If a file at a shell target path already exists, report the collision and skip.
+Create `<artifacts>/shells/` if it does not exist. If a file at a shell target path already exists, report the collision and skip.
 
 ## Step 4: Normalize Frontmatter on Remaining Plans
 
-For regular plans in `.daily-dev/plans/` that were not handled by Steps 2 or 3:
+For regular plans in `<artifacts>/plans/` that were not handled by Steps 2 or 3:
 
 - If the file has no frontmatter, prepend `status: done` (plans without frontmatter predate the convention and have already been implemented)
 - If the file has legacy `type: plan` frontmatter, drop `type:` and normalize `status:` to `done` if already `done`, otherwise `ready`. If no `status:` is present, set `status: done`.
@@ -153,12 +155,12 @@ On Keep, leave both in place and say so in the report.
 
 Report a summary:
 
-- Number of inline prompts converted to plans under `.daily-dev/plans/`
-- Number of shells migrated from prompt-plan indexes to `.daily-dev/shells/`
-- Number of expanded plans migrated from prompt-plan indexes to `.daily-dev/plans/`
-- Number of unexpanded shells relocated from `.daily-dev/plans/` to `.daily-dev/shells/`
-- Number of expanded plans normalized in place in `.daily-dev/plans/`
-- Number of shells normalized in place in `.daily-dev/shells/`
+- Number of inline prompts converted to plans under `<artifacts>/plans/`
+- Number of shells migrated from prompt-plan indexes to `<artifacts>/shells/`
+- Number of expanded plans migrated from prompt-plan indexes to `<artifacts>/plans/`
+- Number of unexpanded shells relocated from `<artifacts>/plans/` to `<artifacts>/shells/`
+- Number of expanded plans normalized in place in `<artifacts>/plans/`
+- Number of shells normalized in place in `<artifacts>/shells/`
 - Number of regular plans that received frontmatter
 - Number of improvements entries with rewritten Type values
 - Number of files already migrated (skipped)
@@ -166,7 +168,7 @@ Report a summary:
 
 ## Rules
 
-- Treat `.daily-dev/specs/` as read-only.
+- Treat `<artifacts>/specs/` as read-only.
 - Skip any target path that already has valid current frontmatter.
 - Preserve all existing body content when adding or normalizing frontmatter. The migration is additive, structural (directory moves), and subtractive (legacy index deletion), never content-destructive.
 - If a shell file referenced by an index does not exist, report the mismatch and skip that entry.

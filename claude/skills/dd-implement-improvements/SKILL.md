@@ -5,7 +5,9 @@ description: "Validate improvements from .daily-dev/improvements.md, recommend a
 
 # Implement Improvements
 
-Validate improvements from `.daily-dev/improvements.md`, propose a specific working set based on the backlog's actual contents, and run one lane per session: direct, investigate, or plan. Mixing lanes in a single run tangles commits, so the skill processes exactly one lane each time. Entries outside the confirmed working set stay in the backlog for future runs.
+Validate improvements from `<artifacts>/improvements.md`, propose a specific working set based on the backlog's actual contents, and run one lane per session: direct, investigate, or plan. Mixing lanes in a single run tangles commits, so the skill processes exactly one lane each time. Entries outside the confirmed working set stay in the backlog for future runs.
+
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 ## Task Tracking
 
@@ -19,7 +21,7 @@ At the start, use `TaskCreate` to create a task for each step:
 
 ## Step 1: Read the Backlog
 
-Read `.daily-dev/improvements.md`. If the file does not exist, there are no improvements to implement; stop.
+Read `<artifacts>/improvements.md`. If the file does not exist, there are no improvements to implement; stop.
 
 Parse all entries, extracting for each:
 
@@ -106,7 +108,7 @@ Use `AskUserQuestion` to confirm. Combine into the same prompt:
 2. Whether to remove stale entries — include only when stale entries exist
 3. Resolution for unclear items — include only when unclear entries exist
 
-If the user confirmed stale removal, edit `.daily-dev/improvements.md` to delete the stale entries.
+If the user confirmed stale removal, edit `<artifacts>/improvements.md` to delete the stale entries.
 
 Compute the **working set** from the confirmed choice. If the working set is empty, stop.
 
@@ -122,7 +124,7 @@ State the chosen lane before continuing with the reference file.
 
 ## Step 5: Prune Working-Set Entries from the Backlog
 
-Edit `.daily-dev/improvements.md` to delete the working-set entries that the lane processed. "Processed" means:
+Edit `<artifacts>/improvements.md` to delete the working-set entries that the lane processed. "Processed" means:
 
 - **Direct lane** — entries whose fixes were applied
 - **Investigate lane** — entries whose concluded fixes were applied
@@ -132,5 +134,5 @@ Keep any entries the lane re-classified mid-flight (direct → investigate/plan,
 
 ## Rules
 
-- `.daily-dev/` is gitignored. Edits to `.daily-dev/improvements.md` are local-only and do not need to be staged or committed.
+- When git ignores `<artifacts>` (the default `.daily-dev/` usually is), edits to `<artifacts>/improvements.md` are local-only and need no staging or commit. When git tracks it, leave the edit uncommitted, since Daily-Dev's durable files stay out of work commits, and tell the user it is ready to commit separately. Check with `git check-ignore -q <artifacts>/improvements.md`.
 - Run exactly one lane per session. Leave other active entries in the backlog for a future run.

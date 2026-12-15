@@ -7,6 +7,8 @@ description: "Recommend the next Daily-Dev skill from where the work stands (bra
 
 Recommend the Daily-Dev skill that fits where the work stands, as one ready-to-run invocation, without running it: many skills launch subagents or other models, so starting one is the user's call.
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 Optional: the invocation input (the text after the skill name, from the user or a calling skill) holds the user's goal or question.
 
 ## Step 1: Read the Skill Catalog
@@ -22,7 +24,7 @@ Run these read-only checks:
 - the current branch, the default branch, and uncommitted changes (`git status --short`);
 - the open PR for the branch (`gh pr list --head <branch> --state open --json number,url,reviewDecision`); a failing call means the PR state is unknown, not that there is no PR;
 - for an open PR, its checks (`gh pr checks <N>`, which exits 8 while checks are pending and non-zero when one fails, so read its output rather than its exit code) and its recent comments and reviews (`gh pr view <N> --json comments,reviews`);
-- the newest handoff in `.daily-dev/handoff/`, the `status:` frontmatter of each plan in `.daily-dev/plans/`, the specs in `.daily-dev/specs/`, which shells in `.daily-dev/shells/` have no plan of the same name, and whether `.daily-dev/improvements.md` has entries.
+- the newest handoff in `<artifacts>/handoff/`, the `status:` frontmatter of each plan in `<artifacts>/plans/`, the specs in `<artifacts>/specs/`, which shells in `<artifacts>/shells/` have no plan of the same name, and whether `<artifacts>/improvements.md` has entries.
 
 ## Step 3: Recommend
 

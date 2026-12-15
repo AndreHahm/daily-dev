@@ -5,7 +5,9 @@ description: "Evidence-based SWOT analysis of a codebase across eight dimensions
 
 # SWOT Analysis
 
-Evidence-based SWOT analysis of a codebase. Fans out one agent per dimension, optionally adds a gap analysis against a baseline, and writes `.daily-dev/swot.md`. Analysis-only: reports findings and does not change code.
+Evidence-based SWOT analysis of a codebase. Fans out one agent per dimension, optionally adds a gap analysis against a baseline, and writes `<artifacts>/swot.md`. Analysis-only: reports findings and does not change code.
+
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 ## Task Tracking
 
@@ -66,7 +68,7 @@ After all agents complete:
 3. Number findings per quadrant across all dimensions: `S1`, `S2`, ... for strengths, `W1`, ... for weaknesses, `O1`, ... for opportunities, `T1`, ... for threats. Gap findings keep their `GAP-NNN` IDs. These IDs let later work trace back to a finding.
 4. Rank recommendations by impact, severity, and effort. Prefer small, high-confidence changes in P1 when their impact is comparable.
 5. Write a 3-5 sentence executive summary.
-6. Output the executive summary and the SWOT matrix as text, then write `.daily-dev/swot.md` using the template below. Omit the Baseline Gap Analysis section when no baseline was given.
+6. Output the executive summary and the SWOT matrix as text, then write `<artifacts>/swot.md` using the template below. Omit the Baseline Gap Analysis section when no baseline was given.
 
 ### Report Template
 
@@ -155,8 +157,8 @@ Read the report format first: run `~/.daily-dev/bin/dd-config get reports.swotAn
 Convert the markdown report into a styled HTML page.
 
 1. Run the `/dd-frontend-design` skill to load design principles.
-2. Read `.daily-dev/swot.md` for the full report content.
-3. Write a self-contained `.daily-dev/swot.html` (single file, no external dependencies beyond Google Fonts) that presents the whole report with:
+2. Read `<artifacts>/swot.md` for the full report content.
+3. Write a self-contained `<artifacts>/swot.html` (single file, no external dependencies beyond Google Fonts) that presents the whole report with:
    - The SWOT matrix as a four-quadrant grid
    - Sticky navigation between report sections
    - Collapsible detailed findings, each with its evidence

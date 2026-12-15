@@ -2,6 +2,8 @@
 
 Full listing of skills in the Claude Code edition of Daily-Dev, grouped by category. Skill descriptions are summarized; see each `SKILL.md` for the full description and trigger phrases.
 
+Paths under `.daily-dev/` below name the default artifact root; a team can move durable files elsewhere with the `artifactRoot` setting.
+
 ## Pipelines
 
 | Skill | What It Does | Uses |

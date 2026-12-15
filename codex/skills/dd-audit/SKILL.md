@@ -5,7 +5,9 @@ description: "Project-wide health audit pipeline that fans out to all analysis s
 
 # Audit
 
-Project-wide health audit. Fans out to all analysis skills, evaluates findings, and writes `.daily-dev/audit.md` and, unless settings choose Markdown only, `.daily-dev/audit.html`. Analysis-only — does not apply fixes.
+Project-wide health audit. Fans out to all analysis skills, evaluates findings, and writes `<artifacts>/audit.md` and, unless settings choose Markdown only, `<artifacts>/audit.html`. Analysis-only — does not apply fixes.
+
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 ## Task Tracking
 
@@ -37,7 +39,7 @@ Once scope is determined:
 
 Before spawning any sub-agent, read the settings: run `~/.daily-dev/bin/dd-config get subagents.codex.model subagents.codex.effort peerReview.mode audit.createThreatModel`, using `subagents.codex.model` (default unset) and `subagents.codex.effort` (default unset). Every `spawn_agent` call in this skill passes the model as `model` and the effort as `reasoning_effort` when each is set; leave out an unset one, so the sub-agent inherits the parent's. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If Codex rejects the configured model or effort, retry that call once without them and say so. When `peerReview.mode` (default `auto`) is `off`, skip the `$dd-peer-review` row below, unless this run's request asks for a peer review, and say in the report that settings turned it off.
 
-Check if `.daily-dev/threat-model.md` exists. If it does, continue to Step 3.
+Check if `<artifacts>/threat-model.md` exists. If it does, continue to Step 3.
 
 If missing, follow `audit.createThreatModel` (default `ask`), read with the settings above: `always` creates one without asking, `never` continues without one, and either says in one line that settings chose. With `ask`, use `request_user_input` to ask whether to create one before proceeding. The security review benefits from threat model context, but creating one adds time.
 
@@ -79,7 +81,7 @@ Aggregate all findings from all agents. Run the `$dd-evaluate-findings` skill on
 
 ## Step 5: Generate Markdown Report
 
-Write `.daily-dev/audit.md` using the template below. Populate the dashboard by counting findings per category and applying health thresholds. Output the dashboard as text before writing the file.
+Write `<artifacts>/audit.md` using the template below. Populate the dashboard by counting findings per category and applying health thresholds. Output the dashboard as text before writing the file.
 
 ### Report Template
 
@@ -154,8 +156,8 @@ Read the report format first: run `~/.daily-dev/bin/dd-config get reports.audit.
 Convert the markdown report into a styled, interactive HTML page.
 
 1. Run the `$dd-frontend-design` skill to load design principles.
-2. Read `.daily-dev/audit.md` for the full report content.
-3. Write a self-contained `.daily-dev/audit.html` (single file, no external dependencies beyond Google Fonts) that presents all findings from the markdown report with:
+2. Read `<artifacts>/audit.md` for the full report content.
+3. Write a self-contained `<artifacts>/audit.html` (single file, no external dependencies beyond Google Fonts) that presents all findings from the markdown report with:
    - Dashboard health grid with severity color-coding (red=Fail, amber=Warn, green=Pass)
    - Severity summary bar (P0/P1/P2/P3 counts)
    - Sticky navigation between report sections

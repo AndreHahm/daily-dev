@@ -7,6 +7,8 @@ description: "Execute an implementation plan file produced by /dd-draft-plan, /d
 
 Execute an implementation plan file.
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 ## Task Tracking
 
 At the start, use `TaskCreate` to create a task for each step:
@@ -21,11 +23,11 @@ At the start, use `TaskCreate` to create a task for each step:
 Determine which plan file to implement using these rules in order:
 
 1. **Explicit path** — If an absolute or relative path was passed, use it
-2. **Explicit slug** — If a slug was passed (e.g., `add-image-cache`), resolve to `.daily-dev/plans/<slug>.md` if that file exists; otherwise fall through to rule 5 before erroring
-3. **Single file** — Glob `.daily-dev/plans/*.md`. If exactly one plan exists, use it
+2. **Explicit slug** — If a slug was passed (e.g., `add-image-cache`), resolve to `<artifacts>/plans/<slug>.md` if that file exists; otherwise fall through to rule 5 before erroring
+3. **Single file** — Glob `<artifacts>/plans/*.md`. If exactly one plan exists, use it
 4. **Most recent** — If multiple plans exist, use the most recently modified
-5. **Unexpanded shell** — If a slug or path was passed but resolved to no plan, derive `<slug>` from the basename (stripping `.md`) and check `.daily-dev/shells/<slug>.md`. If it exists, halt with: "`<slug>` is a shell that needs expansion first. Run `/dd-pick-next-shell` to expand and implement it."
-6. **Legacy fallback** — If `.daily-dev/plans/` does not exist but `.daily-dev/plan.md` exists, use it
+5. **Unexpanded shell** — If a slug or path was passed but resolved to no plan, derive `<slug>` from the basename (stripping `.md`) and check `<artifacts>/shells/<slug>.md`. If it exists, halt with: "`<slug>` is a shell that needs expansion first. Run `/dd-pick-next-shell` to expand and implement it."
+6. **Legacy fallback** — If `<artifacts>/plans/` does not exist but `.daily-dev/plan.md` exists, use it
 7. **Nothing found** — If no plan matched any rule above, tell the user to run `/dd-planning` (for a new task) or `/dd-pick-next-shell` (for existing shells) and stop
 
 If multiple plans exist and the most-recent choice is non-obvious (e.g., several plans were modified within the same minute), use `AskUserQuestion` to let the user pick from the candidates.

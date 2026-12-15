@@ -5,7 +5,9 @@ description: "Developer onboarding guide that composes architecture mapping, too
 
 # Onboard
 
-Developer onboarding pipeline. Composes `$dd-map-codebase`, `$dd-review-tooling`, and `$dd-review-agentic-setup` with inline agents, then synthesizes everything into `.daily-dev/onboarding.md` and, unless settings choose Markdown only, `.daily-dev/onboarding.html`. Analysis-only.
+Developer onboarding pipeline. Composes `$dd-map-codebase`, `$dd-review-tooling`, and `$dd-review-agentic-setup` with inline agents, then synthesizes everything into `<artifacts>/onboarding.md` and, unless settings choose Markdown only, `<artifacts>/onboarding.html`. Analysis-only.
+
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 ## Task Tracking
 
@@ -47,10 +49,10 @@ Each agent writes its findings as structured markdown.
 
 After all agents complete:
 
-1. Read all agent reports. Check if `.daily-dev/threat-model.md` exists; if so, read it for the Security Considerations section.
+1. Read all agent reports. Check if `<artifacts>/threat-model.md` exists; if so, read it for the Security Considerations section.
 2. Reframe review skill outputs as documentation. `$dd-review-tooling` findings become "Development Workflow" (what tools are used and how to run them). `$dd-review-agentic-setup` findings become "AI-Assisted Development" (what's set up and how to use it). Focus on what exists, not what's missing. Strip severity labels, findings numbering, and gap framing from review skill outputs. Present detected tools and configurations as project conventions the new developer should know.
 3. Write a brief welcome summary (3-5 sentences) capturing what the project is, who it's for, and the fastest path to a first contribution.
-4. Write `.daily-dev/onboarding.md` using the report template. Output the welcome summary as text before writing the file.
+4. Write `<artifacts>/onboarding.md` using the report template. Output the welcome summary as text before writing the file.
 
 ### Report Template
 
@@ -70,7 +72,7 @@ After all agents complete:
 
 ## Architecture Overview
 
-<from $dd-map-codebase: condensed executive summary and key structural insights — not the full report, which lives at .daily-dev/codebase-map.md>
+<from $dd-map-codebase: condensed executive summary and key structural insights — not the full report, which lives at <artifacts>/codebase-map.md>
 
 ## Development Workflow
 
@@ -82,7 +84,7 @@ After all agents complete:
 
 ## Security Considerations
 
-<from .daily-dev/threat-model.md if present: key trust boundaries, security-sensitive areas, and what to be careful with — or omit this section if no threat model exists>
+<from <artifacts>/threat-model.md if present: key trust boundaries, security-sensitive areas, and what to be careful with — or omit this section if no threat model exists>
 
 ## Troubleshooting
 
@@ -100,8 +102,8 @@ Read the report format first: run `~/.daily-dev/bin/dd-config get reports.onboar
 Convert the markdown report into a styled, interactive HTML page.
 
 1. Run the `$dd-frontend-design` skill to load design principles.
-2. Read `.daily-dev/onboarding.md` for the full report content.
-3. Write a self-contained `.daily-dev/onboarding.html` (single file, no external dependencies beyond Google Fonts) that presents the onboarding guide with:
+2. Read `<artifacts>/onboarding.md` for the full report content.
+3. Write a self-contained `<artifacts>/onboarding.html` (single file, no external dependencies beyond Google Fonts) that presents the onboarding guide with:
    - Welcome section as a prominent header card
    - Sticky navigation between sections
    - Collapsible sections for Architecture Overview and Development Workflow
@@ -114,6 +116,6 @@ Convert the markdown report into a styled, interactive HTML page.
 ## Rules
 
 - If any skill or agent fails, proceed with the remaining results and note the failure in the report.
-- The `$dd-map-codebase` skill produces its own full report at `.daily-dev/codebase-map.md`. The onboarding guide includes a condensed summary and links to the full report.
+- The `$dd-map-codebase` skill produces its own full report at `<artifacts>/codebase-map.md`. The onboarding guide includes a condensed summary and links to the full report.
 - Reframe review findings as documentation. The onboarding guide describes what exists and how to use it. Gaps from review skills can appear as brief recommendations, not as a findings list.
 - Does not modify source code, stage files, or commit.

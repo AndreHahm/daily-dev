@@ -5,7 +5,9 @@ description: "Write a handoff file at .daily-dev/handoff/<YYYY-MM-DD>-<slug>.md 
 
 # Create Handoff
 
-Write a session handoff file at `.daily-dev/handoff/<YYYY-MM-DD>-<slug>.md` so a fresh session can pick up where this one left off.
+Write a session handoff file at `<artifacts>/handoff/<YYYY-MM-DD>-<slug>.md` so a fresh session can pick up where this one left off.
+
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 ## Step 1: Resolve the Target Path
 
@@ -19,11 +21,11 @@ Pick a slug for the current task:
 - Trim leading and trailing hyphens
 - Truncate to 40 characters at a word boundary
 
-If the work is anchored to an existing artifact (a plan at `.daily-dev/plans/<slug>.md`, a shell at `.daily-dev/shells/<slug>.md`, or a spec at `.daily-dev/specs/<slug>.md`), reuse that artifact's slug verbatim.
+If the work is anchored to an existing artifact (a plan at `<artifacts>/plans/<slug>.md`, a shell at `<artifacts>/shells/<slug>.md`, or a spec at `<artifacts>/specs/<slug>.md`), reuse that artifact's slug verbatim.
 
 The user may pass an explicit slug or path; honor it.
 
-The target path is `.daily-dev/handoff/<YYYY-MM-DD>-<slug>.md`. If the path already exists, append `-2`, `-3`, etc. until the path is free.
+The target path is `<artifacts>/handoff/<YYYY-MM-DD>-<slug>.md`. If the path already exists, append `-2`, `-3`, etc. until the path is free.
 
 State the chosen path before continuing.
 
@@ -45,7 +47,7 @@ When something is genuinely unclear and would leave a gap in the handoff, use `r
 
 ## Step 3: Write the Handoff File
 
-Run the `$dd-plain-prose` skill in author mode, with the next session's agent as the reader. Then create `.daily-dev/handoff/` if it does not exist. Write the file at the path picked in Step 1.
+Run the `$dd-plain-prose` skill in author mode, with the next session's agent as the reader. Then create `<artifacts>/handoff/` if it does not exist. Write the file at the path picked in Step 1.
 
 Lead with `# Handoff: <Task Title>`. Cover the items gathered in Step 2 in whatever structure fits the session — drafting, refining, implementing, and investigating sessions each have different shapes and don't all map to the same headings. Close with a clear statement of the next concrete action so the new session knows exactly what to do first.
 

@@ -7,6 +7,8 @@ description: "Analyze what changed and generate a structured test plan at .daily
 
 Analyze what changed and generate a comprehensive test plan covering four escalating levels of testing depth.
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 ## Step 1: Determine Scope
 
 Resolve scope using the first match:
@@ -86,7 +88,7 @@ If a level has no meaningful scenarios, because the change is too small (e.g., a
 
 Output the plan as text. Then use `AskUserQuestion` to ask for approval before writing.
 
-Create the `.daily-dev/` directory if it does not exist. Write the plan to `.daily-dev/test-plan.md` using this format:
+Create the `<artifacts>/` directory if it does not exist. Write the plan to `<artifacts>/test-plan.md` using this format:
 
 ```markdown
 # Test Plan: <Feature/Change Name>

@@ -2,7 +2,7 @@
 
 ## Review Instructions
 
-Check if `.daily-dev/threat-model.md` exists at the repository root. If it does, read sections 2 (Trust Boundaries and Assumptions) and 3 (Attack Surface, Mitigations and Attacker Stories) to understand assets at risk, identified attack surfaces with existing mitigations, and attacker stories. Use this context to prioritize findings. If no threat model exists, proceed without it.
+Check if `<artifacts>/threat-model.md` exists, where the prompt names what `<artifacts>` stands for. If it does, read sections 2 (Trust Boundaries and Assumptions) and 3 (Attack Surface, Mitigations and Attacker Stories) to understand assets at risk, identified attack surfaces with existing mitigations, and attacker stories. Use this context to prioritize findings. If no threat model exists, proceed without it.
 
 ### Review Mindset
 

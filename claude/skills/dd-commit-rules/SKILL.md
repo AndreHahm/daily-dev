@@ -14,7 +14,7 @@ description: "Shared commit message rules and technical constraints, loaded befo
 - Aim for at most `commit.subjectMaxLength` characters in the subject
 - Follow `commit.body`: with `none`, add no commit description and summarize everything in the subject; with `allowed`, add a short body only when the subject cannot carry the reason for the change; with `required`, always add one
 - When a commit includes changes written by someone who is not the commit's author, credit each of them with a trailer: `git commit -m "subject" --trailer "Co-authored-by: Name <email>"`, one `--trailer` per person. Copy the name and email exactly from where their authorship is recorded (their commits, trailers, or a patch's `From:` header). Never guess an email, and give bot accounts no trailer.
-- Don't reference `.daily-dev/` content (filenames, requirement IDs, shell references, headings) in commit messages. `.daily-dev/` is gitignored, so these references would be opaque to anyone reading without local copies.
+- Don't reference Daily-Dev's working files, in `.daily-dev/` or the artifact root (filenames, requirement IDs, shell references, headings), in commit messages. Gitignored files are missing for anyone reading without local copies, and a tracked artifact root holds working notes that move or get deleted, so these references would not stay meaningful.
 
 ## Technical Constraints
 

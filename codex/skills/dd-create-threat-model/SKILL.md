@@ -5,7 +5,9 @@ description: "Analyze a codebase and produce a structured threat model at .daily
 
 # Create Threat Model
 
-Analyze the current codebase and produce a structured threat model at `.daily-dev/threat-model.md`.
+Analyze the current codebase and produce a structured threat model at `<artifacts>/threat-model.md`.
+
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 The threat model describes the current state of the codebase: what it protects, where trust boundaries are, how it can be attacked, what defenses exist, and how severe each risk is. It is descriptive, not prescriptive. Do not include remediation recommendations.
 
@@ -43,7 +45,7 @@ Read [references/analysis-guide.md](references/analysis-guide.md) for detailed g
 
 ## Step 3: Write the Threat Model
 
-Write to `.daily-dev/threat-model.md` (create `.daily-dev/` if needed). The document has exactly four sections. Adapt depth to the codebase: a small CLI tool needs less detail than a multi-component crypto system.
+Write to `<artifacts>/threat-model.md` (create `<artifacts>/` if needed). The document has exactly four sections. Adapt depth to the codebase: a small CLI tool needs less detail than a multi-component crypto system.
 
 ### Section 1: Overview
 

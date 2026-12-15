@@ -5,7 +5,9 @@ description: "Pick the next shell whose dependencies are satisfied and carry it 
 
 # Pick Next Shell
 
-Pick the next shell from `.daily-dev/shells/` whose dependencies are satisfied, then carry it through the planning pipeline: expand → refine → self-improve → halt.
+Pick the next shell from `<artifacts>/shells/` whose dependencies are satisfied, then carry it through the planning pipeline: expand → refine → self-improve → halt.
+
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 ## Task Tracking
 
@@ -26,7 +28,7 @@ Check terminal conditions first:
 - **No shells, but plans exist with `status: done` for all** — the project is complete; stop
 - **No shells, but plans exist with a non-`done` status** — there are unfinished plans; stop
 
-If shells exist in `.daily-dev/shells/`, glob `.daily-dev/shells/*.md` and read each file's YAML frontmatter. A shell's `depends_on` entry is satisfied when `.daily-dev/plans/<dep-slug>.md` exists with `status: done` in its frontmatter.
+If shells exist in `<artifacts>/shells/`, glob `<artifacts>/shells/*.md` and read each file's YAML frontmatter. A shell's `depends_on` entry is satisfied when `<artifacts>/plans/<dep-slug>.md` exists with `status: done` in its frontmatter.
 
 - **Candidates** — shells whose `depends_on` are all satisfied
 - **Blocked** — shells with one or more unsatisfied `depends_on`

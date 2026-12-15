@@ -7,6 +7,8 @@ description: "Analyze task complexity and route to a mode by artifact: direct fi
 
 Analyze task complexity to recommend an execution mode, then let the user set the final route.
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 ## Ask Must-Have Questions
 
 Check whether the task is missing information that would change which mode fits (how many subsystems or sessions the work spans, or whether the approach is known), or that blocks every mode (the objective or what counts as done). Answer what you can from a quick read of the codebase first. Leave product and design questions to the chosen mode, which discusses them in its own steps. If nothing material is missing, skip this section.

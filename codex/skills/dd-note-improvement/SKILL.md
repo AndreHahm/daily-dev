@@ -5,11 +5,13 @@ description: "Capture an out-of-scope improvement opportunity so it doesn't get 
 
 # Note Improvement
 
-Capture improvement opportunities discovered during work so they don't get silently dropped. Appends to a project-level `.daily-dev/improvements.md` file that serves as a backlog of actionable ideas.
+Capture improvement opportunities discovered during work so they don't get silently dropped. Appends to a project-level `<artifacts>/improvements.md` file that serves as a backlog of actionable ideas.
+
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 ## Step 1: Determine Project Root
 
-Find the nearest `.git` directory or project root. The improvements file lives at `.daily-dev/improvements.md` relative to the project root.
+Find the nearest `.git` directory or project root. The improvements file lives at `<artifacts>/improvements.md` relative to the project root.
 
 ## Step 2: Identify the Improvement
 
@@ -31,7 +33,7 @@ When the criteria above clearly select one value, use it. Otherwise, use `reques
 
 ## Step 3: Append to File
 
-Read `.daily-dev/improvements.md` if it exists. Create it with the header below if it doesn't.
+Read `<artifacts>/improvements.md` if it exists. Create it with the header below if it doesn't.
 
 **File header** (only when creating new):
 
@@ -67,4 +69,4 @@ Then update or check the active plan and proceed to any remaining task.
 - When updating an existing entry tagged with the legacy values `trivial` or `standard`, rewrite the Type to `direct` or `plan` respectively so the file converges on current vocabulary.
 - Keep entries concise — 3-5 lines max per entry. These are backlog items, not specs.
 - Record only; leave action to the user, who decides when to address it.
-- When the project has no `.daily-dev/` directory, use `request_user_input` to confirm the location before creating one.
+- When the project has no `<artifacts>/` directory, use `request_user_input` to confirm the location before creating one.

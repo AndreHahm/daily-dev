@@ -17,7 +17,7 @@ If Phase 3 writes no shell files, the flow switches to plan mode by following [p
 
 ## Phase 1: Run `/dd-draft-spec` Skill
 
-Run the `/dd-draft-spec` skill with the user's task description. `/dd-draft-spec` guides the discussion and writes `.daily-dev/specs/<slug>.md`. Capture the spec path.
+Run the `/dd-draft-spec` skill with the user's task description. `/dd-draft-spec` guides the discussion and writes `<artifacts>/specs/<slug>.md`. Capture the spec path.
 
 ## Phase 2: Run `/dd-refine-plan` Skill (Spec)
 
@@ -27,7 +27,7 @@ Run the `/dd-refine-plan` skill with `spec <path>` from Phase 1.
 
 Run the `/dd-draft-shells` skill, passing the spec path from Phase 1.
 
-After it returns, check `.daily-dev/shells/<spec-slug>-*.md`:
+After it returns, check `<artifacts>/shells/<spec-slug>-*.md`:
 
 - **Shells written** — capture the shell paths and continue with Phase 4.
 - **No shells written** — the spec fits a single session. Switch to plan mode: read [plan-mode.md](plan-mode.md) and follow its phases, passing `<spec path>` from Phase 1 as the Phase 1 input. Phases 4-6 of this file do not run.
@@ -48,7 +48,7 @@ Then halt with this message:
 
 > Spec and shells ready.
 > - Spec: `<spec path>`
-> - Shells: `<N>` shells in `.daily-dev/shells/`
+> - Shells: `<N>` shells in `<artifacts>/shells/`
 >
 > Planning context is likely full, and the artifacts above are comprehensive enough to continue fresh. Run `/clear`, then `/dd-pick-next-shell` to pick the first shell and carry it through expand → refine → self-improve → halt. After that, run `/dd-implement-plan <slug>` in a fresh session to execute the plan and chain into `/dd-finalize`.
 

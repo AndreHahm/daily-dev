@@ -5,7 +5,9 @@ description: "Guide a collaborative discussion that produces a specification doc
 
 # Draft Spec
 
-Guide a collaborative discussion to explore a project idea, then synthesize the conversation into a comprehensive specification at `.daily-dev/specs/<slug>.md`.
+Guide a collaborative discussion to explore a project idea, then synthesize the conversation into a comprehensive specification at `<artifacts>/specs/<slug>.md`.
+
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 ## Task Tracking
 
@@ -32,7 +34,7 @@ Pick a slug for the spec file derived from the project or feature name:
 
 Example: "Notification Service v2" → `notification-service-v2`. The user may pass an explicit slug; if so, honor it.
 
-If `.daily-dev/specs/<slug>.md` already exists, use `request_user_input` to ask whether to overwrite, append a numeric suffix (`-2`, `-3`, ...), or pick a different slug.
+If `<artifacts>/specs/<slug>.md` already exists, use `request_user_input` to ask whether to overwrite, append a numeric suffix (`-2`, `-3`, ...), or pick a different slug.
 
 State the chosen slug and the resulting spec path before continuing.
 
@@ -108,7 +110,7 @@ Then use `request_user_input` to offer **Confirm and write the spec** (Recommend
 
 ## Step 4: Draft the Spec
 
-Synthesize the consulted skill and doc context plus the entire discussion into `.daily-dev/specs/<slug>.md` using the slug picked in Step 1. Use the fixed skeleton below.
+Synthesize the consulted skill and doc context plus the entire discussion into `<artifacts>/specs/<slug>.md` using the slug picked in Step 1. Use the fixed skeleton below.
 
 ````markdown
 # <Project or Feature Name>
@@ -178,7 +180,7 @@ State decisions, not options. Where a decision was deferred, move it to Open Que
 - Where the user deferred a decision, capture it in Open Questions.
 - Where recommendations were accepted, state them in Design with brief rationale.
 
-Create the `.daily-dev/specs/` directory if it does not exist. Accept a different output path if the user provides one.
+Create the `<artifacts>/specs/` directory if it does not exist. Accept a different output path if the user provides one.
 
 ## Step 5: Resolve Open Questions
 

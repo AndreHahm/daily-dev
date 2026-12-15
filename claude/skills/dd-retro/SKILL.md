@@ -7,6 +7,8 @@ description: "Run a retrospective over several past agent sessions in this repos
 
 Find what in this repository's environment (instructions, docs, settings, layout, project skills) keeps costing agents across sessions, and change the few things whose fix is clearly worth it. A run that proposes nothing is a complete retro; never lower the bar to have something to show.
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 Optional: `$ARGUMENTS` names the scope, such as "last 20 sessions", "last two weeks", or "sessions on branch X", and an optional focus. The default scope is the 10 most recent interactive sessions for this repository and its worktrees.
 
 **Friction** is effort the environment makes agents spend, or a mistake it leads them into: searching for the same module, re-learning the same convention, working out the same setup step, a command that fails first every time, a mistake caught late. Small costs count when they repeat. A defect in product code is not friction; Step 5 routes it.
@@ -40,7 +42,7 @@ Steps 7 and 8 repeat once per approved item this run owns, and Step 9 once per a
 - `extract --harness claude --out <dir> <session-file>...` writes one skeleton per session, named by session id, and prints each skeleton's path, line count, and failure count. A skeleton holds the user's turns (`USER:`), tool calls (`CALL`), failed tool results (`FAILED:`), and each subagent's part of the session, opened by its brief (`BRIEF:`), all shortened.
 - `ledger-read --file <ledger> [--target <path>]` and `ledger-add --file <ledger>`, which reads one JSON record on stdin (Step 10).
 
-The ledger is `.daily-dev/retro-ledger.jsonl` at the root of the main worktree (the parent of `git rev-parse --path-format=absolute --git-common-dir`), so every worktree shares one ledger.
+The ledger is `<artifacts>/retro-ledger.jsonl` at the root of the main worktree (the parent of `git rev-parse --path-format=absolute --git-common-dir`), so every worktree shares one ledger.
 
 A non-zero exit prints the error on stderr. Report it rather than working around it, and delete any skeletons already extracted.
 

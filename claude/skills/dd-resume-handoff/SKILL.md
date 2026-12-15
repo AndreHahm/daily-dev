@@ -5,16 +5,18 @@ description: "Resume work from a handoff file in .daily-dev/handoff/: read the l
 
 # Resume Handoff
 
-Pick up work recorded by a handoff file at `.daily-dev/handoff/<YYYY-MM-DD>-<slug>.md`. The handoff is a snapshot from an earlier session, so check it against the repository before acting on it, and let the user's current request win over anything the handoff says.
+Pick up work recorded by a handoff file at `<artifacts>/handoff/<YYYY-MM-DD>-<slug>.md`. The handoff is a snapshot from an earlier session, so check it against the repository before acting on it, and let the user's current request win over anything the handoff says.
+
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 Optional: `$ARGUMENTS` names a handoff file, slug, or date.
 
 ## Step 1: Find the Handoff
 
-If `$ARGUMENTS` names a file, slug, or date, use the matching file in `.daily-dev/handoff/`. Otherwise list the folder and take the most recently modified file:
+If `$ARGUMENTS` names a file, slug, or date, use the matching file in `<artifacts>/handoff/`. Otherwise list the folder and take the most recently modified file:
 
 ```bash
-ls -t .daily-dev/handoff/*.md 2>/dev/null | head -5
+ls -t <artifacts>/handoff/*.md 2>/dev/null | head -5
 ```
 
 If no handoff exists, tell the user there is nothing to resume, and skip to the TaskList line at the end of Step 4. If other handoffs from the last few days exist, mention them by name so the user can switch.

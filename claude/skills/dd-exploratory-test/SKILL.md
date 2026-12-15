@@ -7,9 +7,11 @@ description: "Execute multi-level exploratory testing of the app covering basic 
 
 Execute multi-level exploratory testing that goes beyond smoke testing to actively find bugs through escalating test scenarios.
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 ## Step 1: Load or Create Test Plan
 
-Check if `.daily-dev/test-plan.md` exists.
+Check if `<artifacts>/test-plan.md` exists.
 
 - **If it exists** — read the test plan and continue to Step 2. If the user specifies a narrower scope, filter the plan to relevant scenarios rather than executing all of them.
 - **If it does not exist** — run the `/dd-create-test-plan` skill first, then continue.
@@ -81,7 +83,7 @@ Overall: X/Y passed across all levels
 
 For each failure, include the relevant screenshot, output, or state observation.
 
-Update `.daily-dev/test-plan.md` by checking off completed tests and annotating results.
+Update `<artifacts>/test-plan.md` by checking off completed tests and annotating results.
 
 ## Rules
 

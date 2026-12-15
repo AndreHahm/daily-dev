@@ -7,13 +7,15 @@ description: "Review a planning artifact (plan, shells, or spec) by running inte
 
 Review a planning artifact against type-specific criteria. Runs internal review and `$dd-peer-review` in parallel by default. Returns combined structured findings.
 
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
+
 ## Step 1: Determine Artifact Type and Resolve
 
 ### Determine Artifact Type
 
 1. **Explicit argument** — If the user specified a type (e.g., "review shells", "review spec"), use it. No argument defaults to **plan**.
 2. **Conversation context** — If artifact text or a path is already in context, infer the type.
-3. **Auto-detect** — Check `.daily-dev/` for existing artifacts. If multiple types exist, pick the one with the most recently modified file.
+3. **Auto-detect** — Check `<artifacts>/` for existing artifacts. If multiple types exist, pick the one with the most recently modified file.
 
 ### Resolve the Artifact
 
@@ -21,18 +23,18 @@ Review a planning artifact against type-specific criteria. Runs internal review 
 
 1. **Plan text in conversation** — use it
 2. **Explicit path** — read it
-3. **Explicit slug** — resolve to `.daily-dev/plans/<slug>.md`
-4. **Single file** — Glob `.daily-dev/plans/*.md`. If exactly one file exists, use it
+3. **Explicit slug** — resolve to `<artifacts>/plans/<slug>.md`
+4. **Single file** — Glob `<artifacts>/plans/*.md`. If exactly one file exists, use it
 5. **Most recent** — most recently modified file
-6. **Legacy fallback** — `.daily-dev/plan.md` if `.daily-dev/plans/` does not exist
+6. **Legacy fallback** — `.daily-dev/plan.md` if `<artifacts>/plans/` does not exist
 7. **Nothing found** — stop and state that no artifact was found to review
 
 #### Shells
 
 1. **Shell text in conversation** — use it
-2. **Explicit spec slug** — Glob `.daily-dev/shells/<slug>-*.md`
+2. **Explicit spec slug** — Glob `<artifacts>/shells/<slug>-*.md`
 3. **Explicit spec path** — derive slug from filename, glob as above
-4. **Single spec** — Glob `.daily-dev/specs/*.md`. If exactly one, derive slug and glob for shells
+4. **Single spec** — Glob `<artifacts>/specs/*.md`. If exactly one, derive slug and glob for shells
 5. **Most recent spec** — most recently modified spec, derive slug and glob
 6. **Nothing found** — stop and state that no artifact was found to review
 
@@ -42,10 +44,10 @@ For shells, read each shell file and parse its YAML frontmatter (`spec`, `depend
 
 1. **Spec text in conversation** — use it
 2. **Explicit path** — read it
-3. **Explicit slug** — resolve to `.daily-dev/specs/<slug>.md`
-4. **Single file** — Glob `.daily-dev/specs/*.md`. If exactly one, use it
+3. **Explicit slug** — resolve to `<artifacts>/specs/<slug>.md`
+4. **Single file** — Glob `<artifacts>/specs/*.md`. If exactly one, use it
 5. **Most recent** — most recently modified
-6. **Legacy fallback** — `.daily-dev/spec.md` if `.daily-dev/specs/` does not exist
+6. **Legacy fallback** — `.daily-dev/spec.md` if `<artifacts>/specs/` does not exist
 7. **Nothing found** — stop and state that no artifact was found to review
 
 If multiple candidates exist, pick the most recently modified.

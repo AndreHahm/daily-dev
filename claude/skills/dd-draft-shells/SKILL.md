@@ -5,7 +5,9 @@ description: "Decompose a specification file into shells with YAML frontmatter. 
 
 # Draft Shells
 
-Decompose a specification file into shells at `.daily-dev/shells/<spec-slug>-NN-<title>.md`. Each shell represents one unit of work for a separate Claude Code session.
+Decompose a specification file into shells at `<artifacts>/shells/<spec-slug>-NN-<title>.md`. Each shell represents one unit of work for a separate Claude Code session.
+
+Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
 
 ## Task Tracking
 
@@ -24,13 +26,13 @@ If the confirmed shell count is one, the Single-Shell Bail-out at the end of Ste
 Determine which spec to decompose using these rules in order:
 
 1. **Explicit path** — If the user passed a file path, use it
-2. **Explicit slug** — If a slug was passed, resolve to `.daily-dev/specs/<slug>.md`
-3. **Single file** — Glob `.daily-dev/specs/*.md`. If exactly one file exists, use it
+2. **Explicit slug** — If a slug was passed, resolve to `<artifacts>/specs/<slug>.md`
+3. **Single file** — Glob `<artifacts>/specs/*.md`. If exactly one file exists, use it
 4. **Most recent** — If multiple files exist, use the most recently modified
-5. **Legacy fallback** — If `.daily-dev/specs/` does not exist but `.daily-dev/spec.md` exists, use it
+5. **Legacy fallback** — If `<artifacts>/specs/` does not exist but `.daily-dev/spec.md` exists, use it
 6. **Nothing found** — If no spec exists, nothing to decompose; stop
 
-The slug of the resolved spec becomes the prefix for shell file names: a spec at `.daily-dev/specs/<slug>.md` produces shells at `.daily-dev/shells/<slug>-NN-<title>.md`. For the legacy fallback, use slug `legacy`.
+The slug of the resolved spec becomes the prefix for shell file names: a spec at `<artifacts>/specs/<slug>.md` produces shells at `<artifacts>/shells/<slug>-NN-<title>.md`. For the legacy fallback, use slug `legacy`.
 
 State the resolved spec path and target shell directory before continuing.
 
@@ -81,7 +83,7 @@ For each shell, identify the structural contract with the rest of the decomposit
 
 Each shell gets a slug derived from its title using spec slug rules (lowercase, hyphenated, ≤40 chars), prefixed with the shell number: `<spec-slug>-NN-<title-slug>`. The shell keeps this file name when `/dd-expand-shell` fills it in.
 
-Example: spec slug `notification-service-v2`, Shell 3 titled "Build retry queue" → slug `notification-service-v2-03-build-retry-queue`, written to `.daily-dev/shells/notification-service-v2-03-build-retry-queue.md`.
+Example: spec slug `notification-service-v2`, Shell 3 titled "Build retry queue" → slug `notification-service-v2-03-build-retry-queue`, written to `<artifacts>/shells/notification-service-v2-03-build-retry-queue.md`.
 
 ### Recommend and Confirm Shell Count
 
@@ -99,7 +101,7 @@ Present this message:
 
 > Decomposition produced one shell, so no shell file was written. The spec at `<resolved spec path>` fits a single session and is plan-shaped.
 
-Mark the remaining `/dd-draft-shells` tasks ("Resolve open questions", "Write shell files", "Present summary") as deleted via `TaskUpdate`. Do not create `.daily-dev/shells/`. Then use the TaskList tool and proceed to any remaining task.
+Mark the remaining `/dd-draft-shells` tasks ("Resolve open questions", "Write shell files", "Present summary") as deleted via `TaskUpdate`. Do not create `<artifacts>/shells/`. Then use the TaskList tool and proceed to any remaining task.
 
 ## Step 3: Resolve Open Questions
 
@@ -119,7 +121,7 @@ If an answer would restructure the decomposition significantly (changes shell co
 
 ## Step 4: Write Shell Files
 
-Create `.daily-dev/shells/` if it does not exist. For each shell, write a file at `.daily-dev/shells/<shell-slug>.md` using this template:
+Create `<artifacts>/shells/` if it does not exist. For each shell, write a file at `<artifacts>/shells/<shell-slug>.md` using this template:
 
 ````markdown
 ---
