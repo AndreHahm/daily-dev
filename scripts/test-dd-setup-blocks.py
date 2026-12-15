@@ -117,7 +117,7 @@ def make_home(tmp):
     for ed in ("claude", "codex"):
         if os.path.isdir(os.path.join(ROOT, ed, "presets")):
             shutil.copytree(os.path.join(ROOT, ed, "presets"), os.path.join(repo, ed, "presets"))
-    os.makedirs(repo, exist_ok=True)
+    shutil.copytree(os.path.join(ROOT, "config"), os.path.join(repo, "config"))
     # Each tool creates its own home folder before setup runs; the blocks rely on it.
     for d in (".claude", ".codex"):
         os.makedirs(os.path.join(home, d), exist_ok=True)
@@ -288,6 +288,24 @@ def test_codex(tmp):
     check(len(commands(load(os.path.join(fresh, ".codex/hooks.json")).get("hooks", {}), "PreToolUse")) == 2, "codex fresh install: guard and scrub should be registered once each")
 
 
+def test_resolver(tmp):
+    """Both editions install the shared settings resolver, and the installed copy runs."""
+    for doc in ("claude/SETUP.md", "codex/SETUP.md"):
+        home = make_home(tmp)
+        for _ in range(2):  # a repeated install must leave the same result
+            run(doc, "~/.daily-dev/repo/config/dd-config", home)
+        bindir = os.path.join(home, ".daily-dev/bin")
+        for name in ("dd-config", "config.schema.json"):
+            with open(os.path.join(ROOT, "config", name), "rb") as a, open(os.path.join(bindir, name), "rb") as b:
+                check(a.read() == b.read(), f"{doc}: installs an exact copy of {name}")
+        check(os.access(os.path.join(bindir, "dd-config"), os.X_OK), f"{doc}: the installed resolver is executable")
+        save(os.path.join(home, ".daily-dev/config.json"), {"repoMode": "clone", "settings": {"watchPr": {"duration": "3h"}}})
+        r = subprocess.run([os.path.join(bindir, "dd-config"), "get", "watchPr.duration"], cwd=home, capture_output=True, text=True,
+                           env={"HOME": home, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull})
+        got = json.loads(r.stdout)["settings"]["watchPr.duration"] if r.returncode == 0 else r.stderr
+        check(got == {"value": "3h", "source": "user"}, f"{doc}: the installed resolver reads the user layer, got {got}")
+
+
 def main():
     for tool in ("bash", "jq", "git"):
         if shutil.which(tool) is None:
@@ -296,6 +314,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         test_claude(tmp)
         test_codex(tmp)
+        test_resolver(tmp)
     for doc in DOCS:
         for b in blocks(doc):
             if WRITES.search(b) and (doc, b) not in PICKED:

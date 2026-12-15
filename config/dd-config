@@ -1,0 +1,527 @@
+#!/usr/bin/env python3
+"""Resolve Daily-Dev settings across their layers.
+
+  dd-config get KEY...                      resolved value and source of each key
+  dd-config show                            every key, with the skills that read it
+  dd-config validate                        problems in each layer (exit 1 if any)
+  dd-config set KEY VALUE --layer LAYER     write one key (VALUE is JSON, or a plain string)
+  dd-config unset KEY --layer LAYER         remove one key
+  dd-config example                         every key with its default and description
+
+Layers, highest first: local (.daily-dev/config.local.json in the main checkout, shared
+by its worktrees), team (.daily-dev.json at the repository root), user (the "settings"
+object of ~/.daily-dev/config.json), then the schema default. A request in the prompt for
+one run sits above all of them; the skill applies it. get and show print
+{"settings": {KEY: {"value", "source"}}, "warnings", "errors"}.
+
+Exit codes: 0 resolved; 1 usage error (an unknown key or command); 2 error. An invalid
+value is a warning and falls through to the next layer, except for a fail-closed key
+(artifactRoot): its invalid value is an error. Any crash is also exit 2.
+
+When the main checkout has its own copy at .daily-dev/bin/dd-config, whose script and
+schema git neither tracks nor fails to ignore, that copy runs instead, unless its schema
+lacks a key that get asks for. A failure of that copy is exit 2.
+Python 3.8+, standard library only.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+SCHEMA_FILE = os.path.join(HERE, "config.schema.json")
+SCHEMA_URL = "https://raw.githubusercontent.com/AndreHahm/daily-dev/main/config/config.schema.json"
+LAYERS = ("local", "team", "user")  # highest first
+JSON_TYPES = {"string": str, "integer": int, "boolean": bool, "array": list, "object": dict}
+
+
+class UsageError(Exception):
+    pass
+
+
+class ConfigError(Exception):
+    pass
+
+
+def git_run(args, cwd=None):
+    """(returncode, stdout, stderr); returncode is None when git cannot be run."""
+    try:
+        out = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    except OSError as err:
+        return None, "", str(err)
+    return out.returncode, out.stdout.strip(), out.stderr.strip()
+
+
+def git(args, cwd=None):
+    code, out, _ = git_run(args, cwd)
+    return out if code == 0 else None
+
+
+def team_file_above(start):
+    """A .daily-dev.json in start or a folder above it, or None."""
+    here = os.path.abspath(start)
+    while True:
+        if os.path.lexists(os.path.join(here, ".daily-dev.json")):
+            return os.path.join(here, ".daily-dev.json")
+        parent = os.path.dirname(here)
+        if parent == here:
+            return None
+        here = parent
+
+
+def find_roots():
+    """(root, main, problem): the repository root for the team file, the main checkout for
+    the local layer and the project copy, and why the repository is unknown, if it is.
+    root and main are None outside a repository."""
+    code, root, err = git_run(["rev-parse", "--show-toplevel"])
+    if code != 0 or not root:
+        # Outside a repository is fine; git failing where a team file exists is not.
+        found = team_file_above(os.getcwd())
+        if code is None:
+            problem = f"git cannot be run ({err})"
+        elif found and "not a git repository" not in err.lower():
+            problem = f"git rev-parse failed: {err or 'no output'}"
+        elif found:
+            problem = f"{found} exists, but git finds no repository here"
+        else:
+            problem = None
+        return None, None, problem
+    common = git(["rev-parse", "--git-common-dir"])
+    main = root
+    if common:
+        common = os.path.abspath(common)
+        # A linked worktree shares the main checkout's .git; a submodule's lives elsewhere.
+        if os.path.basename(common) == ".git":
+            main = os.path.dirname(common)
+    return root, main, None
+
+
+def leaves_of(schema_file):
+    with open(schema_file, encoding="utf-8") as f:
+        schema = json.load(f)
+    leaves = {}
+
+    def walk(spec, prefix):
+        for name, sub in spec.get("properties", {}).items():
+            path = f"{prefix}{name}"
+            if sub.get("type") == "object" and "properties" in sub:
+                walk(sub, path + ".")
+            else:
+                leaves[path] = sub
+
+    walk(schema, "")
+    return leaves
+
+
+def hand_off(main, argv):
+    """Run the main checkout's own copy when it is safe to; return a warning or None."""
+    if not main or os.environ.get("DD_CONFIG_HANDOFF") == "1":
+        return None
+    project = os.path.join(main, ".daily-dev", "bin", "dd-config")
+    schema = os.path.join(main, ".daily-dev", "bin", "config.schema.json")
+    if not os.path.isfile(project) or os.path.realpath(project) == os.path.realpath(__file__):
+        return None
+    # A file the repository tracks could come from anyone who can push; never run or trust it.
+    for path in (project, schema):
+        real = os.path.realpath(path)
+        rel = os.path.relpath(real, os.path.realpath(main))
+        if (rel.startswith("..") or git(["ls-files", "--error-unmatch", rel], cwd=main) is not None
+                or git(["check-ignore", "-q", rel], cwd=main) is None):
+            return f"{path} is tracked by git, not ignored, or outside the repository, so the project copy was not run; the installed resolver answered"
+    if argv[:1] == ["get"]:
+        try:
+            known = leaves_of(schema)
+        except (OSError, ValueError):
+            known = {}
+        missing = [k for k in argv[1:] if k not in known]
+        if missing:
+            return f"{project} predates {', '.join(missing)}, so the installed resolver answered; the dd-config skill's init refreshes it"
+    env = dict(os.environ, DD_CONFIG_HANDOFF="1")
+    try:
+        out = subprocess.run([sys.executable, project, *argv], capture_output=True, text=True, env=env)
+    except OSError as err:
+        raise ConfigError(f"cannot run the project copy {project}: {err}")
+    # Exit 1 means a usage error only when the copy says so; anything else from it is a failure.
+    if out.returncode in (0, 2) or (out.returncode == 1 and out.stderr.startswith("dd-config:")):
+        sys.stdout.write(out.stdout)
+        sys.stderr.write(out.stderr)
+        sys.exit(out.returncode)
+    raise ConfigError(f"the project copy {project} failed with exit {out.returncode}: {out.stderr.strip()[-300:]}")
+
+
+def comment_key(name):
+    return name.startswith("//") or name.startswith("$")
+
+
+def types_of(spec):
+    t = spec.get("type")
+    return t if isinstance(t, list) else [t]
+
+
+def type_ok(value, types):
+    for t in types:
+        if t == "null" and value is None:
+            return True
+        py = JSON_TYPES.get(t)
+        if py is None or (isinstance(value, bool) and t != "boolean"):
+            continue  # JSON true is not an integer
+        if isinstance(value, py):
+            return True
+    return False
+
+
+def normalize(spec, value):
+    """JSON Schema counts 300.0 as an integer; so does the resolver."""
+    if isinstance(value, float) and value.is_integer() and "integer" in types_of(spec):
+        return int(value)
+    return value
+
+
+def check_value(spec, value):
+    """Problem with value under spec, or None."""
+    if not type_ok(value, types_of(spec)):
+        return f"expected {' or '.join(types_of(spec))}, got {json.dumps(value)}"
+    if value is None:
+        return None
+    if "enum" in spec and value not in spec["enum"]:
+        allowed = ", ".join(json.dumps(v) for v in spec["enum"] if v is not None)
+        return f"{json.dumps(value)} is not one of {allowed}"
+    if isinstance(value, str) and "pattern" in spec and not re.search(spec["pattern"], value):
+        return f"{json.dumps(value)} does not match {spec['pattern']}"
+    if isinstance(value, int) and not isinstance(value, bool):
+        if "minimum" in spec and value < spec["minimum"]:
+            return f"{value} is below {spec['minimum']}"
+        if "maximum" in spec and value > spec["maximum"]:
+            return f"{value} is above {spec['maximum']}"
+    if isinstance(value, list) and "items" in spec:
+        for item in value:
+            problem = check_value(spec["items"], item)
+            if problem:
+                return f"item {problem}"
+    return None
+
+
+def check_artifact_root(root, value):
+    """Problem with an artifactRoot value, or None."""
+    if not value or os.path.isabs(value) or value.startswith("~"):
+        return f"{json.dumps(value)} must be a path relative to the repository root"
+    if any(ord(c) < 32 for c in value):
+        return f"{json.dumps(value)} holds a control character"
+    if any(part.casefold() == ".git" for part in re.split(r"[/\\]", value)):
+        return f"{json.dumps(value)} is under a .git folder"
+    try:
+        base = os.path.realpath(root)
+        target = os.path.realpath(os.path.join(base, value))
+        if target == base:
+            return f"{json.dumps(value)} is the repository root"
+        if os.path.commonpath([base, target]) != base:
+            return f"{json.dumps(value)} resolves outside the repository"
+        if any(part.casefold() == ".git" for part in os.path.relpath(target, base).split(os.sep)):
+            return f"{json.dumps(value)} resolves into a .git folder"
+        if os.path.exists(target) and not os.path.isdir(target):
+            return f"{json.dumps(value)} names a file, not a folder"
+    except (OSError, ValueError) as err:
+        return f"{json.dumps(value)} is not a usable path: {err}"
+    return None
+
+
+def layer_paths(root, main):
+    paths = {"user": os.path.join(os.path.expanduser("~"), ".daily-dev", "config.json")}
+    if root:
+        paths["team"] = os.path.join(root, ".daily-dev.json")
+        paths["local"] = os.path.join(main, ".daily-dev", "config.local.json")
+    return paths
+
+
+def read_json(path):
+    """(data, problem): data is None when the file is missing or unreadable."""
+    if not os.path.lexists(path):
+        return None, None
+    if not os.path.isfile(path):
+        return None, f"cannot read {path}: not a regular file"
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as err:
+        return None, f"cannot read {path}: {err}"
+    if not isinstance(data, dict):
+        return None, f"{path} does not hold a JSON object"
+    return data, None
+
+
+def flatten(data, leaves, prefix, out, unknown):
+    for name, value in data.items():
+        if comment_key(name):
+            continue
+        path = f"{prefix}{name}"
+        if path in leaves:
+            out[path] = value
+        elif isinstance(value, dict) and any(k.startswith(path + ".") for k in leaves):
+            flatten(value, leaves, path + ".", out, unknown)
+        else:
+            unknown.append(path)
+
+
+class Resolver:
+    def __init__(self, root, main, repo_problem=None):
+        self.root = root
+        self.repo_problem = repo_problem
+        try:
+            self.leaves = leaves_of(SCHEMA_FILE)
+        except (OSError, ValueError) as err:
+            raise ConfigError(f"cannot read the schema at {SCHEMA_FILE}: {err}")
+        self.paths = layer_paths(root, main)
+        self.values, self.warnings, self.unreadable = {}, [], set()
+        for layer in LAYERS:
+            path = self.paths.get(layer)
+            if not path:
+                continue
+            data, problem = read_json(path)
+            if problem:
+                self.warnings.append(problem)
+                self.unreadable.add(layer)
+                continue
+            if data is None:
+                continue
+            settings = data.get("settings", {}) if layer == "user" else data
+            if not isinstance(settings, dict):
+                self.warnings.append(f"{path}: settings is not a JSON object")
+                continue
+            flat, unknown = {}, []
+            flatten(settings, self.leaves, "", flat, unknown)
+            self.warnings += [f"{path}: unknown setting {k}, ignored" for k in unknown]
+            self.values[layer] = flat
+
+    def problem(self, key, layer, value):
+        """Why value cannot come from layer, or None."""
+        spec = self.leaves[key]
+        allowed = spec.get("x-layers", LAYERS)
+        if layer not in allowed:
+            return f"can only be set in the {' or '.join(allowed)} layer"
+        value = normalize(spec, value)
+        problem = check_value(spec, value)
+        if problem is None and key == "artifactRoot" and self.root:
+            problem = check_artifact_root(self.root, value)
+        return problem
+
+    def resolve(self, key, errors):
+        spec = self.leaves[key]
+        allowed = spec.get("x-layers", LAYERS)
+        fail_closed = spec.get("x-failClosed", False)
+        if fail_closed and self.repo_problem:
+            errors.append(f"{key}: {self.repo_problem}, so the team layer cannot be read and {key} is unknown")
+            return {"value": None, "source": "error"}
+        for layer in LAYERS:
+            if fail_closed and layer in allowed and layer in self.unreadable:
+                errors.append(f"{key}: {self.paths[layer]} cannot be read, so {key} is unknown")
+                return {"value": None, "source": "error"}
+            if key not in self.values.get(layer, {}):
+                continue
+            value = self.values[layer][key]
+            problem = self.problem(key, layer, value)
+            if problem:
+                if fail_closed and layer in allowed:
+                    errors.append(f"{self.paths[layer]}: {key} {problem}")
+                    return {"value": None, "source": "error"}
+                self.warnings.append(f"{self.paths[layer]}: {key} {problem}, ignored")
+                continue
+            return {"value": normalize(spec, value), "source": layer}
+        default = spec.get("default")
+        if key == "artifactRoot" and self.root:
+            problem = check_artifact_root(self.root, default)
+            if problem:  # the default comes from a schema file, so check it too
+                errors.append(f"{key}: the schema default {problem}")
+                return {"value": None, "source": "error"}
+        return {"value": default, "source": "default"}
+
+    def report(self, keys):
+        errors = []
+        settings = {k: self.resolve(k, errors) for k in keys}
+        return {"settings": settings, "warnings": self.warnings, "errors": errors}
+
+    def validate(self):
+        """Every problem in every layer, including values a higher layer overrides."""
+        problems = list(self.warnings) + ([self.repo_problem] if self.repo_problem else [])
+        for layer in LAYERS:
+            for key, value in self.values.get(layer, {}).items():
+                problem = self.problem(key, layer, value)
+                if problem:
+                    problems.append(f"{self.paths[layer]}: {key} {problem}")
+        return problems
+
+
+def describe(spec):
+    text = spec.get("description", "")
+    if "enum" in spec:
+        text += " Values: " + ", ".join(str(v) for v in spec["enum"] if v is not None) + "."
+    if "x-layers" in spec:
+        text += " Layer: " + ", ".join(spec["x-layers"]) + " only."
+    used = spec.get("x-usedBy") or []
+    text += " Read by: " + (", ".join(used) if used else "no skill yet") + "."
+    return text
+
+
+def example(leaves):
+    out = {
+        "$schema": SCHEMA_URL,
+        "//": "Every Daily-Dev setting with its default. Copy the keys you want to change into "
+              ".daily-dev.json (team, tracked) or .daily-dev/config.local.json (yours, gitignored), "
+              "or use the dd-config skill's set. A default of null means unset: the skill keeps its own behavior.",
+    }
+    for key, spec in leaves.items():
+        node = out
+        *parents, leaf = key.split(".")
+        for p in parents:
+            node = node.setdefault(p, {})
+        node[f"//{leaf}"] = describe(spec)
+        node[leaf] = spec.get("default")
+    return out
+
+
+def parse_value(spec, raw):
+    """VALUE as JSON when that fits the key's type; otherwise as the plain string."""
+    try:
+        value = normalize(spec, json.loads(raw))
+    except ValueError:
+        return raw
+    if not type_ok(value, types_of(spec)) and "string" in types_of(spec):
+        return raw  # `true` is a fine shell command
+    return value
+
+
+def write_json(path, data):
+    target = os.path.realpath(path)  # keep a symlinked layer file a symlink
+    folder = os.path.dirname(target)
+    os.makedirs(folder, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=os.path.basename(target) + ".", suffix=".dd-tmp", dir=folder)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        if os.path.exists(target):
+            shutil.copymode(target, tmp)
+        else:
+            umask = os.umask(0)
+            os.umask(umask)
+            os.chmod(tmp, 0o666 & ~umask)
+        os.replace(tmp, target)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def write_layer(resolver, key, layer, raw, remove):
+    spec = resolver.leaves.get(key)
+    if spec is None:
+        raise UsageError(f"unknown setting {key}")
+    if layer not in LAYERS:
+        raise UsageError(f"--layer must be one of {', '.join(LAYERS)}")
+    path = resolver.paths.get(layer)
+    if path is None:
+        raise UsageError(f"the {layer} layer needs a git repository")
+    value = None if remove else parse_value(spec, raw)
+    if not remove and raw == "null" and "null" not in types_of(spec):
+        raise UsageError(f"{key} cannot be null; use unset to remove it" + (", or inherit for the session model" if key.endswith(".model") else ""))
+    if not remove:
+        problem = resolver.problem(key, layer, value)
+        if problem:
+            raise UsageError(f"{key} {problem}")
+    data, problem = read_json(path)
+    if problem:
+        raise UsageError(f"{problem}; fix or remove the file first")
+    created = data is None
+    data = data or {}
+    if created and layer == "team":
+        data["$schema"] = SCHEMA_URL
+    node = data.setdefault("settings", {}) if layer == "user" else data
+    if not isinstance(node, dict):
+        raise UsageError(f"{path}: settings is not a JSON object")
+    *parents, leaf = key.split(".")
+    chain = [node]
+    for p in parents:
+        nxt = chain[-1].get(p)
+        if not isinstance(nxt, dict):
+            if remove:
+                return False
+            if p in chain[-1]:
+                raise UsageError(f"{path}: {p} holds {json.dumps(nxt)}, not an object; fix the file first")
+            nxt = chain[-1][p] = {}
+        chain.append(nxt)
+    if remove:
+        if leaf not in chain[-1]:
+            return False
+        del chain[-1][leaf]
+        for parent, name in reversed(list(zip(chain[:-1], parents))):
+            if parent[name] == {}:
+                del parent[name]
+        if layer == "user" and data.get("settings") == {}:
+            del data["settings"]
+    else:
+        chain[-1][leaf] = normalize(spec, value)
+    try:
+        write_json(path, data)
+    except OSError as err:
+        raise UsageError(f"cannot write {path}: {err}")
+    return True
+
+
+def run(argv):
+    root, main, repo_problem = find_roots()
+    note = hand_off(main, argv)
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    cmd, args = argv[0], argv[1:]
+    resolver = Resolver(root, main, repo_problem)
+    if note:
+        resolver.warnings.append(note)
+    if cmd == "get":
+        if not args:
+            raise UsageError("get needs at least one key")
+        unknown = [k for k in args if k not in resolver.leaves]
+        if unknown:
+            raise UsageError(f"unknown setting {', '.join(unknown)}")
+        result = resolver.report(args)
+    elif cmd == "show":
+        result = resolver.report(list(resolver.leaves))
+        for key, entry in result["settings"].items():
+            entry["usedBy"] = resolver.leaves[key].get("x-usedBy") or []
+    elif cmd == "validate":
+        problems = resolver.validate()
+        print(json.dumps({"problems": problems}, indent=2))
+        return 1 if problems else 0
+    elif cmd == "example":
+        print(json.dumps(example(resolver.leaves), indent=2))
+        return 0
+    elif cmd in ("set", "unset"):
+        want = 2 if cmd == "set" else 1
+        if len(args) != want + 2 or args[want] != "--layer":
+            raise UsageError(f"usage: dd-config {cmd} KEY{' VALUE' if cmd == 'set' else ''} --layer LAYER")
+        key, layer = args[0], args[want + 1]
+        changed = write_layer(resolver, key, layer, args[1] if cmd == "set" else None, cmd == "unset")
+        print(json.dumps({"key": key, "layer": layer, "path": resolver.paths[layer], "changed": changed}))
+        return 0
+    else:
+        raise UsageError(f"unknown command {cmd}; run dd-config --help")
+    print(json.dumps(result, indent=2))
+    return 2 if result["errors"] else 0
+
+
+def main(argv):
+    try:
+        return run(argv)
+    except UsageError as err:
+        print(f"dd-config: {err}", file=sys.stderr)
+        return 1
+    except Exception as err:  # never let a skill mistake a crash for "no settings"
+        print(json.dumps({"settings": {}, "warnings": [], "errors": [f"dd-config failed: {type(err).__name__}: {err}"]}, indent=2))
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

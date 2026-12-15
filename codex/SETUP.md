@@ -131,6 +131,18 @@ Example shape:
 }
 ```
 
+### Install the Settings Resolver
+
+Skills read their settings through `~/.daily-dev/bin/dd-config`, which both editions share. Install it and its schema; the copy is safe to repeat:
+
+```bash
+mkdir -p ~/.daily-dev/bin
+cp ~/.daily-dev/repo/config/dd-config ~/.daily-dev/repo/config/config.schema.json ~/.daily-dev/bin/
+chmod +x ~/.daily-dev/bin/dd-config
+```
+
+Settings are optional, and with none every skill keeps its built-in behavior. Personal defaults go in the `settings` object of `~/.daily-dev/config.json`, a team's in `.daily-dev.json` at a repository's root, and personal overrides for one repository in `.daily-dev/config.local.json`. The `$dd-config` skill shows, explains, and changes them.
+
 ## Step 2: Add `.daily-dev` to Global Gitignore
 
 Some skills store project-level files in a `.daily-dev/` directory (specs, plans, improvements). Add it to the user's global gitignore to keep project repos clean:
@@ -332,6 +344,6 @@ Remove the Codex edition of Daily-Dev when the user asks for it. This is not par
 
 3. **Instructions:** remove the sections of `~/.codex/AGENTS.md`, or the project `AGENTS.md` the user chose in Step 6, that match `~/.daily-dev/repo/codex/ADDITIONS.md`, after showing them to the user.
 4. **Codex settings:** ask before removing the settings from Steps 1, 4, and 5 in `~/.codex/config.toml` (`tools.update_plan.enabled`, `default_mode_request_user_input`, `agents.max_threads`); other workflows may rely on them. Leave `hooks.state` entries alone; Codex ignores entries for hooks that no longer exist.
-5. **Daily-Dev home:** if `~/.daily-dev/config.json` still has a `claude` object, the Claude edition is installed: remove only the `codex` object from the config. Otherwise ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups).
+5. **Daily-Dev home:** if `~/.daily-dev/config.json` still has a `claude` object, the Claude edition is installed: remove only the `codex` object from the config, and keep `~/.daily-dev/bin` and the `settings` object, which both editions share. Otherwise ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups).
 6. Tell the user what was removed, and that the `.daily-dev` entry in the global gitignore was left in place because project folders may still exist.
 

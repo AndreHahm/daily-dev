@@ -27,7 +27,15 @@ Checks:
   9. Codex read size: every Codex skill file over CODEX_READ_LIMIT bytes is
      listed in CODEX_LARGE_FILES with how it is read, because one Codex tool
      output drops the middle of a longer file.
+ 10. Settings: every setting a skill names as `key` (default `value`) or
+     `key` (default unset) exists in config/config.schema.json with that
+     default, every key the skill passes to ~/.daily-dev/bin/dd-config get
+     states such a default, the skill runs that command, and the key's
+     x-usedBy lists exactly the skills that name it. Both editions of a skill
+     name the same keys, apart from the subagents.<edition> keys.
 """
+
+import json
 
 import os
 import re
@@ -241,10 +249,94 @@ def check_invocation_and_size():
             problem(f"{rel}: listed in CODEX_LARGE_FILES but missing")
 
 
+SETTING_REF = re.compile(r"`([a-z][A-Za-z]*(?:\.[A-Za-z]+)*)`\s+\(default:?\s+(?:`([^`]*)`|(unset))\)")
+RESOLVER_GET = re.compile(r"~/\.daily-dev/bin/dd-config get ([^`\n&|;>]+)")
+EDITION_KEYS = re.compile(r"^subagents\.(claude|codex)\.")
+
+
+def schema_leaves():
+    with open(os.path.join(ROOT, "config", "config.schema.json"), encoding="utf-8") as f:
+        schema = json.load(f)
+    leaves = {}
+
+    def walk(spec, prefix):
+        for name, sub in spec.get("properties", {}).items():
+            if sub.get("type") == "object" and "properties" in sub:
+                walk(sub, f"{prefix}{name}.")
+            else:
+                leaves[f"{prefix}{name}"] = sub
+    walk(schema, "")
+    return leaves
+
+
+def shown(default):
+    """A schema default as a skill writes it after `(default`."""
+    if default is None:
+        return None
+    if isinstance(default, bool):
+        return "true" if default else "false"
+    return default if isinstance(default, str) else json.dumps(default)
+
+
+def check_settings():
+    leaves = schema_leaves()
+    named = {}  # (edition, skill) -> set of keys
+    for ed in EDITIONS:
+        for s in skills(ed):
+            keys, asked = set(), set()
+            calls = False
+            base = os.path.join(ed, "skills", s)
+            for dirpath, _, files in os.walk(os.path.join(ROOT, base)):
+                for f in (x for x in files if x.endswith(".md")):
+                    rel = os.path.relpath(os.path.join(dirpath, f), ROOT)
+                    text = read(rel)
+                    for m in RESOLVER_GET.finditer(re.sub(r"\\\n\s*", " ", text)):  # join continued lines
+                        calls = True
+                        asked |= {(rel, k) for k in m.group(1).split()
+                                  if re.fullmatch(r"[a-z][A-Za-z]*(\.[A-Za-z]+)*", k) and ("." in k or k in leaves)}
+                    for m in SETTING_REF.finditer(text):
+                        key, value, unset = m.group(1), m.group(2), m.group(3)
+                        if "." not in key and key not in leaves:
+                            continue  # a plain word such as a script flag, not a setting
+                        if key not in leaves:
+                            problem(f"{rel}: setting `{key}` is not in config/config.schema.json")
+                            continue
+                        want = shown(leaves[key].get("default"))
+                        got = None if unset else value
+                        if got != want:
+                            problem(f"{rel}: `{key}` states default {got or 'unset'}, the schema has {want or 'unset'}")
+                        if EDITION_KEYS.match(key) and not key.startswith(f"subagents.{ed}."):
+                            problem(f"{rel}: `{key}` belongs to the other edition")
+                        keys.add(key)
+            if keys and not calls and s != "dd-config":
+                problem(f"{base}: names settings but never runs ~/.daily-dev/bin/dd-config get")
+            for rel, k in sorted(asked):
+                if k not in leaves:
+                    problem(f"{rel}: dd-config get asks for `{k}`, which is not in config/config.schema.json")
+                elif k not in keys:
+                    problem(f"{rel}: dd-config get asks for `{k}` but the skill states no `{k}` (default ...)")
+            named[(ed, s)] = keys
+    for key, spec in leaves.items():
+        used = set(spec.get("x-usedBy") or [])
+        readers = {s for (ed, s), keys in named.items() if key in keys}
+        for s in sorted(readers - used):
+            problem(f"config/config.schema.json: {key} x-usedBy lacks {s}, which names it")
+        for s in sorted(used - readers):
+            problem(f"config/config.schema.json: {key} x-usedBy lists {s}, which does not name it")
+    for (ed, s), keys in named.items():
+        if ed != "claude" or ("codex", s) not in named:
+            continue
+        shared = {k for k in keys if not EDITION_KEYS.match(k)}
+        other = {k for k in named[("codex", s)] if not EDITION_KEYS.match(k)}
+        for k in sorted(shared ^ other):
+            problem(f"{s}: only one edition names setting `{k}`")
+
+
 def main():
     check_editions()
     check_links()
     check_invocation_and_size()
+    check_settings()
     for p in problems:
         print(f"FAIL: {p}")
     print(f"problems: {len(problems)}")

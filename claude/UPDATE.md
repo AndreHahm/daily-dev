@@ -356,7 +356,9 @@ Never overwrite unrelated user instructions.
 
 ### Step 5: Refresh Hooks and Rules
 
-Skip this step unless `claude.secretProtection.enabled` or `claude.taskContinuation.enabled` is `true`, or `claude.permissionPresets.presets` is non-empty, in `~/.daily-dev/config.json`. Every command below is safe to repeat: the copy overwrites the scripts, hooks that are already registered are skipped, and rules that are not managed are never touched.
+First refresh the settings resolver with the commands from [SETUP.md](SETUP.md) Step 1, "Install the Settings Resolver". Always run them, since every skill reads its settings through the resolver.
+
+Skip the rest of this step unless `claude.secretProtection.enabled` or `claude.taskContinuation.enabled` is `true`, or `claude.permissionPresets.presets` is non-empty, in `~/.daily-dev/config.json`. Every command below is safe to repeat: the copy overwrites the scripts, hooks that are already registered are skipped, and rules that are not managed are never touched.
 
 1. If either hook feature is enabled, reinstall the hook scripts with the commands from [SETUP.md](SETUP.md) Step 6, item 1.
 2. If `claude.secretProtection.enabled` is `true`, re-register its hooks with the commands from SETUP.md Step 6, item 2.

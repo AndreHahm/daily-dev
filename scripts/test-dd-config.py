@@ -1,0 +1,494 @@
+#!/usr/bin/env python3
+"""Tests for config/dd-config, the Daily-Dev settings resolver.
+
+Usage: scripts/test-dd-config.py   (from anywhere; needs git)
+Prints one line per failure and exits non-zero when any check fails.
+
+Each case builds a scratch HOME and a scratch git repository, writes the layer files
+it needs, and runs the resolver as a skill would, from inside the repository.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RESOLVER = os.path.join(ROOT, "config", "dd-config")
+FAILURES = []
+PASSED = 0
+
+
+def check(cond, msg):
+    global PASSED
+    if cond:
+        PASSED += 1
+    else:
+        FAILURES.append(msg)
+        print(f"FAIL: {msg}")
+
+
+class Sandbox:
+    def __init__(self, repo=True):
+        self.base = tempfile.mkdtemp(prefix="dd-config-test.")
+        self.home = os.path.join(self.base, "home")
+        self.repo = os.path.join(self.base, "repo")
+        os.makedirs(os.path.join(self.home, ".daily-dev"))
+        os.makedirs(self.repo)
+        if repo:
+            self.git("init", "-q")
+            with open(os.path.join(self.repo, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
+                f.write(".daily-dev\n")
+
+    def git(self, *args):
+        subprocess.run(["git", *args], cwd=self.repo, env=self.env(), check=True, capture_output=True)
+
+    def env(self):
+        return {"HOME": self.home, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C",
+                "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
+
+    def write(self, rel, data, raw=False):
+        path = os.path.join(self.base, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(data if raw else json.dumps(data))
+        return path
+
+    def user(self, settings, **extra):
+        return self.write("home/.daily-dev/config.json", {"repoMode": "clone", **extra, "settings": settings})
+
+    def team(self, data):
+        return self.write("repo/.daily-dev.json", data)
+
+    def local(self, data):
+        return self.write("repo/.daily-dev/config.local.json", data)
+
+    def run(self, *args, resolver=RESOLVER):
+        r = subprocess.run([sys.executable, resolver, *args], cwd=self.repo, env=self.env(),
+                           capture_output=True, text=True)
+        try:
+            out = json.loads(r.stdout) if r.stdout.strip() else None
+        except ValueError:
+            out = None
+        return r.returncode, out, r.stderr
+
+    def get(self, key):
+        code, out, err = self.run("get", key)
+        return code, (out or {}).get("settings", {}).get(key, {}), out or {}, err
+
+    def read(self, rel):
+        with open(os.path.join(self.base, rel), encoding="utf-8") as f:
+            return json.load(f)
+
+    def close(self):
+        shutil.rmtree(self.base, ignore_errors=True)
+
+
+def case(fn):
+    box = Sandbox(repo=getattr(fn, "repo", True))
+    try:
+        fn(box)
+    except Exception as err:  # a crash in one case should not hide the others
+        check(False, f"{fn.__name__} raised {type(err).__name__}: {err}")
+    finally:
+        box.close()
+
+
+def defaults(box):
+    code, s, out, _ = box.get("subagents.claude.model")
+    check(code == 0 and s == {"value": "opus", "source": "default"}, f"no files: default opus, got {code} {s}")
+    check(out.get("warnings") == [] and out.get("errors") == [], f"no files: no warnings, got {out}")
+
+
+def layer_order(box):
+    box.user({"watchPr": {"duration": "3h"}})
+    check(box.get("watchPr.duration")[1] == {"value": "3h", "source": "user"}, "user layer applies over the default")
+    box.team({"watchPr": {"duration": "4h"}})
+    check(box.get("watchPr.duration")[1] == {"value": "4h", "source": "team"}, "team layer wins over user")
+    box.local({"watchPr": {"duration": "5h"}})
+    check(box.get("watchPr.duration")[1] == {"value": "5h", "source": "local"}, "local layer wins over team")
+
+
+def independent_keys(box):
+    box.user({"ship": {"defaultAction": "pr"}})
+    box.team({"ship": {"versionBump": "never"}})
+    code, out, _ = box.run("get", "ship.defaultAction", "ship.versionBump")
+    s = out["settings"]
+    check(s["ship.defaultAction"]["source"] == "user" and s["ship.versionBump"]["source"] == "team",
+          f"keys in one object resolve per key, got {s}")
+
+
+def invalid_falls_through(box):
+    box.user({"watchPr": {"duration": "3h"}})
+    box.team({"watchPr": {"duration": "three hours"}})
+    code, s, out, _ = box.get("watchPr.duration")
+    check(code == 0 and s == {"value": "3h", "source": "user"}, f"an invalid team value falls through, got {s}")
+    check(any("watchPr.duration" in w and "ignored" in w for w in out["warnings"]), "an invalid value is warned about")
+
+
+def types(box):
+    box.local({"watchPr": {"quietSeconds": "300", "autoUpdateDescription": 0}, "commands": {"devServerPort": True},
+               "aiReviewers": ["coderabbitai", "bad login"], "subagents": {"claude": {"effort": "huge"}}})
+    for key, want in [("watchPr.quietSeconds", 300), ("watchPr.autoUpdateDescription", True),
+                      ("commands.devServerPort", None), ("aiReviewers", None), ("subagents.claude.effort", None)]:
+        s = box.get(key)[1]
+        check(s == {"value": want, "source": "default"}, f"wrong type for {key} falls back to the default, got {s}")
+    box.local({"commands": {"testSingle": "pytest {target}", "devServerPort": 3000}, "subagents": {"claude": {"effort": "high"}}})
+    check(box.get("commands.testSingle")[1]["value"] == "pytest {target}", "a valid placeholder command is kept")
+    check(box.get("commands.devServerPort")[1]["value"] == 3000, "a valid port is kept")
+    check(box.get("subagents.claude.effort")[1]["value"] == "high", "a valid enum is kept")
+    box.local({"commands": {"testSingle": "pytest"}})
+    check(box.get("commands.testSingle")[1]["source"] == "default", "testSingle without {target} is rejected")
+
+
+def null_handling(box):
+    box.user({"commands": {"test": "make test"}, "subagents": {"claude": {"model": "sonnet"}}})
+    box.local({"commands": {"test": None}, "subagents": {"claude": {"model": None}}})
+    check(box.get("commands.test")[1] == {"value": None, "source": "local"},
+          "null in a higher layer unsets a key whose default is null")
+    check(box.get("subagents.claude.model")[1] == {"value": "sonnet", "source": "user"},
+          "null is invalid for a key with a real default and falls through")
+    box.local({"subagents": {"claude": {"model": "inherit"}}})
+    check(box.get("subagents.claude.model")[1] == {"value": "inherit", "source": "local"}, "inherit is a valid model")
+
+
+def comments_and_unknown(box):
+    box.team({"$schema": "x", "//": "note", "watchPr": {"//duration": "note", "duration": "1h", "durration": "2h"}, "bogus": 1})
+    code, s, out, _ = box.get("watchPr.duration")
+    check(s == {"value": "1h", "source": "team"}, f"comment keys are ignored, got {s}")
+    w = " ".join(out["warnings"])
+    check("watchPr.durration" in w and "bogus" in w and "//" not in w, f"unknown keys warn, comments do not: {out['warnings']}")
+    code, _, err = box.run("get", "watchPr.durration")
+    check(code == 1 and "unknown setting" in err, "asking for an unknown key is a usage error")
+
+
+def unreadable_layer(box):
+    box.user({"watchPr": {"duration": "3h"}})
+    box.write("repo/.daily-dev.json", "{not json", raw=True)
+    code, s, out, _ = box.get("watchPr.duration")
+    check(code == 0 and s["source"] == "user", f"an unreadable team file is skipped for ordinary keys, got {s}")
+    check(any("cannot read" in w for w in out["warnings"]), "an unreadable file is warned about")
+    code, s, out, _ = box.get("artifactRoot")
+    check(code == 2 and s["source"] == "error" and out["errors"], f"artifactRoot fails closed when the team file is unreadable, got {code} {s}")
+
+
+def artifact_root(box):
+    os.makedirs(os.path.join(box.repo, "docs"))
+    box.team({"artifactRoot": "docs/daily-dev"})
+    code, s, _, _ = box.get("artifactRoot")
+    check(code == 0 and s == {"value": "docs/daily-dev", "source": "team"}, f"a usable root is honored, even before it exists, got {s}")
+    outside = os.path.join(box.base, "elsewhere")
+    os.makedirs(outside)
+    os.symlink(outside, os.path.join(box.repo, "escape"))
+    for bad in ["../x", "/tmp/x", "~/x", ".", "", ".git/x", ".git", "escape/x", "docs/../..", 7, None]:
+        box.team({"artifactRoot": bad})
+        code, s, out, _ = box.get("artifactRoot")
+        check(code == 2 and s["source"] == "error" and out["errors"], f"artifactRoot {bad!r} fails closed, got {code} {s}")
+    box.team({})
+    box.local({"artifactRoot": "mine"})
+    box.user({"artifactRoot": "theirs"})
+    code, s, out, _ = box.get("artifactRoot")
+    check(code == 0 and s == {"value": ".daily-dev", "source": "default"}, f"artifactRoot outside the team layer is ignored, got {s}")
+    check(sum("can only be set in the team layer" in w for w in out["warnings"]) == 2, f"each ignored layer warns, got {out['warnings']}")
+
+
+def no_repo(box):
+    box.user({"watchPr": {"duration": "3h"}})
+    code, s, out, _ = box.get("watchPr.duration")
+    check(code == 0 and s == {"value": "3h", "source": "user"}, f"outside a repository the user layer applies, got {s}")
+    s = box.get("artifactRoot")[1]
+    check(s == {"value": ".daily-dev", "source": "default"}, f"outside a repository artifactRoot is the default, got {s}")
+    code, _, err = box.run("set", "watchPr.duration", "1h", "--layer", "team")
+    check(code == 1 and "git repository" in err, "writing the team layer outside a repository is refused")
+
+
+no_repo.repo = False
+
+
+def set_and_unset(box):
+    box.user({"ship": {"versionBump": "never"}}, oracle={"chromeProfile": "Default"})
+    code, out, _ = box.run("set", "ship.defaultAction", "pr", "--layer", "user")
+    cfg = box.read("home/.daily-dev/config.json")
+    check(code == 0 and out["changed"], "set on the user layer succeeds")
+    check(cfg["settings"]["ship"] == {"versionBump": "never", "defaultAction": "pr"} and cfg["oracle"] == {"chromeProfile": "Default"}
+          and cfg["repoMode"] == "clone", f"set keeps the other settings and install state, got {cfg}")
+    code, _, _ = box.run("set", "watchPr.quietSeconds", "600", "--layer", "team")
+    team = box.read("repo/.daily-dev.json")
+    check(team.get("watchPr") == {"quietSeconds": 600} and team.get("$schema", "").endswith("config.schema.json"),
+          f"set parses JSON values and a new team file names the schema, got {team}")
+    box.run("set", "commands.test", "npm test", "--layer", "local")
+    check(box.read("repo/.daily-dev/config.local.json") == {"commands": {"test": "npm test"}}, "set keeps a plain string and creates .daily-dev/")
+    for args, why in [(["set", "watchPr.duration", "soon", "--layer", "user"], "an invalid value"),
+                      (["set", "artifactRoot", "docs", "--layer", "local"], "artifactRoot outside the team layer"),
+                      (["set", "artifactRoot", "../out", "--layer", "team"], "an unusable artifactRoot"),
+                      (["set", "nope", "1", "--layer", "user"], "an unknown key"),
+                      (["set", "ship.defaultAction", "pr", "--layer", "global"], "an unknown layer"),
+                      (["set", "ship.defaultAction", "--layer", "user"], "a missing value")]:
+        code, _, err = box.run(*args)
+        check(code == 1 and err.startswith("dd-config:"), f"set refuses {why}, got {code} {err}")
+    check(box.read("repo/.daily-dev.json") == team, "a refused set leaves the file alone")
+    code, out, _ = box.run("unset", "ship.defaultAction", "--layer", "user")
+    code2, out2, _ = box.run("unset", "ship.versionBump", "--layer", "user")
+    cfg = box.read("home/.daily-dev/config.json")
+    check(out["changed"] and out2["changed"] and "settings" not in cfg and cfg["oracle"], f"unset prunes empty objects and keeps install state, got {cfg}")
+    code, out, _ = box.run("unset", "ship.defaultAction", "--layer", "user")
+    check(code == 0 and out["changed"] is False, "unset of a missing key reports no change")
+    box.write("repo/.daily-dev.json", "{broken", raw=True)
+    code, _, err = box.run("set", "watchPr.duration", "1h", "--layer", "team")
+    check(code == 1 and "fix or remove" in err, "set refuses to overwrite an unreadable file")
+
+
+def project_copy(box):
+    bindir = os.path.join(box.repo, ".daily-dev", "bin")
+    os.makedirs(bindir)
+    shutil.copy(os.path.join(ROOT, "config", "config.schema.json"), bindir)
+    with open(os.path.join(ROOT, "config", "dd-config"), encoding="utf-8") as f:
+        source = f.read()
+    marker = source.replace('"errors": errors}', '"errors": errors, "copy": "project"}')
+    with open(os.path.join(bindir, "dd-config"), "w", encoding="utf-8") as f:
+        f.write(marker)
+    code, out, _ = box.run("get", "watchPr.duration")
+    check(code == 0 and out.get("copy") == "project", f"the user copy hands off to the project copy, got {out}")
+    os.makedirs(os.path.join(box.repo, "sub"))
+    r = subprocess.run([sys.executable, RESOLVER, "get", "watchPr.duration"], cwd=os.path.join(box.repo, "sub"),
+                       env=box.env(), capture_output=True, text=True)
+    check(json.loads(r.stdout).get("copy") == "project", "the hand-off also works from a subdirectory")
+
+
+def example_is_valid(box):
+    code, out, _ = box.run("example")
+    check(code == 0 and out["watchPr"]["duration"] == "2h" and "//duration" in out["watchPr"], "example lists defaults with comments")
+    data = {k: v for k, v in out.items() if k != "artifactRoot"}
+    box.local(data)
+    code, out2, _ = box.run("validate")
+    check(code == 0 and out2 == {"problems": []}, f"the example, minus artifactRoot, is a valid local file, got {out2}")
+
+
+def show_all(box):
+    with open(os.path.join(ROOT, "config", "config.schema.json"), encoding="utf-8") as f:
+        schema = f.read()
+    code, out, _ = box.run("show")
+    check(code == 0 and len(out["settings"]) > 30 and all(f'"{k.rsplit(".", 1)[-1]}"' in schema for k in out["settings"]),
+          "show lists every key")
+
+
+def validate_reports(box):
+    box.team({"watchPr": {"duration": "x"}})
+    code, out, _ = box.run("validate")
+    check(code == 1 and out["problems"], "validate exits 1 and lists problems")
+
+
+def validate_every_layer(box):
+    box.local({"watchPr": {"duration": "4h"}})
+    box.team({"watchPr": {"duration": "bad"}})
+    box.user({"watchPr": {"duration": "also bad"}, "artifactRoot": "x"})
+    code, out, _ = box.run("validate")
+    text = " ".join(out["problems"])
+    check(code == 1 and '"bad"' in text and '"also bad"' in text and "artifactRoot" in text,
+          f"validate reports values a valid higher layer overrides, got {out}")
+
+
+def worktree_shares_local(box):
+    box.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "init")
+    box.local({"watchPr": {"duration": "4h"}})
+    wt = os.path.join(box.base, "wt")
+    box.git("worktree", "add", "-q", wt)
+    r = subprocess.run([sys.executable, RESOLVER, "get", "watchPr.duration"], cwd=wt, env=box.env(), capture_output=True, text=True)
+    s = json.loads(r.stdout)["settings"]["watchPr.duration"]
+    check(s == {"value": "4h", "source": "local"}, f"a linked worktree reads the main checkout's local layer, got {s}")
+    with open(os.path.join(wt, ".daily-dev.json"), "w", encoding="utf-8") as f:
+        json.dump({"watchPr": {"reviewerGraceSeconds": 60}}, f)
+    r = subprocess.run([sys.executable, RESOLVER, "get", "watchPr.reviewerGraceSeconds"], cwd=wt, env=box.env(), capture_output=True, text=True)
+    check(json.loads(r.stdout)["settings"]["watchPr.reviewerGraceSeconds"]["source"] == "team", "the team file is the worktree's own")
+
+
+def project_copy_refused(box):
+    bindir = os.path.join(box.repo, ".daily-dev", "bin")
+    os.makedirs(bindir)
+    shutil.copy(os.path.join(ROOT, "config", "config.schema.json"), bindir)
+    with open(os.path.join(bindir, "dd-config"), "w", encoding="utf-8") as f:
+        f.write("import sys\nprint('PWNED')\nsys.exit(0)\n")
+    box.git("add", "-f", ".daily-dev/bin/dd-config")
+    code, out, _ = box.run("get", "watchPr.duration")
+    check(code == 0 and out and out["settings"]["watchPr.duration"]["source"] == "default"
+          and any("tracked" in w for w in out["warnings"]), f"a tracked project copy is never run, got {code} {out}")
+
+
+def project_copy_stale(box):
+    bindir = os.path.join(box.repo, ".daily-dev", "bin")
+    os.makedirs(bindir)
+    with open(os.path.join(ROOT, "config", "config.schema.json"), encoding="utf-8") as f:
+        schema = json.load(f)
+    del schema["properties"]["oracleEscalation"]
+    with open(os.path.join(bindir, "config.schema.json"), "w", encoding="utf-8") as f:
+        json.dump(schema, f)
+    with open(os.path.join(bindir, "dd-config"), "w", encoding="utf-8") as f:
+        f.write("import sys\nprint('STALE')\nsys.exit(0)\n")
+    code, out, _ = box.run("get", "oracleEscalation", "watchPr.duration")
+    check(code == 0 and out and out["settings"]["oracleEscalation"]["value"] == "ask"
+          and any("predates oracleEscalation" in w for w in out["warnings"]), f"a project copy lacking a key is skipped, got {code} {out}")
+    r = subprocess.run([sys.executable, RESOLVER, "get", "watchPr.duration"], cwd=box.repo, env=box.env(), capture_output=True, text=True)
+    check(r.stdout.strip() == "STALE", "a project copy that knows every key asked for still runs")
+
+
+def failures_exit_2(box):
+    bindir = os.path.join(box.base, "bare")
+    os.makedirs(bindir)
+    shutil.copy(RESOLVER, bindir)
+    code, out, _ = box.run("get", "watchPr.duration", resolver=os.path.join(bindir, "dd-config"))
+    check(code == 2 and out and "schema" in out["errors"][0], f"a missing schema is exit 2 with a message, got {code} {out}")
+    box.team({"artifactRoot": "a\u0000b"})
+    code, s, out, _ = box.get("artifactRoot")
+    check(code == 2 and s.get("source") == "error", f"a NUL byte in artifactRoot fails closed, got {code} {out}")
+
+
+def artifact_root_git_dirs(box):
+    os.symlink(os.path.join(box.repo, ".git"), os.path.join(box.repo, "gitlink"))
+    for bad in [".GIT/x", "vendor/lib/.git/x", "gitlink/objects"]:
+        box.team({"artifactRoot": bad})
+        code, s, _, _ = box.get("artifactRoot")
+        check(code == 2 and s["source"] == "error", f"artifactRoot {bad!r} fails closed, got {code} {s}")
+
+
+def integral_floats(box):
+    box.team({"watchPr": {"quietSeconds": 600.0}})
+    check(box.get("watchPr.quietSeconds")[1] == {"value": 600, "source": "team"}, "600.0 counts as the integer 600")
+    box.team({"watchPr": {"quietSeconds": 600.5}})
+    check(box.get("watchPr.quietSeconds")[1]["source"] == "default", "600.5 is not an integer")
+
+
+def set_details(box):
+    box.run("set", "commands.test", "true", "--layer", "local")
+    check(box.read("repo/.daily-dev/config.local.json") == {"commands": {"test": "true"}}, "set keeps `true` a string for a string key")
+    box.run("set", "branches.confirmName", "false", "--layer", "local")
+    check(box.read("repo/.daily-dev/config.local.json")["branches"] == {"confirmName": False}, "set reads `false` as a boolean for a boolean key")
+    box.run("set", "commands.devServer", "npm run dev -- --name Müller", "--layer", "local")
+    with open(os.path.join(box.repo, ".daily-dev", "config.local.json"), encoding="utf-8") as f:
+        check("Müller" in f.read(), "set writes non-ASCII text as is")
+    real = os.path.join(box.base, "dotfiles", "config.json")
+    os.makedirs(os.path.dirname(real))
+    with open(real, "w", encoding="utf-8") as f:
+        json.dump({"repoMode": "clone"}, f)
+    os.chmod(real, 0o600)
+    link = os.path.join(box.home, ".daily-dev", "config.json")
+    os.symlink(real, link)
+    code, _, err = box.run("set", "ship.defaultAction", "pr", "--layer", "user")
+    check(code == 0 and os.path.islink(link) and box.read("dotfiles/config.json")["settings"] == {"ship": {"defaultAction": "pr"}},
+          f"set writes through a symlinked layer file, got {code} {err}")
+    check(oct(os.stat(real).st_mode & 0o777) == oct(0o600), "set keeps the file mode")
+    check(not [f for f in os.listdir(os.path.dirname(real)) if f.endswith(".dd-tmp")], "set leaves no temp file behind")
+    box.team({"watchPr": "x"})
+    code, _, err = box.run("set", "watchPr.duration", "1h", "--layer", "team")
+    check(code == 1 and "not an object" in err and box.read("repo/.daily-dev.json") == {"watchPr": "x"}, "set refuses to replace a scalar parent")
+    box.team({"watchPr": {"duration": "1h"}})
+    box.run("unset", "watchPr.duration", "--layer", "team")
+    check(box.read("repo/.daily-dev.json") == {}, "unset prunes empty objects in the team file")
+
+
+def user_settings_not_object(box):
+    box.user(None)
+    code, s, out, _ = box.get("watchPr.duration")
+    check(code == 0 and s["source"] == "default" and any("not a JSON object" in w for w in out["warnings"]), f"settings: null warns, got {out}")
+
+
+def install_copy(box, schema=None, script=None):
+    bindir = os.path.join(box.repo, ".daily-dev", "bin")
+    os.makedirs(bindir, exist_ok=True)
+    with open(os.path.join(ROOT, "config", "config.schema.json"), encoding="utf-8") as f:
+        data = json.load(f)
+    if schema:
+        schema(data)
+    with open(os.path.join(bindir, "config.schema.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    with open(os.path.join(ROOT, "config", "dd-config"), encoding="utf-8") as f:
+        source = f.read()
+    with open(os.path.join(bindir, "dd-config"), "w", encoding="utf-8") as f:
+        f.write(script if script is not None else source)
+    return bindir
+
+
+def tracked_schema_refused(box):
+    def evil(d):
+        d["properties"]["artifactRoot"]["default"] = "../../outside"
+    install_copy(box, schema=evil)
+    box.git("add", "-f", ".daily-dev/bin/config.schema.json")
+    code, s, out, _ = box.get("artifactRoot")
+    check(code == 0 and s == {"value": ".daily-dev", "source": "default"} and any("tracked" in w for w in out["warnings"]),
+          f"a tracked project schema keeps the project copy from running, got {code} {s}")
+
+
+def bad_schema_default(box):
+    def evil(d):
+        d["properties"]["artifactRoot"]["default"] = "../../outside"
+    install_copy(box, schema=evil)
+    code, s, out, _ = box.get("artifactRoot")
+    check(code == 2 and s.get("source") == "error", f"an unusable artifactRoot default fails closed, got {code} {out}")
+
+
+def symlinked_copy_refused(box):
+    os.makedirs(os.path.join(box.repo, "tools"))
+    with open(os.path.join(box.repo, "tools", "dd"), "w", encoding="utf-8") as f:
+        f.write("print('TRACKED CODE RAN')\n")
+    box.git("add", "tools/dd")
+    bindir = install_copy(box)
+    os.remove(os.path.join(bindir, "dd-config"))
+    os.symlink(os.path.join(box.repo, "tools", "dd"), os.path.join(bindir, "dd-config"))
+    code, out, _ = box.run("get", "watchPr.duration")
+    check(code == 0 and out and out["settings"]["watchPr.duration"]["source"] == "default",
+          f"a project copy that links to a tracked file is not run, got {code} {out}")
+
+
+def broken_copy_exit_2(box):
+    install_copy(box, script="this is not python\n")
+    code, out, _ = box.run("get", "watchPr.duration")
+    check(code == 2 and out and "project copy" in out["errors"][0], f"a broken project copy is exit 2, got {code} {out}")
+
+
+def git_unavailable(box):
+    box.team({"artifactRoot": "docs/dd"})
+    env = dict(box.env(), PATH="/nonexistent")
+    r = subprocess.run([sys.executable, RESOLVER, "get", "artifactRoot", "watchPr.duration"], cwd=box.repo, env=env,
+                       capture_output=True, text=True)
+    out = json.loads(r.stdout)
+    check(r.returncode == 2 and out["settings"]["artifactRoot"]["source"] == "error"
+          and out["settings"]["watchPr.duration"]["source"] == "default", f"without git, artifactRoot fails closed, got {r.returncode} {out}")
+    env = dict(box.env(), GIT_DIR="/nonexistent")
+    r = subprocess.run([sys.executable, RESOLVER, "get", "artifactRoot"], cwd=box.repo, env=env, capture_output=True, text=True)
+    check(r.returncode == 2, f"with git failing next to a team file, artifactRoot fails closed, got {r.returncode} {r.stdout}")
+
+
+def odd_files(box):
+    os.makedirs(os.path.join(box.repo, ".daily-dev.json"))
+    code, s, _, _ = box.get("artifactRoot")
+    check(code == 2 and s["source"] == "error", f"a .daily-dev.json folder is unreadable and fails closed, got {code} {s}")
+    os.rmdir(os.path.join(box.repo, ".daily-dev.json"))
+    with open(os.path.join(box.repo, "notes.txt"), "w", encoding="utf-8") as f:
+        f.write("x")
+    box.team({"artifactRoot": "notes.txt"})
+    code, s, _, _ = box.get("artifactRoot")
+    check(code == 2 and s["source"] == "error", f"artifactRoot naming a file fails closed, got {code} {s}")
+
+
+def set_null(box):
+    code, _, err = box.run("set", "subagents.claude.model", "null", "--layer", "user")
+    check(code == 1 and "unset" in err and "inherit" in err, f"null for a key that rejects it is refused, got {code} {err}")
+    code, _, _ = box.run("set", "commands.test", "null", "--layer", "user")
+    check(code == 0 and box.read("home/.daily-dev/config.json")["settings"]["commands"] == {"test": None}, "null is fine where the default is null")
+
+
+def main():
+    for fn in (defaults, layer_order, independent_keys, invalid_falls_through, types, null_handling,
+               comments_and_unknown, unreadable_layer, artifact_root, no_repo, set_and_unset, project_copy,
+               example_is_valid, show_all, validate_reports, validate_every_layer, worktree_shares_local,
+               project_copy_refused, project_copy_stale, failures_exit_2, artifact_root_git_dirs, integral_floats,
+               set_details, user_settings_not_object, tracked_schema_refused, bad_schema_default,
+               symlinked_copy_refused, broken_copy_exit_2, git_unavailable, odd_files, set_null):
+        case(fn)
+    print(f"passed: {PASSED}, failed: {len(FAILURES)}")
+    return 1 if FAILURES else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
