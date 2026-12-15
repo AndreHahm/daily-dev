@@ -38,6 +38,25 @@ Verify the repo exists and has the expected remotes:
 git -C ~/.daily-dev/repo remote -v
 ```
 
+Work out where the contribution goes from these remotes, never from a fixed repository or branch name. The upstream remote, called `<upstream-remote>` below, is `upstream` in fork mode and `origin` in source mode. In fork mode, if there is no `upstream` remote, tell the user to add one that points at the repository their fork came from, as the Fork section of `~/.daily-dev/repo/claude/SETUP.md` shows, and stop.
+
+Read the upstream's default branch, called `<base>` below:
+
+```bash
+git -C ~/.daily-dev/repo ls-remote --symref <upstream-remote> HEAD
+```
+
+The first line reads `ref: refs/heads/<base>	HEAD`; `<base>` is the part after `refs/heads/` (git 2.56.1, checked 2026-12-15). If the command fails or prints no `ref:` line, stop and report the error.
+
+In fork mode, also read the upstream repository and the fork's owner, called `<upstream-repo>` and `<user>` below. Only the fork-mode PR in Step 9 uses them. `gh repo view` accepts a remote's HTTPS or SSH URL (gh 2.106.1, checked 2026-12-15):
+
+```bash
+gh repo view "$(git -C ~/.daily-dev/repo remote get-url upstream)" --json nameWithOwner --jq .nameWithOwner
+gh repo view "$(git -C ~/.daily-dev/repo remote get-url origin)" --json owner --jq .owner.login
+```
+
+If either command fails or prints nothing, stop and report the error.
+
 ## Step 2: Mirror Installed Skill Changes
 
 Port session corrections from `~/.claude/skills/<name>/` (where edits land first) into `~/.daily-dev/repo/claude/skills/<name>/` (the basis for the contribution), leaving any persistent local customizations in the installed copy untouched.
@@ -155,9 +174,10 @@ When multiple skills were changed, batch related changes into a single branch an
 
 ### Fork mode
 
-Create a feature branch:
+Record the current branch as `<start-branch>`, so Step 9 can return to it, then create a feature branch:
 
 ```bash
+git -C ~/.daily-dev/repo branch --show-current
 git -C ~/.daily-dev/repo checkout -b improve/<skill-name>-<short-desc>
 ```
 
@@ -165,7 +185,7 @@ Commit with a message matching the daily-dev repo style (check `git -C ~/.daily-
 
 ### Source mode
 
-Stay on main. Commit directly with the same message style.
+Check that the current branch is `<base>` (`git -C ~/.daily-dev/repo branch --show-current`). If it is not, stop and tell the user which branch is checked out, without switching, because the staged changes would move with the switch. Otherwise commit directly with the same message style.
 
 ## Step 9: Push
 
@@ -182,7 +202,7 @@ git -C ~/.daily-dev/repo push -u origin improve/<skill-name>-<short-desc>
 Create the PR against the upstream repo:
 
 ```bash
-gh pr create --repo AndreHahm/daily-dev --head <user>:improve/<skill-name>-<short-desc> --title "..." --body "..."
+gh pr create --repo <upstream-repo> --base <base> --head <user>:improve/<skill-name>-<short-desc> --title "..." --body "..."
 ```
 
 PR body format:
@@ -195,10 +215,10 @@ PR body format:
 [The crafted "why" explanation from Step 6]
 ```
 
-Return to main after creating the PR:
+Return to `<start-branch>` after creating the PR:
 
 ```bash
-git -C ~/.daily-dev/repo checkout main
+git -C ~/.daily-dev/repo checkout <start-branch>
 ```
 
 Report the PR URL.
@@ -208,7 +228,7 @@ Report the PR URL.
 Pull and rebase before pushing to incorporate any upstream changes:
 
 ```bash
-git -C ~/.daily-dev/repo pull --rebase origin main
+git -C ~/.daily-dev/repo pull --rebase origin <base>
 ```
 
 If the rebase pulled in new commits, run `/dd-update-daily-dev` to apply upstream changes (skill updates, migrations, config changes) to the local installation before pushing.
@@ -216,7 +236,7 @@ If the rebase pulled in new commits, run `/dd-update-daily-dev` to apply upstrea
 Then push:
 
 ```bash
-git -C ~/.daily-dev/repo push origin main
+git -C ~/.daily-dev/repo push origin <base>
 ```
 
 Report the pushed commit hash.
