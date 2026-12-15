@@ -1,8 +1,12 @@
+import os
+from pathlib import Path
+
 import pytest
 import typer.rich_utils
 from typer.testing import CliRunner, Result
 
 from daily_dev.app import app
+from tests.fixtures import install_stubs
 
 
 @pytest.fixture(autouse=True)
@@ -31,3 +35,27 @@ def invoke():
 def run(invoke):
     """Run daily-dev in-process."""
     return lambda *args: invoke(app, *args)
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch) -> Path:
+    """A scratch home folder; HOME points at it and the trash and temporary folders live under it."""
+    folder = tmp_path / "home"
+    folder.mkdir()
+    monkeypatch.setenv("HOME", str(folder))
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    monkeypatch.setenv("TMPDIR", str(tmp_path / "tmp"))
+    (tmp_path / "tmp").mkdir()
+    # Keep the user's git settings out of the scratch repositories.
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    return folder
+
+
+@pytest.fixture
+def stubs(tmp_path, monkeypatch) -> Path:
+    """Stub claude, codex, and gh on PATH; returns the log each call is written to."""
+    log = tmp_path / "stub-calls.log"
+    install_stubs(tmp_path / "stub-bin", log)
+    monkeypatch.setenv("PATH", f"{tmp_path / 'stub-bin'}{os.pathsep}{os.environ['PATH']}")
+    return log

@@ -8,7 +8,7 @@ from typer.core import TyperGroup
 
 from daily_dev.commands.help import help_command
 from daily_dev.commands.version import cli_version, version
-from daily_dev.core.result import emit, envelope
+from daily_dev.core.result import emit, envelope, scrub
 
 EXIT_USAGE = 2
 EXIT_INTERRUPTED = 130  # The shell convention for SIGINT, which typer also uses.
@@ -60,7 +60,7 @@ class DailyDevGroup(TyperGroup):
         except typer.Abort:
             _failure("aborted", "Aborted.", 1)
         except Exception as error:  # noqa: BLE001 - every failure under --json must reach the caller as JSON
-            traceback.print_exc()
+            typer.echo(scrub(traceback.format_exc()), err=True, nl=False)
             _failure("internal", f"{type(error).__name__}: {error}", 1)
         if code == EXIT_INTERRUPTED:
             _failure("interrupted", "Interrupted.", EXIT_INTERRUPTED)

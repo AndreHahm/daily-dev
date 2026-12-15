@@ -1,0 +1,98 @@
+"""A thin wrapper around git: list arguments only, never a shell."""
+
+import os
+import subprocess
+from collections.abc import Sequence
+from pathlib import Path
+
+
+class GitError(RuntimeError):
+    pass
+
+
+def _env() -> dict[str, str]:
+    # Never wait on a credential prompt the user cannot see.
+    return {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+
+
+def git(args: Sequence[str], cwd: Path) -> str:
+    """Run git in ``cwd`` and return its output without the trailing newline; raise GitError on failure."""
+    result = subprocess.run(  # noqa: S603 - list arguments, never a shell
+        ["git", *args],  # noqa: S607 - git from PATH
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        env=_env(),
+        check=False,
+    )
+    if result.returncode != 0:
+        msg = result.stderr.strip() or f"git {' '.join(args)} failed with exit {result.returncode}"
+        raise GitError(msg)
+    return result.stdout.rstrip("\n")
+
+
+def try_git(args: Sequence[str], cwd: Path) -> str | None:
+    """Like ``git``, but None on failure or when ``cwd`` does not exist."""
+    try:
+        return git(args, cwd)
+    except (GitError, OSError):
+        return None
+
+
+def toplevel(path: Path) -> Path | None:
+    """The top level of the working tree that holds ``path``, or None outside a repository."""
+    out = try_git(["rev-parse", "--show-toplevel"], path)
+    return Path(out) if out else None
+
+
+def main_checkout(root: Path) -> Path:
+    """The main working tree of the repository; a linked worktree's root otherwise maps to itself."""
+    common = try_git(["rev-parse", "--path-format=absolute", "--git-common-dir"], root)
+    if common and Path(common).name == ".git":
+        return Path(common).parent
+    return root
+
+
+def exclude_file(root: Path) -> Path:
+    return Path(git(["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"], root))
+
+
+def ls_files(root: Path, *paths: str) -> list[str]:
+    out = git(["ls-files", "--", *paths], root)
+    return out.splitlines() if out else []
+
+
+def is_ignored(root: Path, path: str) -> bool:
+    result = subprocess.run(  # noqa: S603 - list arguments, never a shell
+        ["git", "check-ignore", "-q", "--", path],  # noqa: S607 - git from PATH
+        cwd=root,
+        capture_output=True,
+        env=_env(),
+        check=False,
+    )
+    return result.returncode == 0
+
+
+def head(repo: Path, ref: str = "HEAD") -> str:
+    return git(["rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"], repo)
+
+
+def default_branch(repo: Path, remote: str) -> str | None:
+    """The remote's default branch, from ``git ls-remote --symref``."""
+    out = try_git(["ls-remote", "--symref", "--", remote, "HEAD"], repo)
+    for line in (out or "").splitlines():
+        if line.startswith("ref: refs/heads/") and line.endswith("\tHEAD"):
+            return line.removeprefix("ref: refs/heads/").removesuffix("\tHEAD")
+    return None
+
+
+def fetch(repo: Path, remote: str, *refspecs: str) -> None:
+    git(["fetch", "--quiet", "--", remote, *refspecs], repo)
+
+
+def pull(repo: Path, remote: str, branch: str) -> None:
+    git(["pull", "--quiet", "--ff-only", "--", remote, branch], repo)
+
+
+def push(repo: Path, remote: str, refspec: str) -> None:
+    git(["push", "--quiet", "--", remote, refspec], repo)

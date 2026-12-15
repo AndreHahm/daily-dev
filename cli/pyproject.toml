@@ -40,7 +40,8 @@ line-length = 120
 extend-select = ["T20", "ARG", "PTH", "RET", "S"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+# Tests run fixed commands, plant fake secrets, and take pytest fixtures they do not read.
+"tests/**" = ["S101", "ARG", "S105", "S603", "S607"]
 
 [tool.ty.src]
 include = ["src", "tests"]

@@ -14,23 +14,23 @@ def scratch():
     app = typer.Typer(cls=DailyDevGroup)
 
     @app.command()
-    def returns(json: Json = False) -> int:  # noqa: ARG001
+    def returns(json: Json = False) -> int:
         return 3
 
     @app.command()
-    def exits(json: Json = False) -> None:  # noqa: ARG001
+    def exits(json: Json = False) -> None:
         raise typer.Exit(4)
 
     @app.command()
-    def interrupted(json: Json = False) -> None:  # noqa: ARG001
+    def interrupted(json: Json = False) -> None:
         raise KeyboardInterrupt
 
     @app.command()
-    def eof(json: Json = False) -> None:  # noqa: ARG001
+    def eof(json: Json = False) -> None:
         raise EOFError
 
     @app.command()
-    def crashes(json: Json = False) -> None:  # noqa: ARG001
+    def crashes(json: Json = False) -> None:
         message = "boom"
         raise RuntimeError(message)
 
