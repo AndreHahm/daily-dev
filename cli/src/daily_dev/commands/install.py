@@ -1,0 +1,212 @@
+"""``daily-dev install``: everything both editions' SETUP.md do, in either scope, safe to repeat."""
+
+import dataclasses
+from collections.abc import Callable
+from contextlib import nullcontext
+from pathlib import Path
+
+from daily_dev.core import gitops, target
+from daily_dev.core.answers import Answer, Answers
+from daily_dev.core.editions import Scope, selected
+from daily_dev.core.lock import write_lock
+from daily_dev.core.resolver import ResolverError
+from daily_dev.core.result import Exit, Report, run
+from daily_dev.ops import (
+    claude_settings,
+    clone,
+    codex_settings,
+    gitignore,
+    hooks,
+    instructions,
+    mcp,
+    oracle,
+    prereqs,
+    presets,
+    questions,
+    record,
+    resolver_install,
+    scope,
+    self_install,
+    skills,
+)
+from daily_dev.ops.base import Context, StepFailed, Workspace
+from daily_dev.options import (
+    Answers as AnswersOption,
+)
+from daily_dev.options import (
+    ConfirmUserAnswers,
+    DryRun,
+    EditionOption,
+    Json,
+    Root,
+    ScopeOption,
+    Yes,
+)
+
+SETTINGS = {"s": claude_settings.plan, "toml": codex_settings.plan}
+
+
+def _settings(ctx: Context) -> None:
+    for kind, step in SETTINGS.items():
+        if kind in ctx.edition.settings:
+            step(ctx)
+
+
+def _init(ctx: Context) -> None:
+    if ctx.target.root is not None:
+        resolver_install.init(ctx.ws, ctx.target.root)
+
+
+# One install's steps, in SETUP.md's order; each is applied before the next plans.
+STEPS: tuple[Callable[[Context], None], ...] = (
+    record.start,
+    gitignore.exclude_lines,
+    skills.plan,
+    _settings,
+    gitignore.daily_dev_folder,
+    _init,
+    instructions.plan,
+    hooks.plan,
+    presets.plan,
+    prereqs.companion,
+    mcp.plan,
+    record.finish,  # last: lastUpdateHead marks the install as complete
+)
+
+
+@dataclasses.dataclass
+class Options:
+    edition: str | None
+    scope: Scope | None
+    root: Path | None
+    answers: Answers
+    dry_run: bool
+
+
+def _repo_mode(ws: Workspace, config: Path) -> str | None:
+    value = (ws.read_json(config) or {}).get("repoMode")
+    return value if isinstance(value, str) else None
+
+
+def _commit_list(ws: Workspace, roots: set[Path]) -> list[str]:
+    """Changed files inside a repository that git does not ignore: the user commits them."""
+    out = set()
+    for change in ws.changes:
+        path = Path(change.file)
+        for root in roots:
+            if not path.is_relative_to(root) or path == root or path.relative_to(root).parts[0] == ".git":
+                continue
+            if not gitops.is_ignored(root, str(path.relative_to(root))):
+                out.add(str(path))
+    return sorted(out)
+
+
+def install_report(opts: Options, home: Path) -> Report:
+    ws = Workspace(home, dry_run=opts.dry_run)
+    report = Report(changes=ws.changes, warnings=ws.warnings, dry_run=opts.dry_run)
+    config = home / ".daily-dev" / "config.json"
+    repo = clone.path(home)
+    exists = clone.check(home)
+    mode = _repo_mode(ws, config)
+    first = opts.answers.resolve_all(
+        questions.bootstrap(opts.edition is not None, opts.scope is not None, exists, mode)
+    )
+    editions = selected(opts.edition or str(first["edition"]))
+    install_scope = opts.scope or Scope(str(first["scope"]))
+    mode = mode or str(first["repoMode"])
+    targets = [target.resolve(e, install_scope, opts.root, home=home) for e in editions]
+    ws.warnings.extend(prereqs.missing(editions))
+    if not exists:
+        clone.plan(ws, mode, _text(first.get("githubUser")))
+        if opts.dry_run:
+            ws.warnings.append(f"the rest of the install reads {repo}, which a dry run does not clone")
+            return report
+        ws.apply()
+
+    contexts = [Context(ws, t, repo, {}, mode) for t in targets]
+
+    def build(answers: dict[str, Answer]) -> list:
+        repository = install_scope is Scope.repository
+        found = list(questions.shared(self_install.needed(ws, repo, config), repo, repository)(answers))
+        for ctx in contexts:
+            ctx.answers = answers
+            found += questions.for_edition(_with_instructions(ctx))
+        return found
+
+    answers = opts.answers.resolve_all(build)
+    contexts = [_with_instructions(dataclasses.replace(ctx, answers=answers)) for ctx in contexts]
+    for ctx in contexts:
+        scope.check(
+            ctx, clone.skill_names(repo, ctx.edition.source), any(hooks.enabled(ctx, f) for f in hooks.FEATURES)
+        )
+
+    ws.record(config, [(("repoMode",), mode)])
+    resolver_install.user_copy(ws, repo)
+    if answers.get("selfInstall") == "install":
+        self_install.plan(ws, repo, config)
+    if any(not ctx.repository for ctx in contexts):
+        gitignore.user_scope(ws)
+    oracle.plan(ws, config, answers)
+    ws.apply()
+    for ctx in contexts:
+        for step in STEPS:
+            step(ctx)
+            ws.apply()
+        if ctx.target.root is not None and not opts.dry_run:
+            for problem in resolver_install.ignore_problems(ctx.target.root):
+                report.problem("not-ignored", problem)
+    ws.warnings.extend(w for w in opts.answers.warnings if w not in ws.warnings)
+    roots = {ctx.target.root for ctx in contexts if ctx.target.root is not None}
+    report.data = {"targets": [ctx.target.to_json() for ctx in contexts], "commit": _commit_list(ws, roots)}
+    hint = self_install.path_hint()
+    notes = [hint] if hint else []
+    if report.data["commit"]:
+        notes.append("Commit these tracked files yourself: " + ", ".join(report.data["commit"]))
+    notes.append(
+        "Start a new session to load the skills, then run /dd-planning to plan a change and /dd-finalize to ship it."
+    )
+    report.data["notes"] = notes
+    return report
+
+
+def _text(value: Answer | None) -> str | None:
+    return value if isinstance(value, str) else None
+
+
+def _with_instructions(ctx: Context) -> Context:
+    name = ctx.answer("instructions")
+    if not isinstance(name, str) or name == ctx.target.instructions_name:
+        return ctx
+    return dataclasses.replace(ctx, target=dataclasses.replace(ctx.target, instructions_name=name))
+
+
+def execute(opts: Options, home: Path | None = None) -> Report:
+    home = home or Path.home()
+    lock = nullcontext() if opts.dry_run else write_lock(home)
+    with lock:
+        try:
+            return install_report(opts, home)
+        except (StepFailed, gitops.GitError, ResolverError, OSError) as error:
+            report = Report(exit=Exit.problems, dry_run=opts.dry_run)
+            report.problem("step-failed", f"{error}; run install again to resume")
+            return report
+
+
+def install(
+    edition: EditionOption = None,
+    scope_: ScopeOption = None,
+    root: Root = None,
+    yes: Yes = False,
+    answers: AnswersOption = None,
+    confirm_user_answers: ConfirmUserAnswers = False,
+    json: Json = False,
+    dry_run: DryRun = False,
+) -> None:
+    """Install Daily-Dev for one or both editions, in User or Repository scope."""
+
+    def operation() -> Report:
+        given = Answers(answers, yes=yes, confirm_user_answers=confirm_user_answers, json_output=json)
+        opts = Options(str(edition) if edition else None, scope_, root, given, dry_run)
+        return execute(opts)
+
+    run(operation, as_json=json, dry_run=dry_run)

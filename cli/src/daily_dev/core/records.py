@@ -63,11 +63,16 @@ class Oracle(Model):
     chromeProfile: str | None = None
 
 
+class Cli(Model):
+    buildTree: str | None = None  # git rev-parse HEAD:cli of the clone the installed CLI was built from
+
+
 class SharedConfig(Model):
     """``~/.daily-dev/config.json``: the shared values and the User-scope install records."""
 
     repoMode: Literal["clone", "fork", "source"] | None = None
     oracle: Oracle | None = None
+    cli: Cli | None = None
     settings: dict[str, Any] | None = None
     claude: EditionRecord | None = None
     codex: EditionRecord | None = None
@@ -135,23 +140,30 @@ def _apply(raw: dict[str, Any], keys: Sequence[str], value: Any) -> Action | Non
     return Action.added
 
 
-def patch(path: Path, edits: Sequence[Edit], *, delete_when_empty: bool = False, dry_run: bool = False) -> list[Change]:
-    """Apply ``edits`` to the record at ``path`` and return the changes; the caller holds the write lock."""
+def apply_edits(path: Path, raw: dict[str, Any], edits: Sequence[Edit]) -> list[Change]:
+    """Apply ``edits`` to ``raw``, the content of the record at ``path``, in place, and return the changes."""
     for keys, _ in edits:
         if not keys or keys[0] == "settings":
             msg = "the settings object belongs to the settings resolver"
             raise ValueError(msg)
     model = model_for(path)
-    raw = read_json(path) or {}
     model.model_validate(raw)
     changes = []
     for keys, value in edits:
         action = _apply(raw, keys, value)
         if action is not None:
             changes.append(Change(str(path), ".".join(keys), action, None if value is REMOVE else value))
+    if changes:
+        model.model_validate(raw)
+    return changes
+
+
+def patch(path: Path, edits: Sequence[Edit], *, delete_when_empty: bool = False, dry_run: bool = False) -> list[Change]:
+    """Apply ``edits`` to the record at ``path`` and return the changes; the caller holds the write lock."""
+    raw = read_json(path) or {}
+    changes = apply_edits(path, raw, edits)
     if not changes:
         return []
-    model.model_validate(raw)
     if not dry_run:
         if delete_when_empty and not raw:
             path.unlink(missing_ok=True)

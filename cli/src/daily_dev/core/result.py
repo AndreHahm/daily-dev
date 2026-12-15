@@ -170,6 +170,8 @@ def render(report: Report, *, as_json: bool, console: Console | None = None) -> 
             data = change.to_json()
             value = f" = {escape(json.dumps(data['value'], ensure_ascii=False))}" if "value" in data else ""
             out.print(f"  {change.action} {escape(change.file)}: {escape(change.key) or '(file)'}{value}")
+    for note in report.data.get("notes", []):
+        out.print(escape(scrub(note)))
     for warning in report.warnings:
         err.print(f"[yellow]warning:[/yellow] {escape(scrub(warning))}")
     for problem in report.problems:

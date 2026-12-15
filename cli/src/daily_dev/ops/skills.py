@@ -1,0 +1,60 @@
+"""Skills (I8, I9): copy or link each skill from the clone, skipping excluded ones and foreign links."""
+
+import os
+from pathlib import Path
+
+from daily_dev.core import files
+from daily_dev.core.result import Action
+from daily_dev.ops import record
+from daily_dev.ops.base import Context, _differs, copy_tree
+
+
+def names(ctx: Context) -> list[str]:
+    """The skills this install puts in place: every skill in the clone minus the excluded ones."""
+    skipped = set(record.excluded(ctx))
+    folder = ctx.source("skills")
+    return sorted(p.name for p in folder.iterdir() if p.is_dir() and p.name not in skipped)
+
+
+def customized(ctx: Context) -> list[str]:
+    """Copied skills that differ from the clone, which linking would replace."""
+    found = []
+    for name in names(ctx):
+        dest = ctx.target.skills / name
+        if dest.is_dir() and not dest.is_symlink() and _differs(ctx.source("skills", name), dest):
+            found.append(name)
+    return found
+
+
+def plan(ctx: Context) -> None:
+    ws, dest_root = ctx.ws, ctx.target.skills
+    link = ctx.answer("skillMode") == "link"
+    keep = set(customized(ctx)) if link and ctx.answer("customized") == "keep" else set()
+    root = ctx.root_for(dest_root)
+    for name in names(ctx):
+        source, dest = ctx.source("skills", name), dest_root / name
+        if dest.is_symlink():
+            if link and os.path.realpath(dest) == os.path.realpath(source):
+                continue
+            ws.warnings.append(f"kept existing link: {dest}")
+            continue
+        if name in keep:
+            ws.warnings.append(f"kept your customized copy: {dest}")
+            continue
+        if link:
+            if root is not None:
+                files.write_target(dest, root, ws.home)  # refuse a linked folder on the way to the root
+            if dest.exists():
+                ws.remove(dest)
+            ws.change(dest, "", Action.changed if dest.exists() else Action.added, str(source))
+            ws.act(_linker(source, dest))
+        elif copy_tree(ws, source, dest, root=root):
+            ws.change(dest, "", Action.changed if dest.exists() else Action.added)
+
+
+def _linker(source: Path, dest: Path):
+    def link() -> None:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.symlink_to(source, target_is_directory=True)
+
+    return link

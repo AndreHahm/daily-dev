@@ -49,6 +49,16 @@ class Edition:
     hooks: tuple[Hook, ...]
     presets: str | None = None
     migrations: tuple[object, ...] = field(default=())
+    hooks_file: str = "s"  # the settings kind that holds the hook registrations
+    hooks_skeleton: str = "{}"  # the JSON a new hooks file starts as
+    exclude_always: tuple[str, ...] = ()  # exclude-file lines of every Repository install
+    exclude_untracked: tuple[str, ...] = ()  # exclude-file lines when the skills and hooks stay out of git
+    # Repository scope: where the additions can go, (record value, label), the recommended one first.
+    instruction_choices: tuple[tuple[str, str], ...] = ()
+    personal_instructions: str | None = None  # an instructions file git must ignore
+    user_instruction_targets: bool = False  # User scope may also write the repository's instructions file
+    peer: tuple[str, str] | None = None  # the peer-review CLI and how to install it
+    companion: bool = False  # offers the agent-browser companion skill
 
     @property
     def source(self) -> str:
@@ -83,6 +93,15 @@ CLAUDE = Edition(
         Hook("taskContinuation", "SessionStart", "dd-compact-reminder.sh", "compact"),
     ),
     presets="claude/presets",
+    exclude_always=("/.claude/settings.local.json",),
+    exclude_untracked=("/.claude/skills/dd-*/", "/.claude/hooks/dd-*.sh"),
+    instruction_choices=(
+        ("CLAUDE.local.md", "CLAUDE.local.md, personal and kept out of git"),
+        ("CLAUDE.md", "CLAUDE.md, tracked and shared with the team"),
+    ),
+    personal_instructions="CLAUDE.local.md",
+    peer=("codex", "npm install -g @openai/codex"),
+    companion=True,
 )
 
 CODEX = Edition(
@@ -102,6 +121,15 @@ CODEX = Edition(
         Hook("secretProtection", "PreToolUse", "dd-secret-scrub.sh", "^Bash$"),
         Hook("taskContinuation", "SessionStart", "dd-compact-reminder.sh", "compact"),
     ),
+    hooks_file="h",
+    hooks_skeleton='{"hooks": {}}',
+    exclude_untracked=("/.agents/skills/dd-*/", "/.codex/hooks/dd-*.sh"),
+    instruction_choices=(
+        ("AGENTS.md", "The repository's AGENTS.md, tracked and shared with the team"),
+        ("~/.codex/AGENTS.md", "The global ~/.codex/AGENTS.md, which reaches every project on this machine"),
+    ),
+    user_instruction_targets=True,
+    peer=("claude", "curl -fsSL https://claude.ai/install.sh | bash"),
 )
 
 EDITIONS: dict[str, Edition] = {edition.name: edition for edition in (CLAUDE, CODEX)}

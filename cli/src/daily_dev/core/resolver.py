@@ -51,15 +51,23 @@ class Values:
 
 
 class Resolver:
-    def __init__(self, root: Path | None, *, home: Path | None = None) -> None:
+    def __init__(
+        self, root: Path | None, *, home: Path | None = None, executable: Path | None = None, cwd: Path | None = None
+    ) -> None:
+        """``executable`` and ``cwd`` pin the copy and folder to run in, for a dry run's preview of a copy not yet
+        installed; otherwise the rules above choose them."""
         self.root = root
         self.home = home or Path.home()
+        self.pinned = executable
+        self.cwd = cwd
 
     @property
     def user_copy(self) -> Path:
         return self.home / ".daily-dev" / "bin" / "dd-config"
 
     def _executable(self) -> Path:
+        if self.pinned is not None:
+            return self.pinned
         if self.root is None:
             if not self.user_copy.is_file():
                 msg = f"the settings resolver is not installed at {self.user_copy}"
@@ -81,11 +89,15 @@ class Resolver:
         return project
 
     def _call(self, executable: Path, args: Sequence[str]) -> ResolverRun:
-        cwd = self.root if self.root is not None else self.home
+        cwd = self.cwd or (self.root if self.root is not None else self.home)
         result = subprocess.run(  # noqa: S603 - a resolver path daily-dev checked, list arguments
             [str(executable), *args], cwd=cwd, capture_output=True, text=True, check=False
         )
         return ResolverRun(result.returncode, result.stdout, result.stderr)
+
+    def sync(self) -> ResolverRun:
+        """Restore the project copy from the user copy, which ``bin sync`` checks against its SHA256SUMS."""
+        return self._call(self.user_copy, ["bin", "sync"])
 
     def run(self, args: Sequence[str]) -> ResolverRun:
         """Run the resolver and return its exit code and output unchanged, for ``config`` to pass through."""

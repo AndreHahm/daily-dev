@@ -30,6 +30,10 @@
   │ --help                        <bool>  Show this message and exit.            │
   ╰──────────────────────────────────────────────────────────────────────────────╯
   ╭─ Commands ───────────────────────────────────────────────────────────────────╮
+  │ install  Install Daily-Dev for one or both editions, in User or Repository   │
+  │          scope.                                                              │
+  │ init     Prepare a repository's settings: the resolver's project copy and    │
+  │          the example settings file.                                          │
   │ help     Show the help of daily-dev or of one of its commands.               │
   │ version  Show the version of daily-dev.                                      │
   ╰──────────────────────────────────────────────────────────────────────────────╯
@@ -53,6 +57,10 @@
   │ --help                        <bool>  Show this message and exit.            │
   ╰──────────────────────────────────────────────────────────────────────────────╯
   ╭─ Commands ───────────────────────────────────────────────────────────────────╮
+  │ install  Install Daily-Dev for one or both editions, in User or Repository   │
+  │          scope.                                                              │
+  │ init     Prepare a repository's settings: the resolver's project copy and    │
+  │          the example settings file.                                          │
   │ help     Show the help of daily-dev or of one of its commands.               │
   │ version  Show the version of daily-dev.                                      │
   ╰──────────────────────────────────────────────────────────────────────────────╯
