@@ -106,7 +106,7 @@ If "Show details" selected, display full migration research, then ask again.
 
 ## Phase 5: Execute Upgrades
 
-Read the project's commands from settings first: run `~/.daily-dev/bin/dd-config get commands.test commands.build commands.lint`, using `commands.test` (default unset), `commands.build` (default unset), and `commands.lint` (default unset). Each one that is set is the command this skill runs for that purpose, as written, here and in Phase 7; work out the unset ones from the project's config files and scripts. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
+Read the project's commands from settings first: run `.daily-dev/bin/dd-config get commands.test commands.build commands.lint` from the repository root, using `commands.test` (default unset), `commands.build` (default unset), and `commands.lint` (default unset). Each one that is set is the command this skill runs for that purpose, as written, here and in Phase 7; work out the unset ones from the project's config files and scripts. Never run it while git tracks a file in `.daily-dev/bin` (`git ls-files .daily-dev/bin` prints a path): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the defaults; if it exits 1, use the defaults and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
 
 ### Cautious Strategy
 

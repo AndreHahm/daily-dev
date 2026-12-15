@@ -7,6 +7,8 @@
   dd-config set KEY VALUE --layer LAYER     write one key (VALUE is JSON, or a plain string)
   dd-config unset KEY --layer LAYER         remove one key
   dd-config example                         every key with its default and description
+  dd-config bin status                      checksums of both copies, and whether they match
+  dd-config bin sync [--from user|project]  copy this resolver over the other copy
 
 Layers, highest first: local (.daily-dev/config.local.json in the main checkout, shared
 by its worktrees), team (.daily-dev.json at the repository root), user (the "settings"
@@ -18,12 +20,18 @@ Exit codes: 0 resolved; 1 usage error (an unknown key or command); 2 error. An i
 value is a warning and falls through to the next layer, except for a fail-closed key
 (artifactRoot): its invalid value is an error. Any crash is also exit 2.
 
-When the main checkout has its own copy at .daily-dev/bin/dd-config, whose script and
-schema git neither tracks nor fails to ignore, that copy runs instead, unless its schema
-lacks a key that get asks for. A failure of that copy is exit 2.
+Two copies exist. Skills run the project copy, .daily-dev/bin in the repository, so that
+they keep working in a sandbox that reaches only the repository. The user copy,
+~/.daily-dev/bin, only restores it: `bin sync` there copies the resolver, its schema, and
+SHA256SUMS into the current worktree's .daily-dev/bin. Each copy's SHA256SUMS (sha256sum
+format) records its files; `bin status` reports both copies, exit 1 when they differ or a
+file does not match its checksum. `bin sync` refuses to copy files that fail their
+checksums, and to write over files git tracks. `--from project` also requires the project
+copy to match ~/.daily-dev/repo/config/SHA256SUMS, since a project copy vouches only for itself.
 Python 3.8+, standard library only.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -36,6 +44,8 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 SCHEMA_FILE = os.path.join(HERE, "config.schema.json")
 SCHEMA_URL = "https://raw.githubusercontent.com/AndreHahm/daily-dev/main/config/config.schema.json"
 LAYERS = ("local", "team", "user")  # highest first
+BIN_FILES = ("dd-config", "config.schema.json")  # what SHA256SUMS records
+SUMS = "SHA256SUMS"
 JSON_TYPES = {"string": str, "integer": int, "boolean": bool, "array": list, "object": dict}
 
 
@@ -117,40 +127,171 @@ def leaves_of(schema_file):
     return leaves
 
 
-def hand_off(main, argv):
-    """Run the main checkout's own copy when it is safe to; return a warning or None."""
-    if not main or os.environ.get("DD_CONFIG_HANDOFF") == "1":
-        return None
-    project = os.path.join(main, ".daily-dev", "bin", "dd-config")
-    schema = os.path.join(main, ".daily-dev", "bin", "config.schema.json")
-    if not os.path.isfile(project) or os.path.realpath(project) == os.path.realpath(__file__):
-        return None
-    # A file the repository tracks could come from anyone who can push; never run or trust it.
-    for path in (project, schema):
-        real = os.path.realpath(path)
-        rel = os.path.relpath(real, os.path.realpath(main))
-        if (rel.startswith("..") or git(["ls-files", "--error-unmatch", rel], cwd=main) is not None
-                or git(["check-ignore", "-q", rel], cwd=main) is None):
-            return f"{path} is tracked by git, not ignored, or outside the repository, so the project copy was not run; the installed resolver answered"
-    if argv[:1] == ["get"]:
-        try:
-            known = leaves_of(schema)
-        except (OSError, ValueError):
-            known = {}
-        missing = [k for k in argv[1:] if k not in known]
-        if missing:
-            return f"{project} predates {', '.join(missing)}, so the installed resolver answered; the dd-config skill's init refreshes it"
-    env = dict(os.environ, DD_CONFIG_HANDOFF="1")
+def bin_dirs(root):
+    """The user copy, and the project copy of the current worktree: .daily-dev/bin is ignored,
+    so each worktree keeps its own, at the path skills run from the worktree's root."""
+    dirs = {"user": os.path.join(os.path.expanduser("~"), ".daily-dev", "bin")}
+    if root:
+        dirs["project"] = os.path.join(root, ".daily-dev", "bin")
+    return dirs
+
+
+def link_problem(root, folder):
+    """Why folder is not a plain folder inside root, or None; sync never writes through a link."""
+    here = os.path.realpath(root)
+    for path in (os.path.join(root, ".daily-dev"), folder):
+        if os.path.islink(path):
+            return f"{path} is a symbolic link, so sync does not write through it"
+    real = os.path.realpath(folder)
+    if os.path.commonpath([here, real]) != here:
+        return f"{folder} resolves outside the repository"
+    return None
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(65536), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def read_sums(folder):
+    """{name: hex} from folder's SHA256SUMS, or None when it is missing or unreadable."""
     try:
-        out = subprocess.run([sys.executable, project, *argv], capture_output=True, text=True, env=env)
-    except OSError as err:
-        raise ConfigError(f"cannot run the project copy {project}: {err}")
-    # Exit 1 means a usage error only when the copy says so; anything else from it is a failure.
-    if out.returncode in (0, 2) or (out.returncode == 1 and out.stderr.startswith("dd-config:")):
-        sys.stdout.write(out.stdout)
-        sys.stderr.write(out.stderr)
-        sys.exit(out.returncode)
-    raise ConfigError(f"the project copy {project} failed with exit {out.returncode}: {out.stderr.strip()[-300:]}")
+        with open(os.path.join(folder, SUMS), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return None
+    sums = {}
+    for line in lines:
+        m = re.fullmatch(r"([0-9a-f]{64}) [ *](\S+)", line.strip())
+        if m:
+            sums[m.group(2)] = m.group(1)
+    return sums
+
+
+def copy_state(folder, main=None):
+    """One copy's files, checksums, and problems; main (the worktree root) marks the project copy."""
+    state = {"dir": folder, "present": os.path.isfile(os.path.join(folder, "dd-config")), "files": {}, "problems": []}
+    if not os.path.isdir(folder):
+        state["problems"].append(f"{folder} does not exist")
+        return state
+    for name in BIN_FILES:
+        path = os.path.join(folder, name)
+        state["files"][name] = sha256(path) if os.path.isfile(path) else None
+        if state["files"][name] is None:
+            state["problems"].append(f"{path} is missing")
+    sums = read_sums(folder)
+    if sums is None:
+        state["sums"] = "missing"
+        state["problems"].append(f"{os.path.join(folder, SUMS)} is missing, so the files cannot be checked")
+    else:
+        bad = [n for n in BIN_FILES if state["files"].get(n) and sums.get(n) != state["files"][n]]
+        state["sums"] = "mismatch" if bad else "ok"
+        state["problems"] += [f"{os.path.join(folder, n)} does not match {SUMS}" for n in bad]
+    if main:
+        state["tracked"], state["notIgnored"] = [], []
+        for name in (*BIN_FILES, SUMS):
+            path = os.path.join(folder, name)
+            if not os.path.lexists(path):
+                continue
+            if os.path.islink(path):
+                state["problems"].append(f"{path} is a symbolic link; the project copy must be plain files")
+                continue
+            rel = os.path.relpath(path, main)
+            if git(["ls-files", "--error-unmatch", rel], cwd=main) is not None:
+                state["tracked"].append(rel)
+            elif git(["check-ignore", "-q", rel], cwd=main) is None:
+                state["notIgnored"].append(rel)
+        state["problems"] += [f"git tracks {r}, so anyone who can push could change the resolver skills run" for r in state["tracked"]]
+        state["problems"] += [f"git does not ignore {r}, so it would show up in commits" for r in state["notIgnored"]]
+    return state
+
+
+def bin_status(root):
+    dirs = bin_dirs(root)
+    out = {name: copy_state(folder, root if name == "project" else None) for name, folder in dirs.items()}
+    out["notes"] = []
+    if "project" in out and not out["project"]["present"]:
+        # A missing project copy is the normal state before the first restore, not damage.
+        out["notes"].append(f"no project copy at {dirs['project']} yet; ~/.daily-dev/bin/dd-config bin sync restores it")
+        # Keep what is wrong with files that are there, such as a tracked schema.
+        out["project"]["problems"] = [q for q in out["project"]["problems"]
+                                      if not q.endswith(" is missing") and not q.endswith(" does not exist")
+                                      and "cannot be checked" not in q]
+    problems = [p for name, state in out.items() if name != "notes" for p in state["problems"]]
+    if "project" not in out:
+        out["notes"].append("not in a git repository, so there is no project copy")
+    else:
+        same = all(out["user"]["files"].get(n) and out["user"]["files"].get(n) == out["project"]["files"].get(n)
+                   for n in BIN_FILES)
+        out["inSync"] = same
+        if not same and out["user"]["present"] and out["project"]["present"]:
+            problems.append("the project copy and the user copy differ; dd-config bin sync copies one over the other")
+    out["problems"] = problems
+    return out
+
+
+def copy_file(src, dest, mode):
+    folder = os.path.dirname(dest)
+    fd, tmp = tempfile.mkstemp(prefix=os.path.basename(dest) + ".", suffix=".dd-tmp", dir=folder)
+    os.close(fd)
+    try:
+        shutil.copyfile(src, tmp)
+        os.chmod(tmp, mode)
+        os.replace(tmp, dest)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def bin_sync(root, source):
+    dirs = bin_dirs(root)
+    if "project" not in dirs:
+        raise ConfigError("not in a git repository, so there is no project copy to sync")
+    if source is None:
+        here = os.path.realpath(HERE)
+        source = next((n for n, d in dirs.items() if os.path.realpath(d) == here), None)
+        if source is None:
+            raise UsageError(f"{HERE} is neither copy; pass --from user or --from project")
+    target = "project" if source == "user" else "user"
+    src, dest = dirs[source], dirs[target]
+    state = copy_state(src)
+    missing = [n for n in BIN_FILES if not state["files"].get(n)]
+    if missing:
+        raise ConfigError(f"the {source} copy lacks {', '.join(missing)}, so there is nothing to copy")
+    if state["sums"] != "ok":
+        raise ConfigError(f"the {source} copy fails its checksums ({'; '.join(state['problems'])}); reinstall it before syncing")
+    if source == "project":
+        problem = link_problem(root, src) or next((f"{os.path.join(src, n)} is a symbolic link, so sync does not copy it"
+                                                   for n in (*BIN_FILES, SUMS) if os.path.islink(os.path.join(src, n))), None)
+        if problem:
+            raise ConfigError(problem)
+        # A project copy vouches only for itself; promote it only when the Daily-Dev source agrees.
+        repo = os.path.join(os.path.expanduser("~"), ".daily-dev", "repo", "config")
+        trusted = read_sums(repo)
+        if not trusted or any(trusted.get(n) != state["files"][n] for n in BIN_FILES):
+            raise ConfigError(f"the project copy does not match {os.path.join(repo, SUMS)}, so it cannot replace the user copy; "
+                              "reinstall the user copy from the Daily-Dev repository instead")
+    if target == "project":
+        problem = link_problem(root, dest)
+        if problem:
+            raise ConfigError(problem)
+        for name in (*BIN_FILES, SUMS):
+            rel = os.path.relpath(os.path.join(dest, name), root)
+            if os.path.islink(os.path.join(dest, name)):
+                raise ConfigError(f"{rel} is a symbolic link, so sync does not write through it")
+            if git(["ls-files", "--error-unmatch", rel], cwd=root) is not None:
+                raise ConfigError(f"git tracks {rel}; the project copy must stay out of git, so sync does not write over it")
+    before = copy_state(dest)
+    os.makedirs(dest, exist_ok=True)
+    for name in (*BIN_FILES, SUMS):
+        copy_file(os.path.join(src, name), os.path.join(dest, name), 0o755 if name == "dd-config" else 0o644)
+    after = copy_state(dest, root if target == "project" else None)
+    changed = before["files"] != after["files"] or before.get("sums") != "ok"
+    return {"from": src, "to": dest, "changed": changed, "files": after["files"], "warnings": after["problems"]}
 
 
 def comment_key(name):
@@ -472,20 +613,19 @@ def write_layer(resolver, key, layer, raw, remove):
 
 def run(argv):
     root, main, repo_problem = find_roots()
-    note = hand_off(main, argv)
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip())
         return 0
     cmd, args = argv[0], argv[1:]
+    if cmd == "bin":
+        return run_bin(root, args)
     resolver = Resolver(root, main, repo_problem)
-    if note:
-        resolver.warnings.append(note)
     if cmd == "get":
         if not args:
             raise UsageError("get needs at least one key")
         unknown = [k for k in args if k not in resolver.leaves]
         if unknown:
-            raise UsageError(f"unknown setting {', '.join(unknown)}")
+            raise UsageError(f"unknown setting {', '.join(unknown)}; if Daily-Dev was updated, refresh this copy with ~/.daily-dev/bin/dd-config bin sync")
         result = resolver.report(args)
     elif cmd == "show":
         result = resolver.report(list(resolver.leaves))
@@ -510,6 +650,17 @@ def run(argv):
         raise UsageError(f"unknown command {cmd}; run dd-config --help")
     print(json.dumps(result, indent=2))
     return 2 if result["errors"] else 0
+
+
+def run_bin(root, args):
+    if args == ["status"]:
+        out = bin_status(root)
+        print(json.dumps(out, indent=2))
+        return 1 if out["problems"] else 0
+    if args[:1] == ["sync"] and (len(args) == 1 or (len(args) == 3 and args[1] == "--from" and args[2] in ("user", "project"))):
+        print(json.dumps(bin_sync(root, args[2] if len(args) == 3 else None), indent=2))
+        return 0
+    raise UsageError("usage: dd-config bin status | dd-config bin sync [--from user|project]")
 
 
 def main(argv):

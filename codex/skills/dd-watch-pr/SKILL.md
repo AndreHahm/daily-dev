@@ -55,7 +55,7 @@ Keep the watch's state in `.daily-dev/watch-pr/<N>.json`, so that it survives a 
 
 ## Step 1: Resolve the PR
 
-Read the settings first: run `~/.daily-dev/bin/dd-config get watchPr.duration watchPr.quietSeconds watchPr.reviewerGraceSeconds watchPr.fixCi watchPr.autoUpdateDescription`, using `watchPr.duration` (default `2h`), `watchPr.quietSeconds` (default `300`), `watchPr.reviewerGraceSeconds` (default `900`), `watchPr.fixCi` (default `ask`), and `watchPr.autoUpdateDescription` (default `true`). If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. Keep the values in the watch state's `settings`. A duration in the request wins over `watchPr.duration`.
+Read the settings first: run `.daily-dev/bin/dd-config get watchPr.duration watchPr.quietSeconds watchPr.reviewerGraceSeconds watchPr.fixCi watchPr.autoUpdateDescription` from the repository root, using `watchPr.duration` (default `2h`), `watchPr.quietSeconds` (default `300`), `watchPr.reviewerGraceSeconds` (default `900`), `watchPr.fixCi` (default `ask`), and `watchPr.autoUpdateDescription` (default `true`). Never run it while git tracks a file in `.daily-dev/bin` (`git ls-files .daily-dev/bin` prints a path): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the defaults; if it exits 1, use the defaults and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. Keep the values in the watch state's `settings`. A duration in the request wins over `watchPr.duration`.
 
 1. Find the PR: the number or URL in the invocation input, otherwise the open PR for the current branch (`gh pr list --head <branch> --state open --json number,url`; exit 0 with `[]` means no PR). Take `<owner>/<repo>` from the PR URL, which names the base repository even when the branch lives in a fork.
 2. Take the first snapshot.
@@ -70,6 +70,7 @@ Start each pass from the newest snapshot: the one `wait` printed, or a fresh `sn
 1. **Terminal or deadline:** `MERGED`, `CLOSED`, a `deadline` wake, or the current time past `deadline` ends the watch. Go to Step 8.
 2. **Head:** note `headSha` as this pass's head.
 3. **Conflicts:** `mergeStateStatus` of `DIRTY` means the branch conflicts with its base. Resolving that rewrites or merges history, which is the user's call. Add it to `blockers` if it is not there yet, with the fix for the user to run: `$dd-rebase`, then a force-push. Keep handling the other streams.
+4. **Draft:** `isDraft` true means the PR cannot look ready, and only the user can mark it ready for review. Add it to `blockers` if it is not there yet, with what the user has to do: mark the PR ready for review (`gh pr ready <N>`). Remove that entry once `isDraft` is false. Keep handling the other streams, so feedback and CI are settled by the time the user marks it ready.
 
 ## Step 3: Run `$dd-resolve-pr-comments` Skill
 
@@ -126,7 +127,7 @@ Use the newest snapshot; take a fresh one if this pass pushed or reran anything.
 - Every entry in `runsFailedToStart` whose `causedByPr` is true or `null` has its `path` in `left`. Entries whose `causedByPr` is false do not count against readiness. When the field is `null`, the exception above covers it too.
 - `newFeedback` is empty, and `reviewDecision` is not `CHANGES_REQUESTED`.
 - Every unresolved thread has `viewer` as `lastAuthor`, or a `lastAt` no later than `feedbackCheckedAt` (a feedback pass saw it and left it open; name it in the report).
-- `isDraft` is false.
+- `isDraft` is false. While it is true, Step 2 keeps a draft entry in `blockers`, so the watch stops instead of waiting for the deadline once nothing else can change.
 - `quietSeconds` is at least `watchPr.quietSeconds` from the watch state's `settings`.
 - No review is still coming. A reviewer in `eyesPending` or in `reviewersNotOnHead` counts as on its way. A 👀 reaction shows that a reviewer started, not that it is still working, since nothing obliges it to remove the reaction, so a reactor whose review, comment, or check already covers this head is not counted. Many reviewers never announce themselves, so a missing signal proves nothing either way. If everything else holds but a review looks to be on its way, wait until the PR has been quiet for the longer of `watchPr.reviewerGraceSeconds` and `watchPr.quietSeconds`. If that reviewer still has produced nothing for this head by then (still in `eyesPending`, or for `reviewersNotOnHead`, still no review on it), call it "cautiously ready" and name the reviewer.
 

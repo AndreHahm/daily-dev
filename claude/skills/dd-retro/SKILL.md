@@ -7,8 +7,6 @@ description: "Run a retrospective over several past agent sessions in this repos
 
 Find what in this repository's environment (instructions, docs, settings, layout, project skills) keeps costing agents across sessions, and change the few things whose fix is clearly worth it. A run that proposes nothing is a complete retro; never lower the bar to have something to show.
 
-Durable files this skill reads or writes live in the artifact root. Read it first: run `~/.daily-dev/bin/dd-config get artifactRoot`, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. The setting fails closed: on any non-zero exit, or when the command is missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line. Transient files, such as watch state, round ledgers, PR drafts, and temporary files, stay in `.daily-dev/`.
-
 Optional: `$ARGUMENTS` names the scope, such as "last 20 sessions", "last two weeks", or "sessions on branch X", and an optional focus. The default scope is the 10 most recent interactive sessions for this repository and its worktrees.
 
 **Friction** is effort the environment makes agents spend, or a mistake it leads them into: searching for the same module, re-learning the same convention, working out the same setup step, a command that fails first every time, a mistake caught late. Small costs count when they repeat. A defect in product code is not friction; Step 5 routes it.
@@ -42,7 +40,7 @@ Steps 7 and 8 repeat once per approved item this run owns, and Step 9 once per a
 - `extract --harness claude --out <dir> <session-file>...` writes one skeleton per session, named by session id, and prints each skeleton's path, line count, and failure count. A skeleton holds the user's turns (`USER:`), tool calls (`CALL`), failed tool results (`FAILED:`), and each subagent's part of the session, opened by its brief (`BRIEF:`), all shortened.
 - `ledger-read --file <ledger> [--target <path>]` and `ledger-add --file <ledger>`, which reads one JSON record on stdin (Step 10).
 
-The ledger is `<artifacts>/retro-ledger.jsonl` at the root of the main worktree (the parent of `git rev-parse --path-format=absolute --git-common-dir`), so every worktree shares one ledger.
+The ledger is `.daily-dev/retro-ledger.jsonl` at the root of the main worktree (the parent of `git rev-parse --path-format=absolute --git-common-dir`), so every worktree shares one ledger. It stays in `.daily-dev/`, never in the artifact root, because it cites sessions and can hold personal data or secrets. Before the first `ledger-add`, run two checks from the main worktree's root. First, if git tracks it (`git ls-files .daily-dev/retro-ledger.jsonl` prints the path), stop before writing and ask the user to untrack it (`git rm --cached .daily-dev/retro-ledger.jsonl`). Then, if git does not ignore it (`git check-ignore -q .daily-dev/retro-ledger.jsonl` exits non-zero), add a line `retro-ledger.jsonl` to `.daily-dev/.gitignore`, creating the file when needed, and say so in the report.
 
 A non-zero exit prints the error on stderr. Report it rather than working around it, and delete any skeletons already extracted.
 
@@ -62,7 +60,7 @@ If no session is left to read and the current session holds nothing before this 
 
 ## Step 3: Mine the Sessions
 
-Before launching any subagent, read the subagent settings: run `~/.daily-dev/bin/dd-config get subagents.claude.model subagents.claude.effort`, using `subagents.claude.model` (default `opus`) and `subagents.claude.effort` (default unset). Every Agent call in this skill passes that model as `model`, or omits `model` when the value is `inherit`, and passes the effort as `effort` when one is set. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If the host rejects the configured model, retry that call once without `model` and say so.
+Before launching any subagent, read the subagent settings: run `.daily-dev/bin/dd-config get subagents.claude.model subagents.claude.effort` from the repository root, using `subagents.claude.model` (default `opus`) and `subagents.claude.effort` (default unset). Every Agent call in this skill passes that model as `model`, or omits `model` when the value is `inherit`, and passes the effort as `effort` when one is set. Never run it while git tracks a file in `.daily-dev/bin` (`git ls-files .daily-dev/bin` prints a path): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the defaults; if it exits 1, use the defaults and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If the host rejects the configured model, retry that call once without `model` and say so.
 
 Mine the current session yourself by the instructions in `<skill-dir>/references/session-miner.md`.
 

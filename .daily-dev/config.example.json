@@ -1,0 +1,134 @@
+{
+  "$schema": "https://raw.githubusercontent.com/AndreHahm/daily-dev/main/config/config.schema.json",
+  "//": "Every Daily-Dev setting with its default. Copy the keys you want to change into .daily-dev.json (team, tracked) or .daily-dev/config.local.json (yours, gitignored), or use the dd-config skill's set. A default of null means unset: the skill keeps its own behavior.",
+  "subagents": {
+    "claude": {
+      "//model": "Model for the generic subagents Claude-edition skills launch: one of the Agent tool's model aliases, or inherit for the session's own model. (The Agent tool's model parameter takes only these aliases in Claude Code 2.1.325, checked 2026-12-15.) Values: opus, sonnet, haiku, fable, inherit. Read by: dd-assess-adoption, dd-audit, dd-create-project-skills, dd-create-skill, dd-evaluate-findings, dd-find-dead-code, dd-idea-refinement, dd-interpret-feedback, dd-investigate, dd-map-codebase, dd-onboard, dd-polish-code, dd-retro, dd-review-code, dd-review-plan, dd-simplify-code, dd-simplify-docs, dd-suggest-features, dd-survey-patterns, dd-swot-analysis.",
+      "model": "opus",
+      "//effort": "Reasoning effort for those subagents. Unset keeps the harness default. Values: low, medium, high, xhigh, max. Read by: dd-assess-adoption, dd-audit, dd-create-project-skills, dd-create-skill, dd-evaluate-findings, dd-find-dead-code, dd-idea-refinement, dd-interpret-feedback, dd-investigate, dd-map-codebase, dd-onboard, dd-polish-code, dd-retro, dd-review-code, dd-review-plan, dd-simplify-code, dd-simplify-docs, dd-suggest-features, dd-survey-patterns, dd-swot-analysis.",
+      "effort": null
+    },
+    "codex": {
+      "//model": "Model for the sub-agents Codex-edition skills spawn. Unset inherits the Codex model defaults. Read by: dd-assess-adoption, dd-audit, dd-create-project-skills, dd-create-skill, dd-evaluate-findings, dd-find-dead-code, dd-idea-refinement, dd-interpret-feedback, dd-investigate, dd-map-codebase, dd-onboard, dd-polish-code, dd-retro, dd-review-code, dd-review-plan, dd-simplify-code, dd-simplify-docs, dd-suggest-features, dd-survey-patterns, dd-swot-analysis.",
+      "model": null,
+      "//effort": "Reasoning effort for those sub-agents. Each model accepts its own subset of these; unset inherits the parent's effort. (Codex's ReasoningEffort values in openai/codex codex-rs/protocol/src/openai_models.rs at ad43b59f, checked 2026-12-15.) Values: none, minimal, low, medium, high, xhigh, max, ultra. Read by: dd-assess-adoption, dd-audit, dd-create-project-skills, dd-create-skill, dd-evaluate-findings, dd-find-dead-code, dd-idea-refinement, dd-interpret-feedback, dd-investigate, dd-map-codebase, dd-onboard, dd-polish-code, dd-retro, dd-review-code, dd-review-plan, dd-simplify-code, dd-simplify-docs, dd-suggest-features, dd-survey-patterns, dd-swot-analysis.",
+      "effort": null
+    }
+  },
+  "peerReview": {
+    "//mode": "auto lets skills send review content (diffs, plans) to the other edition's model for a second opinion; off skips that step, and the skill reports that config disabled it. Values: auto, off. Read by: dd-audit, dd-check-daily-dev, dd-interpret-feedback, dd-investigate, dd-review-code, dd-review-plan.",
+    "mode": "auto",
+    "codex": {
+      "//model": "Model Codex runs on when it is the peer (the Claude edition's peer). Unset keeps Codex's own configured model. Read by: dd-codex-exec, dd-codex-review, dd-consult-codex.",
+      "model": null,
+      "//effort": "Reasoning effort for Codex as the peer, passed as model_reasoning_effort. Each model accepts its own subset. Unset keeps Codex's own configured effort. (Codex's ReasoningEffort values in openai/codex codex-rs/protocol/src/openai_models.rs at ad43b59f, checked 2026-12-15.) Values: none, minimal, low, medium, high, xhigh, max, ultra. Read by: dd-codex-exec, dd-codex-review, dd-consult-codex.",
+      "effort": null
+    },
+    "claude": {
+      "//model": "Model Claude Code runs on when it is the peer (the Codex edition's peer): an alias such as opus or a full model ID. Unset keeps Claude Code's own default. Read by: dd-claude-print.",
+      "model": null,
+      "//effort": "Effort level for Claude Code as the peer. Unset keeps Claude Code's own default. Values: low, medium, high, xhigh, max. Read by: dd-claude-print.",
+      "effort": null
+    }
+  },
+  "//oracleEscalation": "ask offers to consult the oracle when a skill is stuck; off never offers it. Values: ask, off. Read by: dd-investigate, dd-polish-code, dd-refine-plan.",
+  "oracleEscalation": "ask",
+  "commands": {
+    "//test": "Command that runs the whole test suite. Unset: skills work it out from the project's docs and manifests. A team value runs on every contributor's machine. Read by: dd-optimize, dd-polish-code, dd-rebase, dd-simplify-code, dd-tdd, dd-update-dependencies.",
+    "test": null,
+    "//testSingle": "Command that runs one test file or test, with {target} where the file or test name goes. Read by: dd-simplify-code, dd-tdd.",
+    "testSingle": null,
+    "//build": "Command that builds the project. Read by: dd-update-dependencies.",
+    "build": null,
+    "//lint": "Command that lints the project. Read by: dd-polish-code, dd-simplify-code, dd-update-dependencies.",
+    "lint": null,
+    "//devServer": "Command that starts the development server. Read by: dd-create-test-plan, dd-exploratory-test, dd-preview, dd-smoke-test.",
+    "devServer": null,
+    "//devServerPort": "Port the development server listens on. Read by: dd-exploratory-test, dd-preview, dd-smoke-test.",
+    "devServerPort": null
+  },
+  "reports": {
+    "//format": "Format for every report skill without a setting of its own: md writes only the Markdown file, which other skills read; both also writes the HTML page. Unset: each report keeps its own default. Values: md, both. Read by: dd-audit, dd-map-codebase, dd-onboard, dd-swot-analysis.",
+    "format": null,
+    "audit": {
+      "//format": "Format for this report: md writes only the Markdown file, both also writes the HTML page. Unset: reports.format, then this report's own default (both). Values: md, both. Read by: dd-audit.",
+      "format": null
+    },
+    "onboard": {
+      "//format": "Format for this report: md writes only the Markdown file, both also writes the HTML page. Unset: reports.format, then this report's own default (both). Values: md, both. Read by: dd-onboard.",
+      "format": null
+    },
+    "mapCodebase": {
+      "//format": "Format for this report: md writes only the Markdown file, both also writes the HTML page. Unset: reports.format, then this report's own default (both). Values: md, both. Read by: dd-map-codebase.",
+      "format": null
+    },
+    "swotAnalysis": {
+      "//format": "Format for this report: md writes only the Markdown file, both also writes the HTML page. Unset: reports.format, then this report's own default (md). Values: md, both. Read by: dd-swot-analysis.",
+      "format": null
+    }
+  },
+  "ship": {
+    "//defaultAction": "What dd-ship does without asking: open a PR, push, or only commit. ask keeps the question. Values: ask, pr, push, commit. Read by: dd-ship.",
+    "defaultAction": "ask",
+    "//versionBump": "never skips the version-bump question. Values: ask, never. Read by: dd-ship.",
+    "versionBump": "ask"
+  },
+  "branches": {
+    "//pattern": "Branch-name pattern with {slug} and optionally {type}, for example feat/{slug} or {type}/{slug}. Unset: names follow the repository's recent branches. Read by: dd-ship, dd-split-and-ship.",
+    "pattern": null,
+    "//confirmName": "false uses the suggested branch name without asking. Read by: dd-ship, dd-split-and-ship.",
+    "confirmName": true
+  },
+  "resolveFindings": {
+    "//path": "direct applies findings at once, plan drafts a plan first, ask keeps the question. Values: ask, direct, plan. Read by: dd-resolve-findings.",
+    "path": "ask",
+    "//autoFinalize": "false stops after applying findings on the direct path, before finalizing. Read by: dd-resolve-findings.",
+    "autoFinalize": true
+  },
+  "watchPr": {
+    "//duration": "How long a watch runs when no duration is given, as minutes (90m) or hours (2h). Read by: dd-watch-pr.",
+    "duration": "2h",
+    "//quietSeconds": "How long the PR must be quiet before it can look ready. Read by: dd-watch-pr.",
+    "quietSeconds": 300,
+    "//reviewerGraceSeconds": "How long to wait while a review looks to be on its way. Read by: dd-watch-pr.",
+    "reviewerGraceSeconds": 900,
+    "//fixCi": "ask offers to fix a real CI failure; leave records it for the user without offering. Values: ask, leave. Read by: dd-watch-pr.",
+    "fixCi": "ask",
+    "//autoUpdateDescription": "false stops the watch from updating the PR description when the PR looks ready. Read by: dd-watch-pr.",
+    "autoUpdateDescription": true
+  },
+  "implement": {
+    "//preview": "Whether dd-implement runs a preview for UI changes: on runs it, ask asks first, off skips it. Values: on, ask, off. Read by: dd-implement.",
+    "preview": "on"
+  },
+  "refinePlan": {
+    "//maxAutoIterations": "Automatic re-runs after the first run before dd-refine-plan asks whether to continue. Read by: dd-refine-plan.",
+    "maxAutoIterations": 2
+  },
+  "polishCode": {
+    "//maxAutoIterations": "Automatic re-runs after the first run before dd-polish-code asks whether to continue. Read by: dd-polish-code.",
+    "maxAutoIterations": 2
+  },
+  "audit": {
+    "//createThreatModel": "What dd-audit does when the project has no threat model. Values: ask, always, never. Read by: dd-audit.",
+    "createThreatModel": "ask"
+  },
+  "projectSkills": {
+    "//dir": "Repository-relative folder for project skills, such as .claude/skills. Unset: skills ask or look in the usual places. Read by: dd-create-project-skills, dd-self-improve.",
+    "dir": null
+  },
+  "selfImprove": {
+    "//contributeUpstream": "never skips the offer to contribute a Daily-Dev skill change upstream. Values: ask, never. Read by: dd-self-improve.",
+    "contributeUpstream": "ask"
+  },
+  "//aiReviewers": "GitHub logins of AI review bots. Unset: skills recognize them by their own judgment. Read by: dd-resolve-pr-comments.",
+  "aiReviewers": null,
+  "commit": {
+    "//subjectMaxLength": "Longest commit subject, in characters. Read by: dd-commit-rules.",
+    "subjectMaxLength": 100,
+    "//body": "Whether commit messages carry a body. Values: none, allowed, required. Read by: dd-commit-rules.",
+    "body": "none"
+  },
+  "//artifactRoot": "Repository-relative folder for durable artifacts (plans, specs, shells, reports). Handoffs and the retro ledger stay in .daily-dev/, since they can hold personal data or secrets. Only .daily-dev.json can set it. It must stay inside the repository, not be the repository root, and not be under .git. An unusable value stops the skill instead of falling back. Layer: team only. Read by: dd-audit, dd-create-handoff, dd-create-issues, dd-create-test-plan, dd-create-threat-model, dd-draft-plan, dd-draft-shells, dd-draft-spec, dd-expand-shell, dd-exploratory-test, dd-find-dead-code, dd-help, dd-idea-refinement, dd-implement-improvements, dd-implement-plan, dd-map-codebase, dd-migrate-daily-dev-files, dd-note-improvement, dd-onboard, dd-pick-next-shell, dd-planning, dd-prototype, dd-refine-plan, dd-review-code, dd-review-plan, dd-self-improve, dd-split-and-ship, dd-stage, dd-suggest-features, dd-swot-analysis, dd-understand-change.",
+  "artifactRoot": ".daily-dev"
+}

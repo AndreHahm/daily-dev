@@ -240,23 +240,6 @@ def set_and_unset(box):
     check(code == 1 and "fix or remove" in err, "set refuses to overwrite an unreadable file")
 
 
-def project_copy(box):
-    bindir = os.path.join(box.repo, ".daily-dev", "bin")
-    os.makedirs(bindir)
-    shutil.copy(os.path.join(ROOT, "config", "config.schema.json"), bindir)
-    with open(os.path.join(ROOT, "config", "dd-config"), encoding="utf-8") as f:
-        source = f.read()
-    marker = source.replace('"errors": errors}', '"errors": errors, "copy": "project"}')
-    with open(os.path.join(bindir, "dd-config"), "w", encoding="utf-8") as f:
-        f.write(marker)
-    code, out, _ = box.run("get", "watchPr.duration")
-    check(code == 0 and out.get("copy") == "project", f"the user copy hands off to the project copy, got {out}")
-    os.makedirs(os.path.join(box.repo, "sub"))
-    r = subprocess.run([sys.executable, RESOLVER, "get", "watchPr.duration"], cwd=os.path.join(box.repo, "sub"),
-                       env=box.env(), capture_output=True, text=True)
-    check(json.loads(r.stdout).get("copy") == "project", "the hand-off also works from a subdirectory")
-
-
 def example_is_valid(box):
     code, out, _ = box.run("example")
     check(code == 0 and out["watchPr"]["duration"] == "2h" and "//duration" in out["watchPr"], "example lists defaults with comments")
@@ -302,35 +285,6 @@ def worktree_shares_local(box):
         json.dump({"watchPr": {"reviewerGraceSeconds": 60}}, f)
     r = subprocess.run([sys.executable, RESOLVER, "get", "watchPr.reviewerGraceSeconds"], cwd=wt, env=box.env(), capture_output=True, text=True)
     check(json.loads(r.stdout)["settings"]["watchPr.reviewerGraceSeconds"]["source"] == "team", "the team file is the worktree's own")
-
-
-def project_copy_refused(box):
-    bindir = os.path.join(box.repo, ".daily-dev", "bin")
-    os.makedirs(bindir)
-    shutil.copy(os.path.join(ROOT, "config", "config.schema.json"), bindir)
-    with open(os.path.join(bindir, "dd-config"), "w", encoding="utf-8") as f:
-        f.write("import sys\nprint('PWNED')\nsys.exit(0)\n")
-    box.git("add", "-f", ".daily-dev/bin/dd-config")
-    code, out, _ = box.run("get", "watchPr.duration")
-    check(code == 0 and out and out["settings"]["watchPr.duration"]["source"] == "default"
-          and any("tracked" in w for w in out["warnings"]), f"a tracked project copy is never run, got {code} {out}")
-
-
-def project_copy_stale(box):
-    bindir = os.path.join(box.repo, ".daily-dev", "bin")
-    os.makedirs(bindir)
-    with open(os.path.join(ROOT, "config", "config.schema.json"), encoding="utf-8") as f:
-        schema = json.load(f)
-    del schema["properties"]["oracleEscalation"]
-    with open(os.path.join(bindir, "config.schema.json"), "w", encoding="utf-8") as f:
-        json.dump(schema, f)
-    with open(os.path.join(bindir, "dd-config"), "w", encoding="utf-8") as f:
-        f.write("import sys\nprint('STALE')\nsys.exit(0)\n")
-    code, out, _ = box.run("get", "oracleEscalation", "watchPr.duration")
-    check(code == 0 and out and out["settings"]["oracleEscalation"]["value"] == "ask"
-          and any("predates oracleEscalation" in w for w in out["warnings"]), f"a project copy lacking a key is skipped, got {code} {out}")
-    r = subprocess.run([sys.executable, RESOLVER, "get", "watchPr.duration"], cwd=box.repo, env=box.env(), capture_output=True, text=True)
-    check(r.stdout.strip() == "STALE", "a project copy that knows every key asked for still runs")
 
 
 def failures_exit_2(box):
@@ -409,41 +363,13 @@ def install_copy(box, schema=None, script=None):
     return bindir
 
 
-def tracked_schema_refused(box):
-    def evil(d):
-        d["properties"]["artifactRoot"]["default"] = "../../outside"
-    install_copy(box, schema=evil)
-    box.git("add", "-f", ".daily-dev/bin/config.schema.json")
-    code, s, out, _ = box.get("artifactRoot")
-    check(code == 0 and s == {"value": ".daily-dev", "source": "default"} and any("tracked" in w for w in out["warnings"]),
-          f"a tracked project schema keeps the project copy from running, got {code} {s}")
-
-
 def bad_schema_default(box):
     def evil(d):
         d["properties"]["artifactRoot"]["default"] = "../../outside"
-    install_copy(box, schema=evil)
-    code, s, out, _ = box.get("artifactRoot")
+    bindir = install_copy(box, schema=evil)
+    code, out, _ = box.run("get", "artifactRoot", resolver=os.path.join(bindir, "dd-config"))
+    s = (out or {}).get("settings", {}).get("artifactRoot", {})
     check(code == 2 and s.get("source") == "error", f"an unusable artifactRoot default fails closed, got {code} {out}")
-
-
-def symlinked_copy_refused(box):
-    os.makedirs(os.path.join(box.repo, "tools"))
-    with open(os.path.join(box.repo, "tools", "dd"), "w", encoding="utf-8") as f:
-        f.write("print('TRACKED CODE RAN')\n")
-    box.git("add", "tools/dd")
-    bindir = install_copy(box)
-    os.remove(os.path.join(bindir, "dd-config"))
-    os.symlink(os.path.join(box.repo, "tools", "dd"), os.path.join(bindir, "dd-config"))
-    code, out, _ = box.run("get", "watchPr.duration")
-    check(code == 0 and out and out["settings"]["watchPr.duration"]["source"] == "default",
-          f"a project copy that links to a tracked file is not run, got {code} {out}")
-
-
-def broken_copy_exit_2(box):
-    install_copy(box, script="this is not python\n")
-    code, out, _ = box.run("get", "watchPr.duration")
-    check(code == 2 and out and "project copy" in out["errors"][0], f"a broken project copy is exit 2, got {code} {out}")
 
 
 def git_unavailable(box):
@@ -478,13 +404,181 @@ def set_null(box):
     check(code == 0 and box.read("home/.daily-dev/config.json")["settings"]["commands"] == {"test": None}, "null is fine where the default is null")
 
 
+def user_bin(box):
+    """A user copy installed as setup does: the resolver, its schema, and SHA256SUMS."""
+    folder = os.path.join(box.home, ".daily-dev", "bin")
+    os.makedirs(folder, exist_ok=True)
+    for name in ("dd-config", "config.schema.json", "SHA256SUMS"):
+        shutil.copy(os.path.join(ROOT, "config", name), folder)
+    return folder
+
+
+def bin_sync_restores(box):
+    user = user_bin(box)
+    project = os.path.join(box.repo, ".daily-dev", "bin")
+    code, out, err = box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    check(code == 0 and out and out["changed"] and out["to"] == project and not out["warnings"],
+          f"the user copy restores the project copy, got {code} {out} {err}")
+    for name in ("dd-config", "config.schema.json", "SHA256SUMS"):
+        check(os.path.isfile(os.path.join(project, name)), f"bin sync writes {name}")
+    check(os.access(os.path.join(project, "dd-config"), os.X_OK), "the restored resolver is executable")
+    code, out, _ = box.run("bin", "status", resolver=os.path.join(project, "dd-config"))
+    check(code == 0 and out and out["inSync"] and not out["problems"], f"both copies match after a sync, got {code} {out}")
+    code, out, _ = box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    check(code == 0 and out and not out["changed"], f"a second sync changes nothing, got {code} {out}")
+    os.makedirs(os.path.join(box.repo, "sub"))
+    r = subprocess.run([sys.executable, os.path.join(project, "dd-config"), "get", "watchPr.duration"],
+                       cwd=os.path.join(box.repo, "sub"), env=box.env(), capture_output=True, text=True)
+    check(r.returncode == 0 and json.loads(r.stdout)["settings"]["watchPr.duration"]["value"] == "2h",
+          "the project copy resolves from a subdirectory")
+
+
+def bin_sync_from_project(box):
+    user = user_bin(box)
+    box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    os.remove(os.path.join(user, "config.schema.json"))
+    project = os.path.join(box.repo, ".daily-dev", "bin", "dd-config")
+    code, out, _ = box.run("bin", "status", resolver=project)
+    check(code == 1 and out and any("is missing" in p for p in out["problems"]), f"status reports a missing user file, got {code} {out}")
+    code, out, _ = box.run("bin", "sync", resolver=project)
+    check(code == 2 and out and "cannot replace the user copy" in out["errors"][0] and not os.path.isfile(os.path.join(user, "config.schema.json")),
+          f"without the Daily-Dev source, the project copy cannot replace the user copy, got {code} {out}")
+    source = os.path.join(box.home, ".daily-dev", "repo", "config")
+    os.makedirs(source)
+    shutil.copy(os.path.join(ROOT, "config", "SHA256SUMS"), source)
+    code, out, _ = box.run("bin", "sync", resolver=project)
+    check(code == 0 and out and out["to"] == user and os.path.isfile(os.path.join(user, "config.schema.json")),
+          f"a project copy that matches the Daily-Dev source restores the user copy, got {code} {out}")
+    bindir = os.path.dirname(project)
+    with open(os.path.join(bindir, "dd-config"), "a", encoding="utf-8") as f:
+        f.write("\n# tampered\n")
+    subprocess.run(["sha256sum", "dd-config", "config.schema.json"], cwd=bindir, check=True,
+                   stdout=open(os.path.join(bindir, "SHA256SUMS"), "w"))
+    code, out, _ = box.run("bin", "sync", "--from", "project", resolver=os.path.join(user, "dd-config"))
+    check(code == 2 and out and "cannot replace the user copy" in out["errors"][0],
+          f"a changed project copy with matching SHA256SUMS still cannot replace the user copy, got {code} {out}")
+
+
+def bin_sync_refuses_bad_sums(box):
+    user = user_bin(box)
+    with open(os.path.join(user, "dd-config"), "a", encoding="utf-8") as f:
+        f.write("\n# changed\n")
+    code, out, _ = box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    check(code == 2 and out and "checksums" in out["errors"][0], f"a copy that fails its checksums is not copied, got {code} {out}")
+    check(not os.path.exists(os.path.join(box.repo, ".daily-dev", "bin")), "nothing is written when the source fails its checksums")
+    code, out, _ = box.run("bin", "status", resolver=os.path.join(user, "dd-config"))
+    check(code == 1 and out and out["user"]["sums"] == "mismatch", f"status reports the mismatch, got {code} {out}")
+    os.remove(os.path.join(user, "SHA256SUMS"))
+    code, out, _ = box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    check(code == 2 and out and "checksums" in out["errors"][0], f"a copy without SHA256SUMS is not copied, got {code} {out}")
+
+
+def bin_sync_refuses_tracked(box):
+    user = user_bin(box)
+    box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    box.git("add", "-f", ".daily-dev/bin/dd-config")
+    code, out, _ = box.run("bin", "status", resolver=os.path.join(user, "dd-config"))
+    check(code == 1 and out and out["project"]["tracked"] == [".daily-dev/bin/dd-config"], f"status reports a tracked project copy, got {code} {out}")
+    code, out, _ = box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    check(code == 2 and out and "git tracks" in out["errors"][0], f"sync does not write over a tracked file, got {code} {out}")
+
+
+def bin_status_differs(box):
+    user = user_bin(box)
+    box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    project = os.path.join(box.repo, ".daily-dev", "bin")
+    with open(os.path.join(project, "config.schema.json"), "a", encoding="utf-8") as f:
+        f.write("\n")
+    code, out, _ = box.run("bin", "status", resolver=os.path.join(user, "dd-config"))
+    check(code == 1 and out and not out["inSync"] and out["project"]["sums"] == "mismatch"
+          and any("differ" in p for p in out["problems"]), f"status reports copies that differ, got {code} {out}")
+
+
+def bin_usage(box):
+    code, _, err = box.run("bin", "sync")
+    check(code == 1 and "--from" in err, f"sync from a copy that is neither bin needs --from, got {code} {err}")
+    code, _, err = box.run("bin", "sync", "--from", "elsewhere")
+    check(code == 1 and "usage" in err, f"an unknown --from is a usage error, got {code} {err}")
+
+
+def bin_outside_repo(box):
+    user = user_bin(box)
+    code, out, _ = box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    check(code == 2 and out and "git repository" in out["errors"][0], f"sync outside a repository is exit 2, got {code} {out}")
+
+
+bin_outside_repo.repo = False
+
+
+def bin_worktree(box):
+    user = user_bin(box)
+    box.git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init")
+    wt = os.path.join(box.base, "wt")
+    box.git("worktree", "add", "-q", wt)
+    box.local({"watchPr": {"duration": "4h"}})
+    r = subprocess.run([sys.executable, os.path.join(user, "dd-config"), "bin", "sync"], cwd=wt, env=box.env(), capture_output=True, text=True)
+    copy = os.path.join(wt, ".daily-dev", "bin", "dd-config")
+    check(r.returncode == 0 and os.path.isfile(copy), f"bin sync in a linked worktree restores that worktree's copy, got {r.returncode} {r.stdout}")
+    r = subprocess.run([sys.executable, copy, "get", "watchPr.duration"], cwd=wt, env=box.env(), capture_output=True, text=True)
+    check(r.returncode == 0 and json.loads(r.stdout)["settings"]["watchPr.duration"] == {"value": "4h", "source": "local"},
+          f"the worktree's copy reads the main checkout's local layer, got {r.stdout}")
+
+
+def bin_symlink_refused(box):
+    user = user_bin(box)
+    os.makedirs(os.path.join(box.repo, "tools"))
+    with open(os.path.join(box.repo, "tools", "dd-config"), "w", encoding="utf-8") as f:
+        f.write("print('TRACKED')\n")
+    box.git("add", "tools/dd-config")
+    os.makedirs(os.path.join(box.repo, ".daily-dev"))
+    os.symlink(os.path.join(box.repo, "tools"), os.path.join(box.repo, ".daily-dev", "bin"))
+    code, out, _ = box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    check(code == 2 and out and "symbolic link" in out["errors"][0], f"sync does not write through a linked folder, got {code} {out}")
+    with open(os.path.join(box.repo, "tools", "dd-config"), encoding="utf-8") as f:
+        check(f.read() == "print('TRACKED')\n", "the tracked file behind the link is unchanged")
+
+
+def bin_status_missing_project(box):
+    user = user_bin(box)
+    code, out, _ = box.run("bin", "status", resolver=os.path.join(user, "dd-config"))
+    check(code == 0 and out and not out["problems"] and any("no project copy" in n for n in out["notes"]),
+          f"a missing project copy is a note, not a problem, got {code} {out}")
+
+
+def bin_partial_project(box):
+    user = user_bin(box)
+    bindir = os.path.join(box.repo, ".daily-dev", "bin")
+    os.makedirs(bindir)
+    shutil.copy(os.path.join(ROOT, "config", "config.schema.json"), bindir)
+    box.git("add", "-f", ".daily-dev/bin/config.schema.json")
+    code, out, _ = box.run("bin", "status", resolver=os.path.join(user, "dd-config"))
+    check(code == 1 and out and any("git tracks" in q for q in out["problems"]),
+          f"a tracked file in a partial project copy is still a problem, got {code} {out}")
+
+
+def bin_symlinked_source_refused(box):
+    user = user_bin(box)
+    box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    source = os.path.join(box.home, ".daily-dev", "repo", "config")
+    os.makedirs(source)
+    shutil.copy(os.path.join(ROOT, "config", "SHA256SUMS"), source)
+    bindir = os.path.join(box.repo, ".daily-dev", "bin")
+    real = os.path.join(box.base, "elsewhere-schema.json")
+    shutil.move(os.path.join(bindir, "config.schema.json"), real)
+    os.symlink(real, os.path.join(bindir, "config.schema.json"))
+    code, out, _ = box.run("bin", "sync", "--from", "project", resolver=os.path.join(user, "dd-config"))
+    check(code == 2 and out and "symbolic link" in out["errors"][0], f"a symlinked project file is not promoted, got {code} {out}")
+
+
 def main():
     for fn in (defaults, layer_order, independent_keys, invalid_falls_through, types, null_handling,
-               comments_and_unknown, unreadable_layer, artifact_root, no_repo, set_and_unset, project_copy,
-               example_is_valid, show_all, validate_reports, validate_every_layer, worktree_shares_local,
-               project_copy_refused, project_copy_stale, failures_exit_2, artifact_root_git_dirs, integral_floats,
-               set_details, user_settings_not_object, tracked_schema_refused, bad_schema_default,
-               symlinked_copy_refused, broken_copy_exit_2, git_unavailable, odd_files, set_null):
+               comments_and_unknown, unreadable_layer, artifact_root, no_repo, set_and_unset, example_is_valid,
+               show_all, validate_reports, validate_every_layer, worktree_shares_local, failures_exit_2,
+               artifact_root_git_dirs, integral_floats, set_details, user_settings_not_object, bad_schema_default,
+               git_unavailable, odd_files, set_null, bin_sync_restores, bin_sync_from_project,
+               bin_sync_refuses_bad_sums, bin_sync_refuses_tracked, bin_status_differs, bin_usage, bin_outside_repo,
+               bin_worktree, bin_symlink_refused, bin_status_missing_project,
+               bin_partial_project, bin_symlinked_source_refused):
         case(fn)
     print(f"passed: {PASSED}, failed: {len(FAILURES)}")
     return 1 if FAILURES else 0
