@@ -1,0 +1,36 @@
+"""Option definitions shared by the commands.
+
+Each command attaches only the options that mean something for it.
+"""
+
+from enum import StrEnum
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+
+class Edition(StrEnum):
+    claude = "claude"
+    codex = "codex"
+    all = "all"
+
+
+class Scope(StrEnum):
+    user = "user"
+    repository = "repository"
+
+
+Json = Annotated[bool, typer.Option("--json", help="Print one JSON object instead of text.")]
+EditionOption = Annotated[Edition | None, typer.Option("--edition", help="The edition to act on.")]
+ScopeOption = Annotated[Scope | None, typer.Option("--scope", help="The install scope to act on.")]
+Root = Annotated[
+    Path | None,
+    typer.Option("--root", help="The repository root of a Repository-scope install.", file_okay=False),
+]
+Yes = Annotated[bool, typer.Option("--yes", help="Answer every question with its recommended option.")]
+Answers = Annotated[
+    Path | None,
+    typer.Option("--answers", help="A JSON file that maps question ids to answers.", dir_okay=False),
+]
+DryRun = Annotated[bool, typer.Option("--dry-run", help="Report the changes without writing them.")]

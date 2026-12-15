@@ -39,3 +39,11 @@
 .agentkit
 .claude
 /plans
+
+# Python (cli/)
+.venv/
+__pycache__/
+.pytest_cache/
+.coverage
+.coverage.*
+.ruff_cache/

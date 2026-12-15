@@ -22,6 +22,7 @@ claude/                   # Claude Code edition (canonical Claude tree)
 └── CLAUDE.md, AGENTS.md  # Edition-specific agent instructions
 codex/                    # Codex edition (parallel tree)
 assets/                   # Pipeline diagrams used by the README
+cli/                      # The daily-dev command-line tool (Python, uv), shared by both editions
 config/                   # Settings resolver (dd-config) and schema, shared by both editions
 scripts/                  # Repo-maintenance scripts: test-dd-hooks.sh, test-dd-setup-blocks.py, test-dd-config.py, check-dd-repo.py
 .github/workflows/        # CI running the scripts on pull requests
