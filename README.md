@@ -303,4 +303,3 @@ For the full skill listing with descriptions and dependencies, see the per-editi
 Distributed under the MIT License. See the [LICENSE](LICENSE) file for details.
 
 <!-- Smoke test of dd-watch-pr settings; this PR is not meant to merge. -->
-[smoke test](smoke-does-not-exist.md)
