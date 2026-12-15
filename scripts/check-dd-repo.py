@@ -288,6 +288,10 @@ def shown(default):
     return default if isinstance(default, str) else json.dumps(default)
 
 
+# Refuses a tracked file under .daily-dev/bin and a committed link or submodule in .daily-dev, in any letter case.
+RESOLVER_GUARD = "git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\\.daily-dev/bin(/|$)'"
+
+
 def check_settings():
     leaves = schema_leaves()
     named = {}  # (edition, skill) -> set of keys
@@ -300,8 +304,8 @@ def check_settings():
                 for f in (x for x in files if x.endswith(".md")):
                     rel = os.path.relpath(os.path.join(dirpath, f), ROOT)
                     text = read(rel)
-                    if RESOLVER_GET.search(text) and "git ls-files .daily-dev/bin" not in text:
-                        problem(f"{rel}: runs the project copy without the tracked-resolver guard (`git ls-files .daily-dev/bin`)")
+                    if RESOLVER_GET.search(text) and RESOLVER_GUARD not in text:
+                        problem(f"{rel}: runs the project copy without the tracked-resolver guard (`{RESOLVER_GUARD}`)")
                     if USER_COPY_GET.search(text):
                         problem(f"{rel}: runs ~/.daily-dev/bin/dd-config to read settings; run the project copy .daily-dev/bin/dd-config and let the user copy only restore it")
                     for m in RESOLVER_GET.finditer(re.sub(r"\\\n\s*", " ", text)):  # join continued lines

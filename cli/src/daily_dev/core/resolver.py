@@ -7,7 +7,6 @@ not bind it. Every call runs in the target's root (or the home folder), never th
 """
 
 import json
-import os
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -51,22 +50,6 @@ class Values:
     unknown: str | None = None
 
 
-def _refuse_links(root: Path) -> None:
-    """Refuse a project copy reached through a link: git sees no tracked .daily-dev/bin behind one."""
-    real_root = Path(os.path.realpath(root))
-    folder = root / ".daily-dev"
-    for path in (folder, folder / "bin", folder / "bin" / "dd-config"):
-        if path.is_symlink():
-            msg = (
-                f"{path} is a symbolic link; daily-dev runs only a project copy that is a plain file in the repository"
-            )
-            raise Refused(msg)
-    real = Path(os.path.realpath(folder / "bin"))
-    if real != real_root and real_root not in real.parents:
-        msg = f"{folder / 'bin'} resolves outside the repository"
-        raise Refused(msg)
-
-
 class Resolver:
     def __init__(self, root: Path | None, *, home: Path | None = None) -> None:
         self.root = root
@@ -82,10 +65,9 @@ class Resolver:
                 msg = f"the settings resolver is not installed at {self.user_copy}"
                 raise ResolverMissing(msg)
             return self.user_copy
-        _refuse_links(self.root)
-        tracked = gitops.ls_files(self.root, ".daily-dev/bin")
+        tracked = gitops.tracked_resolver(self.root)
         if tracked:
-            msg = f"git tracks {', '.join(tracked)}; daily-dev never runs a resolver copy that git tracks"
+            msg = f"git tracks a resolver in .daily-dev ({', '.join(tracked)}); daily-dev never runs one git tracks"
             raise Refused(msg)
         project = self.root / ".daily-dev" / "bin" / "dd-config"
         if not project.is_file():

@@ -476,21 +476,21 @@ Merge these values into the existing `~/.daily-dev/config.json`. See the [dd-con
 
 **No secrets in config.** `linear`, `notion`, and `context7` are the services' hosted servers. `linear` and `notion` sign in with OAuth, and Claude Code keeps the tokens in its own credential store, so the config holds only URLs and commands and is safe to commit. Never write a key, token, or password into `mcp.json`, `.mcp.json`, or a setting. A server that needs one names an environment variable instead (`${VAR}` in `env`, `args`, or `headers`), which Claude Code expands when it starts the server; the user exports the value in their shell profile. To tell the user whether such a variable is set, test it by name (`[ -n "${VAR+x}" ]`) and never print its value. (Claude Code 2.1.325 docs and `claude mcp --help`, checked 2026-12-15.)
 
-Use `AskUserQuestion` to ask which servers to enable, in one call with two `multiSelect` questions of three servers each, listing each with its purpose and what it needs from `docs/mcp-servers.md`. Write each answer as a setting, `true` for a chosen server and `false` for a previously enabled one the user dropped. In Repository scope run the project copy from `<root>` with `--layer team`; in User scope run `~/.daily-dev/bin/dd-config` from `~` with `--layer user`:
+Use `AskUserQuestion` to ask which servers to enable, in one call with two `multiSelect` questions of three servers each, listing each with its purpose and what it needs from `docs/mcp-servers.md`. Write each answer as a setting, `true` for a chosen server and `false` for a previously enabled one the user dropped. In Repository scope run the project copy from `<root>` with `--layer team`, after the same check as the block below, which stops when git tracks a resolver in `.daily-dev`; in User scope run `~/.daily-dev/bin/dd-config` from `~` with `--layer user`:
 
 ```bash
-.daily-dev/bin/dd-config set mcpServers.<name>.enabled true --layer team     # Repository scope, from <root>
+! git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)' && .daily-dev/bin/dd-config set mcpServers.<name>.enabled true --layer team     # Repository scope, from <root>
 ~/.daily-dev/bin/dd-config set mcpServers.<name>.enabled true --layer user   # User scope, from ~
 ```
 
-Then install the enabled servers and remove the ones that are no longer enabled. The block reads the settings through the resolver, so the result follows the layers rather than this conversation. In Repository scope it refuses a project copy that git tracks and restores a missing one; in User scope it reads with the user copy, since there is no repository whose project copy could answer. It writes `.mcp.json` only when its servers change, removes it when no server is left, and records only the servers whose `claude mcp add-json` succeeded, plus any it installed earlier that are still configured after a failed refresh:
+Then install the enabled servers and remove the ones that are no longer enabled. The block reads the settings through the resolver, so the result follows the layers rather than this conversation. In Repository scope it refuses a resolver git tracks in `.daily-dev` (a file under `.daily-dev/bin`, or a committed link or submodule, in any letter case) and restores a missing one; in User scope it reads with the user copy, since there is no repository whose project copy could answer. It writes `.mcp.json` only when its servers change, removes it when no server is left, and records only the servers whose `claude mcp add-json` succeeded, plus any it installed earlier that are still configured after a failed refresh:
 
 ```bash
 . ~/.daily-dev/target-claude.sh || exit 1
 src=~/.daily-dev/repo/claude/mcp.json
 if [ "$scope" = repository ]; then
   cd "$root" || exit 1
-  [ -z "$(git ls-files .daily-dev/bin)" ] || { echo "git tracks .daily-dev/bin; MCP servers left unchanged" >&2; exit 1; }
+  ! git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)' || { echo "git tracks a resolver in .daily-dev; MCP servers left unchanged" >&2; exit 1; }
   [ -x .daily-dev/bin/dd-config ] || ~/.daily-dev/bin/dd-config bin sync >/dev/null
   dc=.daily-dev/bin/dd-config layer=team
 else

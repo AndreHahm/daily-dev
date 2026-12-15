@@ -62,6 +62,24 @@ def ls_files(root: Path, *paths: str) -> list[str]:
     return out.splitlines() if out else []
 
 
+def tracked_resolver(root: Path) -> list[str]:
+    """Index entries that put a resolver git tracks in ``.daily-dev``, in any letter case.
+
+    A tracked file under ``.daily-dev/bin``, or a committed link or submodule anywhere in ``.daily-dev``: a plain
+    ``git ls-files .daily-dev/bin`` misses a link or submodule at ``.daily-dev`` and a case variant such as
+    ``.daily-dev/BIN``, which case-insensitive file systems open as ``.daily-dev/bin``. This mirrors the skills'
+    ``git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\\.daily-dev/bin(/|$)'``.
+    """
+    found = []
+    for line in git(["ls-files", "-s", "--", ":(icase).daily-dev"], root).splitlines():
+        meta, _, path = line.partition("\t")
+        mode = meta.split(" ", 1)[0]
+        lowered = path.lower()
+        if mode in ("120000", "160000") or lowered == ".daily-dev/bin" or lowered.startswith(".daily-dev/bin/"):
+            found.append(path)
+    return found
+
+
 def is_ignored(root: Path, path: str) -> bool:
     result = subprocess.run(  # noqa: S603 - list arguments, never a shell
         ["git", "check-ignore", "-q", "--", path],  # noqa: S607 - git from PATH
