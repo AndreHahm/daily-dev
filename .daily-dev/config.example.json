@@ -129,6 +129,32 @@
     "//body": "Whether commit messages carry a body. Values: none, allowed, required. Read by: dd-commit-rules.",
     "body": "none"
   },
+  "mcpServers": {
+    "context7": {
+      "//enabled": "true lets Daily-Dev setup and update install the context7 MCP server, defined in claude/mcp.json, for each edition: Current library and framework documentation (hosted, no key needed). In Repository scope the team layer decides, since the server goes into the tracked project config; in User scope the user layer does. Layer: team, user only. Read by: no skill yet.",
+      "enabled": false
+    },
+    "gitnexus": {
+      "//enabled": "true lets Daily-Dev setup and update install the gitnexus MCP server, defined in claude/mcp.json, for each edition: Code-intelligence graph of the repository (local, Node.js). In Repository scope the team layer decides, since the server goes into the tracked project config; in User scope the user layer does. Layer: team, user only. Read by: no skill yet.",
+      "enabled": false
+    },
+    "serena": {
+      "//enabled": "true lets Daily-Dev setup and update install the serena MCP server, defined in claude/mcp.json, for each edition: Symbol-level code navigation and editing through language servers (local, uv). In Repository scope the team layer decides, since the server goes into the tracked project config; in User scope the user layer does. Layer: team, user only. Read by: no skill yet.",
+      "enabled": false
+    },
+    "linear": {
+      "//enabled": "true lets Daily-Dev setup and update install the linear MCP server, defined in claude/mcp.json, for each edition: Linear issues and projects (hosted, OAuth sign-in). In Repository scope the team layer decides, since the server goes into the tracked project config; in User scope the user layer does. Layer: team, user only. Read by: no skill yet.",
+      "enabled": false
+    },
+    "notion": {
+      "//enabled": "true lets Daily-Dev setup and update install the notion MCP server, defined in claude/mcp.json, for each edition: Notion pages and databases (hosted, OAuth sign-in). In Repository scope the team layer decides, since the server goes into the tracked project config; in User scope the user layer does. Layer: team, user only. Read by: no skill yet.",
+      "enabled": false
+    },
+    "chrome-devtools": {
+      "//enabled": "true lets Daily-Dev setup and update install the chrome-devtools MCP server, defined in claude/mcp.json, for each edition: Drive and inspect a local Chrome browser (local, Node.js and Chrome). In Repository scope the team layer decides, since the server goes into the tracked project config; in User scope the user layer does. Layer: team, user only. Read by: no skill yet.",
+      "enabled": false
+    }
+  },
   "//artifactRoot": "Repository-relative folder for durable artifacts (plans, specs, shells, reports). Handoffs and the retro ledger stay in .daily-dev/, since they can hold personal data or secrets. Only .daily-dev.json can set it. It must stay inside the repository, not be the repository root, and not be under .git. An unusable value stops the skill instead of falling back. Layer: team only. Read by: dd-audit, dd-create-handoff, dd-create-issues, dd-create-test-plan, dd-create-threat-model, dd-draft-plan, dd-draft-shells, dd-draft-spec, dd-expand-shell, dd-exploratory-test, dd-find-dead-code, dd-help, dd-idea-refinement, dd-implement-improvements, dd-implement-plan, dd-map-codebase, dd-migrate-daily-dev-files, dd-note-improvement, dd-onboard, dd-pick-next-shell, dd-planning, dd-prototype, dd-refine-plan, dd-review-code, dd-review-plan, dd-self-improve, dd-split-and-ship, dd-stage, dd-suggest-features, dd-swot-analysis, dd-understand-change.",
   "artifactRoot": ".daily-dev"
 }

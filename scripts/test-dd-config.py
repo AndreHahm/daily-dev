@@ -243,10 +243,14 @@ def set_and_unset(box):
 def example_is_valid(box):
     code, out, _ = box.run("example")
     check(code == 0 and out["watchPr"]["duration"] == "2h" and "//duration" in out["watchPr"], "example lists defaults with comments")
-    data = {k: v for k, v in out.items() if k != "artifactRoot"}
+    data = {k: v for k, v in out.items() if k not in ("artifactRoot", "mcpServers")}  # keys the local layer may not set
     box.local(data)
     code, out2, _ = box.run("validate")
-    check(code == 0 and out2 == {"problems": []}, f"the example, minus artifactRoot, is a valid local file, got {out2}")
+    check(code == 0 and out2 == {"problems": []}, f"the example, minus the keys the local layer may not set, is a valid local file, got {out2}")
+    box.local({"mcpServers": {"serena": {"enabled": True}}})
+    code, out3, _ = box.run("validate")
+    check(code == 1 and any("mcpServers.serena.enabled can only be set in the team or user layer" in p for p in out3["problems"]),
+          f"the local layer may not enable an MCP server, got {out3}")
 
 
 def show_all(box):

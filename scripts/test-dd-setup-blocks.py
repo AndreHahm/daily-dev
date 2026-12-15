@@ -57,22 +57,25 @@ def pick(doc, marker):
     return found[0]
 
 
-def run(doc, marker, home, subst=None):
-    """Run one shipped block as an agent would: plain bash, no errexit.
+def run(doc, marker, home, subst=None, path=None):
+    """Run one shipped block as an agent would: plain bash, no errexit, and return its output.
 
     subst maps text to replace before running, for a block the doc says to repeat
-    with another value (for example once per preset)."""
+    with another value (for example once per preset). path goes before PATH, for
+    stand-ins of the tools a block calls."""
     global RUN
     block = pick(doc, marker)
     if block is None:
-        return
+        return ""
     for old, new in (subst or {}).items():
         block = block.replace(old, new)
     RUN += 1
-    env = {"HOME": home, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C"}
+    env = {"HOME": home, "PATH": os.pathsep.join(filter(None, [path, os.environ.get("PATH", "/usr/bin:/bin")])), "LC_ALL": "C",
+           "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
     r = subprocess.run(["bash", "-c", block], env=env, capture_output=True, text=True)
     if r.returncode != 0 or r.stderr.strip():
         fail(f"{doc} block {marker!r} exited {r.returncode}: {r.stderr.strip()}")
+    return r.stdout
 
 
 def load(path):
@@ -468,6 +471,140 @@ def test_resolver(tmp):
         check(r.returncode == 0, f"{doc}: both copies pass bin status after the restore, got {r.returncode} {r.stdout}")
 
 
+MCP_INSTALL = ".claude.mcpServers = {managed: $n}"
+MCP_REMOVE = 'Repository install: .mcp.json follows the team settings'
+
+
+def mcp_home(tmp):
+    """A scratch HOME with the resolver installed and the shipped mcp.json in the stand-in repo."""
+    home = make_home(tmp)
+    shutil.copy(os.path.join(ROOT, "claude/mcp.json"), os.path.join(home, ".daily-dev/repo/claude/mcp.json"))
+    run("claude/SETUP.md", "~/.daily-dev/repo/config/dd-config", home)
+    return home, load(os.path.join(ROOT, "claude/mcp.json"))["mcpServers"]
+
+
+def mcp_project(home):
+    """A repository with a project copy of the resolver, as setup's init step leaves it."""
+    root = make_project(home)
+    with open(os.path.join(root, ".git/info/exclude"), "a", encoding="utf-8") as f:
+        f.write("/.daily-dev/\n")
+    env = {"HOME": home, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    subprocess.run([os.path.join(home, ".daily-dev/bin/dd-config"), "bin", "sync"], cwd=root, env=env, check=True, capture_output=True)
+    return root
+
+
+def test_mcp(tmp):
+    """The MCP blocks install what the settings enable, change only what Daily-Dev installed, and keep secrets out."""
+    home, src = mcp_home(tmp)
+    for name, spec in src.items():
+        check(spec.get("type") == "http" or "command" in spec, f"mcp.json: {name} should be a hosted (http) or local (command) server")
+        check(not spec.get("headers") and all(str(v).startswith("${") for v in (spec.get("env") or {}).values()),
+              f"mcp.json: {name} should name environment variables instead of holding secret values")
+    schema = load(os.path.join(ROOT, "config/config.schema.json"))["properties"]["mcpServers"]["properties"]
+    check(sorted(schema) == sorted(src), f"config schema: the mcpServers keys should match mcp.json, got {sorted(schema)} and {sorted(src)}")
+
+    root = mcp_project(home)
+    rid = re.sub(r"[^A-Za-z0-9]", "-", root)
+    c_path = os.path.join(home, ".daily-dev/projects", rid + ".json")
+    save(c_path, {"claude": {"root": root}})
+    target(home, "claude", root)
+    # A personal default must never reach the team's tracked file.
+    save(os.path.join(home, ".daily-dev/config.json"), {"settings": {"mcpServers": {"context7": {"enabled": True}}}})
+    mcp = os.path.join(root, ".mcp.json")
+    save(mcp, {"mcpServers": {"mine": {"command": "mine"}, "linear": {"command": "my-linear"}}})
+    team = os.path.join(root, ".daily-dev.json")
+    save(team, {"mcpServers": {"serena": {"enabled": True}, "linear": {"enabled": True}}})
+    run("claude/SETUP.md", MCP_INSTALL, home)
+    with open(mcp, encoding="utf-8") as f:
+        first = f.read()
+    run("claude/SETUP.md", MCP_INSTALL, home)  # repeating the block must leave the file as it is
+    with open(mcp, encoding="utf-8") as f:
+        check(f.read() == first, "claude mcp repo: a run that changes nothing should not rewrite .mcp.json")
+    servers = load(mcp)["mcpServers"]
+    check(servers == {"mine": {"command": "mine"}, "linear": src["linear"], "serena": src["serena"]},
+          f"claude mcp repo: the team's enabled servers should be written, the rest kept, the user-layer one left out, got {servers}")
+    check(load(c_path)["claude"].get("mcpServers") == {"managed": ["linear", "serena"]}, "claude mcp repo: the record should list the servers written")
+
+    save(team, {"mcpServers": {"notion": {"enabled": True}, "serena": {"enabled": False}}})
+    run("claude/SETUP.md", MCP_INSTALL, home)
+    servers = load(mcp)["mcpServers"]
+    check(sorted(servers) == ["linear", "mine", "notion"] and servers["notion"] == src["notion"],
+          f"claude mcp update: a server the team disables should go, a new one arrive, and one it no longer mentions stay, got {sorted(servers)}")
+
+    out = run("claude/SETUP.md", MCP_REMOVE, home)
+    check(sorted(load(mcp)["mcpServers"]) == ["linear", "mine", "notion"] and "left unchanged" in out,
+          "claude mcp uninstall: a repository install should leave the team's .mcp.json alone")
+
+    home, src = mcp_home(tmp)
+    empty = mcp_project(home)
+    save(os.path.join(home, ".daily-dev/projects", re.sub(r"[^A-Za-z0-9]", "-", empty) + ".json"), {"claude": {"root": empty}})
+    target(home, "claude", empty)
+    save(os.path.join(empty, ".mcp.json"), {"other": 1})
+    run("claude/SETUP.md", MCP_INSTALL, home)
+    check(load(os.path.join(empty, ".mcp.json")) == {"other": 1}, "claude mcp repo: a .mcp.json should stay as it is while nothing is enabled")
+    os.remove(os.path.join(empty, ".mcp.json"))
+    run("claude/SETUP.md", MCP_INSTALL, home)
+    check(not os.path.exists(os.path.join(empty, ".mcp.json")), "claude mcp repo: no .mcp.json should appear while nothing is enabled")
+    save(os.path.join(empty, ".daily-dev.json"), {"mcpServers": {"gitnexus": {"enabled": True}}})
+    run("claude/SETUP.md", MCP_INSTALL, home)
+    check(load(os.path.join(empty, ".mcp.json")) == {"mcpServers": {"gitnexus": src["gitnexus"]}}, "claude mcp repo: an enabled server should create .mcp.json")
+    save(os.path.join(empty, ".daily-dev.json"), {"mcpServers": {"gitnexus": {"enabled": False}}})
+    run("claude/SETUP.md", MCP_INSTALL, home)
+    check(not os.path.exists(os.path.join(empty, ".mcp.json")), "claude mcp repo: an .mcp.json left with no server should be removed")
+
+    # User scope: the servers go through the claude CLI, here a stand-in that logs its arguments.
+    user, src = mcp_home(tmp)
+    stub = os.path.join(user, "stub")
+    os.makedirs(stub)
+    log = os.path.join(user, "claude.log")
+    with open(os.path.join(stub, "claude"), "w", encoding="utf-8") as f:
+        f.write(f'#!/bin/sh\nprintf "%s|" "$@" >> "{log}"; echo >> "{log}"\n')
+    os.chmod(os.path.join(stub, "claude"), 0o755)
+    c_path = os.path.join(user, ".daily-dev/config.json")
+    save(c_path, {"claude": {"mcpServers": {"managed": ["serena"]}},
+                  "settings": {"mcpServers": {"context7": {"enabled": True}, "gitnexus": {"enabled": True}}}})
+    save(os.path.join(user, ".claude.json"), {"mcpServers": {"gitnexus": {"command": "my-gitnexus"}, "serena": src["serena"]}})
+    target(user, "claude")
+    out = run("claude/SETUP.md", MCP_INSTALL, user, path=stub)
+    with open(log, encoding="utf-8") as f:
+        calls = f.read().splitlines()
+    check(calls == ["mcp|remove|-s|user|serena|", "mcp|remove|-s|user|context7|", f"mcp|add-json|-s|user|context7|{json.dumps(src['context7'], separators=(',', ':'))}|"],
+          f"claude mcp user: should remove the disabled managed server and add the enabled one, got {calls}")
+    check(load(c_path)["claude"]["mcpServers"] == {"managed": ["context7"]} and "kept your own server: gitnexus" in out,
+          "claude mcp user: the user's own same-named server should be kept and not managed")
+    with open(os.path.join(stub, "claude"), "w", encoding="utf-8") as f:
+        f.write('#!/bin/sh\n[ "$2" = add-json ] && exit 1\nexit 0\n')
+    save(c_path, {"claude": {}, "settings": {"mcpServers": {"serena": {"enabled": True}}}})
+    save(os.path.join(user, ".claude.json"), {})
+    out = run("claude/SETUP.md", MCP_INSTALL, user, path=stub)
+    check(load(c_path)["claude"]["mcpServers"] == {"managed": []} and "could not add serena" in out,
+          "claude mcp user: a server whose add-json failed should be reported and not recorded")
+    save(c_path, {"claude": {"mcpServers": {"managed": ["serena"]}}, "settings": {"mcpServers": {"serena": {"enabled": True}}}})
+    save(os.path.join(user, ".claude.json"), {"mcpServers": {"serena": src["serena"]}})
+    run("claude/SETUP.md", MCP_INSTALL, user, path=stub)
+    check(load(c_path)["claude"]["mcpServers"] == {"managed": ["serena"]},
+          "claude mcp user: a managed server still configured after a failed refresh should stay recorded")
+
+    # Codex: the print block translates the enabled servers, and the record block stores what was written.
+    home, src = mcp_home(tmp)
+    root = mcp_project(home)
+    save(os.path.join(home, ".daily-dev/projects", re.sub(r"[^A-Za-z0-9]", "-", root) + ".json"), {"codex": {"root": root}})
+    target(home, "codex", root)
+    save(os.path.join(root, ".daily-dev.json"), {"mcpServers": {"serena": {"enabled": True}, "linear": {"enabled": True}, "notion": {"enabled": False}}})
+    save(os.path.join(home, ".daily-dev/config.json"), {"settings": {"mcpServers": {"context7": {"enabled": True}}}})
+    out = run("codex/SETUP.md", "[mcp_servers.", home)
+    check('remove: ["notion"]' in out and "context7" not in out, f"codex mcp repo: the team's false should be listed for removal and the user layer ignored, got {out}")
+    check('[mcp_servers."linear"]\nurl = "https://mcp.linear.app/mcp"' in out, f"codex mcp: a hosted server should print as a url table, got {out}")
+    check('[mcp_servers."serena"]\ncommand = "uvx"' in out and '"codex"' in out and "claude-code" not in out and '[mcp_servers."notion"]' not in out,
+          f"codex mcp: a local server should print with Codex's Serena context, and only enabled servers, got {out}")
+    shipped = pick("codex/SETUP.md", ".codex.mcpServers = {managed: $n}")
+    r = subprocess.run(["bash", "-c", shipped or ""], env={"HOME": home, "PATH": os.environ.get("PATH", "/usr/bin:/bin")}, capture_output=True, text=True)
+    check(r.returncode == 1 and "set names" in r.stderr, "codex mcp: the record block should refuse to run until names is set")
+    run("codex/SETUP.md", ".codex.mcpServers = {managed: $n}", home, {"names=''": "names='[\"linear\",\"serena\"]'"})
+    rec = load(os.path.join(home, ".daily-dev/projects", re.sub(r"[^A-Za-z0-9]", "-", root) + ".json"))
+    check(rec["codex"].get("mcpServers") == {"managed": ["linear", "serena"]}, "codex mcp: the record block should store the servers written")
+
+
 def main():
     for tool in ("bash", "jq", "git"):
         if shutil.which(tool) is None:
@@ -479,6 +616,7 @@ def main():
         test_codex(tmp)
         test_codex_repo(tmp)
         test_resolver(tmp)
+        test_mcp(tmp)
     for doc in DOCS:
         for b in blocks(doc):
             if WRITES.search(b) and (doc, b) not in PICKED:

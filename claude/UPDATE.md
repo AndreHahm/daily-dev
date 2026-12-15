@@ -21,7 +21,7 @@ git -C ~/.daily-dev/repo fetch <remote>
 
 Daily-Dev is installed either for the user or for single repositories; see [SETUP.md](SETUP.md) Step 1, "Install Scope". The User install exists when `~/.daily-dev/config.json` has `claude.lastUpdateHead`. Each file in `~/.daily-dev/projects/` with a `claude` object is a Repository install of `claude.root`. If that root no longer exists, ask whether to drop the record, and skip it.
 
-Run Phase 1 Step 2 to Phase 3 Step 6 once for each install target, starting with the User install. For each one, first run the Install Target block from SETUP.md Step 1 with that target's scope and root, which writes `~/.daily-dev/target-claude.sh`; every command below loads that file, and the prose names its variables (`skills`, `s`, `sl`, `cfg`, `hooks`, `instr`). Commands written inline in prose and tables also use those variables, so start each one with `. ~/.daily-dev/target-claude.sh;`. Skip a migration that does not apply to the target's scope; MIGRATION.md's preface sets the default. After the last target, remove `~/.daily-dev/target-claude.sh`.
+Run Phase 1 Step 2 to Phase 3 Step 7 once for each install target, starting with the User install. For each one, first run the Install Target block from SETUP.md Step 1 with that target's scope and root, which writes `~/.daily-dev/target-claude.sh`; every command below loads that file, and the prose names its variables (`skills`, `s`, `sl`, `cfg`, `hooks`, `instr`). Commands written inline in prose and tables also use those variables, so start each one with `. ~/.daily-dev/target-claude.sh;`. Skip a migration that does not apply to the target's scope; MIGRATION.md's preface sets the default. After the last target, remove `~/.daily-dev/target-claude.sh`.
 
 ### Step 2: Run Migrations
 
@@ -148,7 +148,7 @@ mkdir -p "$HOME/.daily-dev/update-tmp/claude/skills"
 
 The new upstream tree at `$HOME/.daily-dev/update-tmp/new/claude/skills` serves the **Already current** check below.
 
-Each shell command runs in a fresh shell, so the old upstream tree lives at the fixed path `$HOME/.daily-dev/update-tmp` rather than in a variable. Every later step refers to that path directly; Phase 3 Step 6 removes it.
+Each shell command runs in a fresh shell, so the old upstream tree lives at the fixed path `$HOME/.daily-dev/update-tmp` rather than in a variable. Every later step refers to that path directly; Phase 3 Step 7 removes it.
 
 The trailing `mkdir -p` handles the case where `<lastUpdateHead>` predates the `claude/skills/` path: the archive emits no entries and the directory wouldn't otherwise exist, which would cause the diff step below to error on a missing path. With an empty old-upstream tree, every installed skill routes into the **Collision** category (old absent, new present, installed present) and the user is asked once per skill whether to overwrite with the fresh upstream.
 
@@ -404,7 +404,14 @@ Skip the rest of this step unless `claude.secretProtection.enabled` or `claude.t
 
 Include the added and removed rule counts in the final summary.
 
-### Step 6: Save State
+### Step 6: Refresh the Repository and MCP Servers
+
+1. **Project copy:** in Repository scope, run `/dd-config init` from `<root>` with the Skill tool, which refreshes the project copy of the resolver from the user copy that Step 5 refreshed and rewrites `.daily-dev/config.example.json`, so that it lists keys the update added. If the session cannot load the skill, run `cd "$root" && ~/.daily-dev/bin/dd-config bin sync` instead.
+2. **MCP servers:** run the install block from [SETUP.md](SETUP.md) Step 10, "MCP Servers". It reads the `mcpServers.<name>.enabled` settings again, installs the servers that are now enabled with their current definitions from `mcp.json` and removes the ones the settings now disable, as SETUP.md Step 10 describes for each scope. When it adds a server that needs a sign-in, tell the user as SETUP.md Step 10 says.
+
+Include the MCP servers added and removed in the final summary.
+
+### Step 7: Save State
 
 Write the new HEAD to `claude.lastUpdateHead`:
 
@@ -417,6 +424,6 @@ rm -rf "$HOME/.daily-dev/update-tmp"
 
 If Phase 2 added new exclusions, merge them into `claude.excludeSkills` via Edit.
 
-In Repository scope, changes to tracked files (`settings.json`, a tracked `CLAUDE.md`, and the skills and scripts when `claude.skillsTracked` is `true`) show up in that repository: leave them uncommitted and tell the user to commit them.
+In Repository scope, changes to tracked files (`settings.json`, `.mcp.json`, a tracked `CLAUDE.md`, and the skills and scripts when `claude.skillsTracked` is `true`) show up in that repository: leave them uncommitted and tell the user to commit them.
 
 If another install target is left, go back to Phase 1 Step 2 for it. The pull in Phase 3 Step 1 has already run, so on later targets it changes nothing. Report a summary of what was updated for each install target.

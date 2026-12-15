@@ -14,7 +14,7 @@ claude/                   # Claude Code edition (canonical Claude tree)
 ├── hooks/                # Optional hook scripts that setup installs (dd-*.sh)
 ├── presets/              # Permission rule presets that setup applies (Claude only)
 ├── docs/                 # Claude-edition docs (incl. reasoning behind the additions)
-├── mcp.json              # Example MCP server config
+├── mcp.json              # Optional MCP servers that setup installs for both editions
 ├── SKILL-INDEX.md        # Skill listing by category, with each skill's dependencies
 ├── SKILL-CONVENTIONS.md  # Edition skill rules and harness reference
 ├── ADDITIONS.md          # Rules installed into the user's global instructions
@@ -34,7 +34,7 @@ Each skill is self-contained. Skills compose other skills to any depth via `/ski
 
 ## Key Files
 
-- `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `claude.{excludeSkills, lastUpdateHead, configVersion, secretProtection, taskContinuation, permissionPresets, linkSkills}`; the parallel `codex.*` object is present when the Codex edition is also installed.
+- `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `claude.{excludeSkills, lastUpdateHead, configVersion, secretProtection, taskContinuation, permissionPresets, linkSkills, mcpServers}`; the parallel `codex.*` object is present when the Codex edition is also installed.
 - `config/` — The settings resolver `dd-config` and its schema `config.schema.json`, shared by both editions. Setup installs them, with `SHA256SUMS`, to `~/.daily-dev/bin/` (the user copy); `dd-config bin sync` there restores the project copy `.daily-dev/bin/` that skills run, and `dd-config bin status` checks both against their checksums. `scripts/test-dd-config.py` tests the resolver.
 - Settings layers — `.daily-dev/config.local.json` (local), `.daily-dev.json` at a repository root (team), and the `settings` object of `~/.daily-dev/config.json` (user). Skills read them only through the project copy `.daily-dev/bin/dd-config`; `/dd-config` shows and changes them.
 - `~/.daily-dev/repo/` — Local clone or fork of the daily-dev repo (skill source for install/update)
