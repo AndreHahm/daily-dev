@@ -9,6 +9,8 @@ Run a non-interactive Claude Code CLI print-mode call from Codex. This is the Co
 
 ## Step 1: Choose Permission Scope
 
+Read the peer settings first: run `~/.daily-dev/bin/dd-config get peerReview.claude.model peerReview.claude.effort`, using `peerReview.claude.model` (default unset) and `peerReview.claude.effort` (default unset). Add `--model <model>` to every `claude` command in this skill when the model is set, and `--effort <effort>` when the effort is set; unset values leave Claude Code's own configuration in charge. A model or effort named in this run's request wins. If the command is missing, add neither flag; if it exits 1, add neither and say that Daily-Dev needs updating; on exit 2, stop and report its error. If Claude Code rejects a value, say so and run the command once without it. (`claude --help` in Claude Code 2.1.325 lists `--model` and `--effort` with low, medium, high, xhigh, and max; checked 2026-12-15.)
+
 Default to read-only review:
 
 ```bash

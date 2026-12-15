@@ -35,9 +35,11 @@ Once scope is determined, glob for files in the selected scope. Exclude generate
 
 ## Step 2: Launch Analysis Agents
 
+Before spawning any sub-agent, read the sub-agent settings: run `~/.daily-dev/bin/dd-config get subagents.codex.model subagents.codex.effort`, using `subagents.codex.model` (default unset) and `subagents.codex.effort` (default unset). Every `spawn_agent` call in this skill passes the model as `model` and the effort as `reasoning_effort` when each is set; leave out an unset one, so the sub-agent inherits the parent's. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If Codex rejects the configured model or effort, retry that call once without them and say so.
+
 Determine the agent count first: 8 dimension agents, plus 1 gap agent when Step 1 found a baseline (9 total).
 
-Spawn all Codex sub-agents below in parallel with `spawn_agent` (inherited model defaults), then collect their reports with `wait_agent`. State the count before spawning. If the count exceeds the configured `agents.max_threads`, spawn up to the cap, wait for agents to finish, and spawn the rest as slots free up.
+Spawn all Codex sub-agents below in parallel with `spawn_agent` (with the sub-agent settings), then collect their reports with `wait_agent`. State the count before spawning. If the count exceeds the configured `agents.max_threads`, spawn up to the cap, wait for agents to finish, and spawn the rest as slots free up.
 
 If you are a sub-agent, do not spawn agents: under Codex's default `agents.max_depth` of 1, a sub-agent cannot spawn its own. Instead, read both reference files below and work through the 8 dimensions yourself, one at a time, using the same manifest and exploration briefs, then the gap analysis when a baseline exists. Keep each dimension's findings separate for Step 3.
 

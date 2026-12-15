@@ -53,6 +53,8 @@ If a known-good state exists (e.g., "this worked yesterday"), consider `git bise
 
 ## Step 3: Hypothesize
 
+Before spawning any sub-agent, read the settings: run `~/.daily-dev/bin/dd-config get subagents.codex.model subagents.codex.effort peerReview.mode oracleEscalation`, using `subagents.codex.model` (default unset) and `subagents.codex.effort` (default unset). Every `spawn_agent` call in this skill passes the model as `model` and the effort as `reasoning_effort` when each is set; leave out an unset one, so the sub-agent inherits the parent's. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If Codex rejects the configured model or effort, retry that call once without them and say so. When `peerReview.mode` (default `auto`) is `off`, skip the Claude consultation branch below, unless this run's request asks for it, and say so in the report. When `oracleEscalation` (default `ask`) is `off`, skip the oracle offer when the investigation stalls, and report the stalled investigation instead.
+
 First list the beliefs your understanding rests on (for example, "the config loads before this runs" or "the caller never passes null") and mark each verified or assumed. Check an assumed belief before building a hypothesis on it; many refuted hypotheses were tested against a wrong assumption.
 
 Generate 2-4 hypotheses ranked by likelihood. Each hypothesis must be **falsifiable** — specify what evidence would confirm or refute it. The confirming evidence must be something not yet examined, such as another code path or scenario; a condition that only restates the hypothesis cannot fail.
@@ -73,7 +75,7 @@ For complex problems with 3+ hypotheses and a non-obvious root cause, spawn para
 
 **Skip** when 1-2 hypotheses are obvious (e.g., stack trace points directly to the bug).
 
-Launch all investigation branches with `spawn_agent` / `wait_agent` using inherited model defaults. Expect one branch per hypothesis plus one Claude consultation branch.
+Launch all investigation branches with `spawn_agent` / `wait_agent` with the sub-agent settings. Expect one branch per hypothesis, plus one Claude consultation branch unless settings skip it.
 
 - **Hypothesis branch (one per hypothesis):** Each receives the hypothesis, relevant file paths, what evidence to look for, and instructions to report **confirmed** / **refuted** / **inconclusive** with evidence. Budget: max 5 tool calls per branch.
 - **Claude consultation branch:** Run `$dd-consult-claude` with a focused prompt describing the problem, reproduction, and files examined. The external perspective can dig into patterns the hypothesis-driven branches miss. Run the `$dd-evaluate-findings` skill on its output after the consultation returns.
@@ -121,7 +123,7 @@ After 2 failed hypothesis cycles, first diagnose why the hypotheses failed, and 
 - **It works locally but fails elsewhere (CI, another machine):** compare the environments before the code.
 - **A fix worked although its prediction was wrong:** only the symptom was fixed; the cause is still open.
 
-Then offer escalation to `$dd-consult-oracle` via `request_user_input`:
+Then, unless `oracleEscalation` (read in Step 3) is `off`, offer escalation to `$dd-consult-oracle` via `request_user_input`; when it is `off`, output the summary below without the question and report `Escalation: off by settings`:
 
 ```
 Investigation stalled after [N] hypothesis cycles.
@@ -159,7 +161,7 @@ Hypotheses tested:
 1. [hypothesis] — [confirmed/refuted/inconclusive] — [evidence]
 2. [hypothesis] — [confirmed/refuted/inconclusive] — [evidence]
 
-Escalation: [none | oracle]
+Escalation: [none | oracle | off by settings]
 ```
 
 Mark the root cause "confirmed" only when the reproduction from Step 1 failed on the exact symptom and the causal chain has no gap: every step names its file:line, and no step reads like "somehow X leads to Y". Otherwise it is "likely" or "unresolved". A likely root cause still counts as identified: give its suggested fix as for a confirmed one, and say what would confirm it. Before concluding, search for other code that makes the same mistake (the same construct or the same wrong assumption) so the fix can cover every site; when three or more sites share it, suggest a structural fix, such as one shared helper or a type that cannot hold the bad state.

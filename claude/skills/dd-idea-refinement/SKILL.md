@@ -58,6 +58,8 @@ Move on once the target user and success criteria are defined.
 
 ## Step 3: Diverge on Variations
 
+Before launching any subagent, read the subagent settings: run `~/.daily-dev/bin/dd-config get subagents.claude.model subagents.claude.effort`, using `subagents.claude.model` (default `opus`) and `subagents.claude.effort` (default unset). Every Agent call in this skill passes that model as `model`, or omits `model` when the value is `inherit`, and passes the effort as `effort` when one is set. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If the host rejects the configured model, retry that call once without `model` and say so.
+
 Generate 5-8 meaningfully different variations of the idea. Draw on whichever lenses fit, rather than running every one mechanically:
 
 - **Inversion**: what if we did the opposite?
@@ -71,7 +73,7 @@ For more lenses (SCAMPER, jobs to be done, first principles, constraint-based id
 
 Give each variation a short name, two or three sentences on how it works, the bet it makes (the one thing that must be true for it to succeed), what already does this job today (the current workaround, an existing tool, or a feature in the codebase), and its basis: a line you read this run, quoted with `path:line`; named prior art; or the argument written out. A summary is not a quote. Drop a variation with no basis. Ground variations in the existing codebase when there is one. Favor a few considered variations over a long shallow list.
 
-Before presenting them, make one Agent tool call (`model: "opus"`, no `subagent_type`), instructing the subagent to read `references/idea-verifier.md` from this skill's directory. Pass only the problem statement, the grounding from Step 2, the repository root path when there is one, and the variations with their bases and what already does each one's job, not the reasoning that produced them. The subagent works read-only and returns the verdict table the reference describes, with sound, weak, or refuted for each variation. You may overrule a verdict, but say so and why. Drop refuted variations, and mark weak ones as weak when presenting them. When the subagent cannot run or fails, check the bases yourself and say that the check was not independent.
+Before presenting them, make one Agent tool call (the subagent `model` and `effort` from the settings, no `subagent_type`), instructing the subagent to read `references/idea-verifier.md` from this skill's directory. Pass only the problem statement, the grounding from Step 2, the repository root path when there is one, and the variations with their bases and what already does each one's job, not the reasoning that produced them. The subagent works read-only and returns the verdict table the reference describes, with sound, weak, or refuted for each variation. You may overrule a verdict, but say so and why. Drop refuted variations, and mark weak ones as weak when presenting them. When the subagent cannot run or fails, check the bases yourself and say that the check was not independent.
 
 Output the variations as text. Then use `AskUserQuestion` with `multiSelect` to ask which variations resonate. Offer the strongest variations as options, at most 4, listing first the ones you recommend, labeled "(Recommended)". The auto-appended "Other" lets the user name any of the remaining variations. Treat pushback and added context as input to Step 4.
 

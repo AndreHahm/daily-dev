@@ -51,7 +51,9 @@ Stage all changes made in this step before continuing.
 
 ## Step 6: Run `$dd-smoke-test` Skill
 
-Run the `$dd-smoke-test` skill to produce the smoke test plan. Delegate test execution to a Codex sub-agent with inherited model defaults. Pass the plan and the diff command (`git diff --cached`) into the sub-agent's context.
+Before spawning any sub-agent, read the settings: run `~/.daily-dev/bin/dd-config get subagents.codex.model subagents.codex.effort`, using `subagents.codex.model` (default unset) and `subagents.codex.effort` (default unset). Every `spawn_agent` call in this skill passes the model as `model` and the effort as `reasoning_effort` when each is set; leave out an unset one, so the sub-agent inherits the parent's. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If Codex rejects the configured model or effort, retry that call once without them and say so.
+
+Run the `$dd-smoke-test` skill to produce the smoke test plan. Delegate test execution to a Codex sub-agent with the sub-agent settings. Pass the plan and the diff command (`git diff --cached`) into the sub-agent's context.
 
 If any test fails, fix the issues and stage the fixes.
 
@@ -68,7 +70,9 @@ The iteration number below refers to the `$dd-polish-code` run currently executi
 
 **Iterations 1 and 2, if changes were made but you believe re-running is unnecessary**, use `request_user_input` to ask for skip permission. Do not skip silently.
 
-**Iteration 3 or later, if Steps 5-6 of this run made changes**, the hard cap is reached. This replaces the classification gate above for iteration 3 and every iteration after it. Output a summary of what is still changing and whether it is structural or in-place. Then use `request_user_input` to offer three options: continue for another iteration, stop here and accept the current state, or escalate to `$dd-consult-oracle` for a different perspective on the remaining issues.
+Before the hard cap below, read the oracle setting: run `~/.daily-dev/bin/dd-config get oracleEscalation`, using `oracleEscalation` (default `ask`). When it is `off`, leave out the oracle option. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
+
+**Iteration 3 or later, if Steps 5-6 of this run made changes**, the hard cap is reached. This replaces the classification gate above for iteration 3 and every iteration after it. Output a summary of what is still changing and whether it is structural or in-place. Then use `request_user_input` to offer these options: continue for another iteration, stop here and accept the current state, or, unless `oracleEscalation` is `off`, escalate to `$dd-consult-oracle` for a different perspective on the remaining issues.
 
 The re-invocation is a full, fresh run of this skill. Every step (1-7) executes with its own task tracking and skill invocations. "Scoped to modified files" only affects the diff command passed to `$dd-review-code`. It does not affect which steps run or whether skills are invoked.
 
@@ -76,6 +80,6 @@ Then update or check the active plan and proceed to any remaining task.
 
 ## Rules
 
-- Every step must run in every iteration. `$dd-review-code` runs a full review across parallel internal reviewers plus peer review. `$dd-evaluate-findings` is a judgment gate that must run before `$dd-apply-findings`.
+- Every step must run in every iteration. `$dd-review-code` runs a full review across parallel internal reviewers plus peer review, unless settings turn peer review off. `$dd-evaluate-findings` is a judgment gate that must run before `$dd-apply-findings`.
 - Each step must invoke its designated skill by reading and following that installed skill's instructions, not by substituting inline reasoning.
 - Re-invocations from Step 7 are full runs with fresh task tracking and complete skill invocations.

@@ -92,7 +92,9 @@ The iteration number below refers to the `/dd-refine-plan` run currently executi
 
 **Iterations 1 and 2, if changes were made but you believe re-running is unnecessary**, use `AskUserQuestion` to ask for skip permission. Do not skip silently.
 
-**Iteration 3 or later, if Step 4 of this run made changes**, the hard cap is reached. This replaces the classification gate above for iteration 3 and every iteration after it. Output a summary of what is still changing and whether it is structural or prose-only. Then use `AskUserQuestion` to offer three options: continue for another iteration, stop here and accept the artifact as-is, or escalate to `/dd-consult-oracle` for a different perspective on the remaining issues.
+Before the hard cap below, read the oracle setting: run `~/.daily-dev/bin/dd-config get oracleEscalation`, using `oracleEscalation` (default `ask`). When it is `off`, leave out the oracle option. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
+
+**Iteration 3 or later, if Step 4 of this run made changes**, the hard cap is reached. This replaces the classification gate above for iteration 3 and every iteration after it. Output a summary of what is still changing and whether it is structural or prose-only. Then use `AskUserQuestion` to offer these options: continue for another iteration, stop here and accept the artifact as-is, or, unless `oracleEscalation` is `off`, escalate to `/dd-consult-oracle` for a different perspective on the remaining issues.
 
 The re-invocation is a full, fresh run of this skill. Every step (1-5) executes with its own task tracking and skill invocations.
 

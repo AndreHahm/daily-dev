@@ -52,6 +52,8 @@ If multiple candidates exist, pick the most recently modified.
 
 ## Step 2: Run Reviews in Parallel
 
+Before spawning any sub-agent, read the settings: run `~/.daily-dev/bin/dd-config get subagents.codex.model subagents.codex.effort peerReview.mode`, using `subagents.codex.model` (default unset) and `subagents.codex.effort` (default unset). Every `spawn_agent` call in this skill passes the model as `model` and the effort as `reasoning_effort` when each is set; leave out an unset one, so the sub-agent inherits the parent's. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If Codex rejects the configured model or effort, retry that call once without them and say so. When `peerReview.mode` (default `auto`) is `off`, skip the peer review as when the request asks to skip it, unless this run's request asks for a peer review, and say in the output that settings turned it off.
+
 Read the reference file for the resolved type:
 
 - **Plan** — [references/plan-review.md](references/plan-review.md)
@@ -60,7 +62,7 @@ Read the reference file for the resolved type:
 
 Skip peer review when the caller asked (e.g., "without peer review", "no peer", "internal only"). For shells, the internal review focuses on structural wiring and skips the project context read.
 
-Run the review branches independently. Launch them with `spawn_agent` / `wait_agent` using inherited model defaults. That is two branches when peer review is active (one internal + one peer), or one branch when peer review is skipped.
+Run the review branches independently. Launch them with `spawn_agent` / `wait_agent` with the sub-agent settings. That is two branches when peer review is active (one internal + one peer), or one branch when peer review is skipped.
 
 - **Internal branch:** Read the artifact text, the reference file content, project context (`AGENTS.md` and relevant codebase files), then apply criteria and return findings in the output format below.
 - **Peer review branch (unless skipping):** Run the `$dd-peer-review` skill with a request describing: (a) the artifact under review; (b) the criteria live in `~/.agents/skills/dd-review-plan/references/<type>-review.md` for the resolved type from Step 1 — the peer reviewer should read that file directly and use its priority scale; (c) the Overall Verdict should use the `Readiness: <ready | needs revision>` label. The branch prompt must also state explicitly that the sub-agent's final message must contain the verbatim findings text `$dd-peer-review` produced.

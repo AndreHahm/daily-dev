@@ -35,9 +35,11 @@ Once scope is determined, glob for files in the selected scope. Exclude generate
 
 ## Step 2: Launch Analysis Agents
 
+Before launching any subagent, read the subagent settings: run `~/.daily-dev/bin/dd-config get subagents.claude.model subagents.claude.effort`, using `subagents.claude.model` (default `opus`) and `subagents.claude.effort` (default unset). Every Agent call in this skill passes that model as `model`, or omits `model` when the value is `inherit`, and passes the effort as `effort` when one is set. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If the host rejects the configured model, retry that call once without `model` and say so.
+
 Determine the agent count first: 8 dimension agents, plus 1 gap agent when Step 1 found a baseline (9 total).
 
-Use the Agent tool to launch all agents below in a single assistant message so they run concurrently. Each Agent call uses `model: "opus"` and does not set `run_in_background`. State the count before emitting the calls.
+Use the Agent tool to launch all agents below in a single assistant message so they run concurrently. Each Agent call uses the subagent `model` and `effort` from the settings and does not set `run_in_background`. State the count before emitting the calls.
 
 **Dimension agents (8).** Each prompt includes the file manifest, the dimension name and exploration brief from the table below, any focus areas, and an instruction to read the absolute path of [references/dimension-analyst.md](references/dimension-analyst.md) in this skill's directory for quadrant definitions, evidence rules, and output format before exploring. Agents explore adaptively: deeper where complexity warrants it, high-level where things are straightforward.
 

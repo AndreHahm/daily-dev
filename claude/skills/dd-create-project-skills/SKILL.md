@@ -35,9 +35,11 @@ Output a short text summary of detected stack, top-level layout, chosen target d
 
 ## Step 2: Extract Patterns in Parallel
 
+Before launching any subagent, read the subagent settings: run `~/.daily-dev/bin/dd-config get subagents.claude.model subagents.claude.effort`, using `subagents.claude.model` (default `opus`) and `subagents.claude.effort` (default unset). Every Agent call in this skill passes that model as `model`, or omits `model` when the value is `inherit`, and passes the effort as `effort` when one is set. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If the host rejects the configured model, retry that call once without `model` and say so.
+
 Read [references/pattern-extractor.md](references/pattern-extractor.md) to see the full taxonomy of pattern categories. Decide which categories apply to the detected stack (e.g., drop "Styling and UI" for a backend service, drop "State management" for a static-analysis tool).
 
-Use the Agent tool to launch all extraction agents below in a single assistant message so they run concurrently. Each Agent call uses `model: "opus"` and does not set `run_in_background`. Launch one Agent per applicable category and state the total count explicitly when emitting the calls. Each agent's prompt must:
+Use the Agent tool to launch all extraction agents below in a single assistant message so they run concurrently. Each Agent call uses the subagent `model` and `effort` from the settings and does not set `run_in_background`. Launch one Agent per applicable category and state the total count explicitly when emitting the calls. Each agent's prompt must:
 
 - Name its assigned category
 - Include the stack summary and directory map from Step 1

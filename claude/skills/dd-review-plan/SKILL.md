@@ -52,6 +52,8 @@ If multiple candidates exist, pick the most recently modified.
 
 ## Step 2: Run Reviews in Parallel
 
+Before launching any subagent, read the settings: run `~/.daily-dev/bin/dd-config get subagents.claude.model subagents.claude.effort peerReview.mode`, using `subagents.claude.model` (default `opus`) and `subagents.claude.effort` (default unset). Every Agent call in this skill passes that model as `model`, or omits `model` when the value is `inherit`, and passes the effort as `effort` when one is set. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If the host rejects the configured model, retry that call once without `model` and say so. When `peerReview.mode` (default `auto`) is `off`, skip the peer review as when the request asks to skip it, unless this run's request asks for a peer review, and say in the output that settings turned it off.
+
 Read the reference file for the resolved type:
 
 - **Plan** — [references/plan-review.md](references/plan-review.md)
@@ -60,7 +62,7 @@ Read the reference file for the resolved type:
 
 Skip peer review when the caller asked (e.g., "without peer review", "no peer", "internal only"). For shells, the internal review focuses on structural wiring and skips the project context read.
 
-Use the Agent tool to launch all agents below in a single assistant message so they run concurrently. Each Agent call uses `model: "opus"` and does not set `run_in_background`. That is two Agent tool calls when peer review is active (one internal + one peer), or one Agent tool call when peer review is skipped.
+Use the Agent tool to launch all agents below in a single assistant message so they run concurrently. Each Agent call uses the subagent `model` and `effort` from the settings and does not set `run_in_background`. That is two Agent tool calls when peer review is active (one internal + one peer), or one Agent tool call when peer review is skipped.
 
 - **Internal Agent:** Pass the artifact text and the reference file's content; the subagent reads project context (CLAUDE.md, relevant codebase files) before applying criteria, then returns findings in the output format below.
 - **Peer review Agent (unless skipping):** Launch an Agent tool call whose prompt instructs the subagent to invoke `/dd-peer-review` via the Skill tool with a request describing: (a) the artifact under review; (b) the criteria live in `~/.claude/skills/dd-review-plan/references/<type>-review.md` for the resolved type from Step 1 — the reviewer should read that file directly and use its priority scale; (c) the Overall Verdict should use the `Readiness: <ready | needs revision>` label. The prompt must also state explicitly that the subagent's final assistant message must contain the verbatim findings text `/dd-peer-review` produced.

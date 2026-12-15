@@ -32,7 +32,8 @@ Checks:
      default, every key the skill passes to ~/.daily-dev/bin/dd-config get
      states such a default, the skill runs that command, and the key's
      x-usedBy lists exactly the skills that name it. Both editions of a skill
-     name the same keys, apart from the subagents.<edition> keys.
+     name the same keys, apart from the subagents.<edition> keys, and no
+     SKILL.md hard-codes model: "opus" in place of that setting.
 """
 
 import json
@@ -251,7 +252,12 @@ def check_invocation_and_size():
 
 SETTING_REF = re.compile(r"`([a-z][A-Za-z]*(?:\.[A-Za-z]+)*)`\s+\(default:?\s+(?:`([^`]*)`|(unset))\)")
 RESOLVER_GET = re.compile(r"~/\.daily-dev/bin/dd-config get ([^`\n&|;>]+)")
-EDITION_KEYS = re.compile(r"^subagents\.(claude|codex)\.")
+# Keys only one edition reads: its own subagents, and the peer it calls (Codex for Claude, Claude for Codex).
+EDITION_KEYS = {"subagents.claude.": "claude", "subagents.codex.": "codex", "peerReview.codex.": "claude", "peerReview.claude.": "codex"}
+
+
+def key_edition(key):
+    return next((ed for prefix, ed in EDITION_KEYS.items() if key.startswith(prefix)), None)
 
 
 def schema_leaves():
@@ -305,9 +311,12 @@ def check_settings():
                         got = None if unset else value
                         if got != want:
                             problem(f"{rel}: `{key}` states default {got or 'unset'}, the schema has {want or 'unset'}")
-                        if EDITION_KEYS.match(key) and not key.startswith(f"subagents.{ed}."):
+                        if key_edition(key) not in (None, ed):
                             problem(f"{rel}: `{key}` belongs to the other edition")
                         keys.add(key)
+            body = read(os.path.join(base, "SKILL.md"))
+            if 'model: "opus"' in body:
+                problem(f"{base}/SKILL.md: hard-codes model: \"opus\"; read subagents.{ed}.model instead")
             if keys and not calls and s != "dd-config":
                 problem(f"{base}: names settings but never runs ~/.daily-dev/bin/dd-config get")
             for rel, k in sorted(asked):
@@ -326,8 +335,10 @@ def check_settings():
     for (ed, s), keys in named.items():
         if ed != "claude" or ("codex", s) not in named:
             continue
-        shared = {k for k in keys if not EDITION_KEYS.match(k)}
-        other = {k for k in named[("codex", s)] if not EDITION_KEYS.match(k)}
+        def comparable(ks):  # subagents.<edition>.* pairs across editions; peer keys have no sibling
+            return {re.sub(r"^subagents\.(claude|codex)\.", "subagents.<edition>.", k) for k in ks if not k.startswith("peerReview.")}
+        shared = comparable(keys)
+        other = comparable(named[("codex", s)])
         for k in sorted(shared ^ other):
             problem(f"{s}: only one edition names setting `{k}`")
 

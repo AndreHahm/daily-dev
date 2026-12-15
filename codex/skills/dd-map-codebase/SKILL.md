@@ -33,6 +33,8 @@ Build a file manifest grouped by top-level source directory. This manifest is sh
 
 ## Step 2: Launch Inspection Agents
 
+Before spawning any sub-agent, read the sub-agent settings: run `~/.daily-dev/bin/dd-config get subagents.codex.model subagents.codex.effort`, using `subagents.codex.model` (default unset) and `subagents.codex.effort` (default unset). Every `spawn_agent` call in this skill passes the model as `model` and the effort as `reasoning_effort` when each is set; leave out an unset one, so the sub-agent inherits the parent's. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If Codex rejects the configured model or effort, retry that call once without them and say so.
+
 Spawn the 7 Codex sub-agents below in parallel with `spawn_agent`, then collect their reports with `wait_agent`. Each sub-agent receives the scoped file manifest and its exploration brief.
 
 If you are a sub-agent, do not spawn agents: under Codex's default `agents.max_depth` of 1, a sub-agent cannot spawn its own. Instead, work through the 7 dimensions below yourself, one at a time, using the same manifest and exploration briefs, and keep each dimension's findings separate for Step 3.
