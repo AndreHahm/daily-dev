@@ -117,8 +117,8 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "defaultAction": {"type": "string", "enum": ["ask", "pr", "push", "commit"], "default": "ask", "x-usedBy": [], "description": "What dd-ship does without asking: open a PR, push, or only commit. ask keeps the question."},
-        "versionBump": {"type": "string", "enum": ["ask", "never"], "default": "ask", "x-usedBy": [], "description": "never skips the version-bump question."}
+        "defaultAction": {"type": "string", "enum": ["ask", "pr", "push", "commit"], "default": "ask", "x-usedBy": ["dd-ship"], "description": "What dd-ship does without asking: open a PR, push, or only commit. ask keeps the question."},
+        "versionBump": {"type": "string", "enum": ["ask", "never"], "default": "ask", "x-usedBy": ["dd-ship"], "description": "never skips the version-bump question."}
       }
     },
     "branches": {
@@ -126,8 +126,8 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "pattern": {"type": ["string", "null"], "pattern": "\\{slug\\}", "default": null, "x-usedBy": [], "description": "Branch-name pattern with {slug} and optionally {type}, for example feat/{slug} or {type}/{slug}. Unset: names follow the repository's recent branches."},
-        "confirmName": {"type": "boolean", "default": true, "x-usedBy": [], "description": "false uses the suggested branch name without asking."}
+        "pattern": {"type": ["string", "null"], "pattern": "\\{slug\\}", "default": null, "x-usedBy": ["dd-ship", "dd-split-and-ship"], "description": "Branch-name pattern with {slug} and optionally {type}, for example feat/{slug} or {type}/{slug}. Unset: names follow the repository's recent branches."},
+        "confirmName": {"type": "boolean", "default": true, "x-usedBy": ["dd-ship", "dd-split-and-ship"], "description": "false uses the suggested branch name without asking."}
       }
     },
     "resolveFindings": {
@@ -135,8 +135,8 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "path": {"type": "string", "enum": ["ask", "direct", "plan"], "default": "ask", "x-usedBy": [], "description": "direct applies findings at once, plan drafts a plan first, ask keeps the question."},
-        "autoFinalize": {"type": "boolean", "default": true, "x-usedBy": [], "description": "false stops after applying findings on the direct path, before finalizing."}
+        "path": {"type": "string", "enum": ["ask", "direct", "plan"], "default": "ask", "x-usedBy": ["dd-resolve-findings"], "description": "direct applies findings at once, plan drafts a plan first, ask keeps the question."},
+        "autoFinalize": {"type": "boolean", "default": true, "x-usedBy": ["dd-resolve-findings"], "description": "false stops after applying findings on the direct path, before finalizing."}
       }
     },
     "watchPr": {
@@ -144,11 +144,11 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "duration": {"type": "string", "pattern": "^[1-9][0-9]*(m|h)$", "default": "2h", "x-usedBy": [], "description": "How long a watch runs when no duration is given, as minutes (90m) or hours (2h)."},
-        "quietSeconds": {"type": "integer", "minimum": 0, "default": 300, "x-usedBy": [], "description": "How long the PR must be quiet before it can look ready."},
-        "reviewerGraceSeconds": {"type": "integer", "minimum": 0, "default": 900, "x-usedBy": [], "description": "How long to wait while a review looks to be on its way."},
-        "fixCi": {"type": "string", "enum": ["ask", "leave"], "default": "ask", "x-usedBy": [], "description": "ask offers to fix a real CI failure; leave records it for the user without offering."},
-        "autoUpdateDescription": {"type": "boolean", "default": true, "x-usedBy": [], "description": "false stops the watch from updating the PR description when the PR looks ready."}
+        "duration": {"type": "string", "pattern": "^[1-9][0-9]*(m|h)$", "default": "2h", "x-usedBy": ["dd-watch-pr"], "description": "How long a watch runs when no duration is given, as minutes (90m) or hours (2h)."},
+        "quietSeconds": {"type": "integer", "minimum": 0, "default": 300, "x-usedBy": ["dd-watch-pr"], "description": "How long the PR must be quiet before it can look ready."},
+        "reviewerGraceSeconds": {"type": "integer", "minimum": 0, "default": 900, "x-usedBy": ["dd-watch-pr"], "description": "How long to wait while a review looks to be on its way."},
+        "fixCi": {"type": "string", "enum": ["ask", "leave"], "default": "ask", "x-usedBy": ["dd-watch-pr"], "description": "ask offers to fix a real CI failure; leave records it for the user without offering."},
+        "autoUpdateDescription": {"type": "boolean", "default": true, "x-usedBy": ["dd-watch-pr"], "description": "false stops the watch from updating the PR description when the PR looks ready."}
       }
     },
     "implement": {
@@ -156,7 +156,7 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "preview": {"type": "string", "enum": ["on", "ask", "off"], "default": "on", "x-usedBy": [], "description": "Whether dd-implement runs a preview for UI changes: on runs it, ask asks first, off skips it."}
+        "preview": {"type": "string", "enum": ["on", "ask", "off"], "default": "on", "x-usedBy": ["dd-implement"], "description": "Whether dd-implement runs a preview for UI changes: on runs it, ask asks first, off skips it."}
       }
     },
     "refinePlan": {
@@ -164,7 +164,7 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "maxAutoIterations": {"type": "integer", "minimum": 1, "default": 2, "x-usedBy": [], "description": "Refinement rounds before dd-refine-plan asks whether to continue."}
+        "maxAutoIterations": {"type": "integer", "minimum": 1, "default": 2, "x-usedBy": ["dd-refine-plan"], "description": "Automatic re-runs after the first run before dd-refine-plan asks whether to continue."}
       }
     },
     "polishCode": {
@@ -172,7 +172,7 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "maxAutoIterations": {"type": "integer", "minimum": 1, "default": 3, "x-usedBy": [], "description": "Polish rounds before dd-polish-code asks whether to continue."}
+        "maxAutoIterations": {"type": "integer", "minimum": 1, "default": 2, "x-usedBy": ["dd-polish-code"], "description": "Automatic re-runs after the first run before dd-polish-code asks whether to continue."}
       }
     },
     "audit": {
@@ -180,7 +180,7 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "createThreatModel": {"type": "string", "enum": ["ask", "always", "never"], "default": "ask", "x-usedBy": [], "description": "What dd-audit does when the project has no threat model."}
+        "createThreatModel": {"type": "string", "enum": ["ask", "always", "never"], "default": "ask", "x-usedBy": ["dd-audit"], "description": "What dd-audit does when the project has no threat model."}
       }
     },
     "projectSkills": {
@@ -188,7 +188,7 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "dir": {"type": ["string", "null"], "default": null, "x-usedBy": [], "description": "Repository-relative folder for project skills, such as .claude/skills. Unset: skills ask or look in the usual places."}
+        "dir": {"type": ["string", "null"], "default": null, "x-usedBy": ["dd-create-project-skills", "dd-self-improve"], "description": "Repository-relative folder for project skills, such as .claude/skills. Unset: skills ask or look in the usual places."}
       }
     },
     "selfImprove": {
@@ -196,17 +196,17 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "contributeUpstream": {"type": "string", "enum": ["ask", "never"], "default": "ask", "x-usedBy": [], "description": "never skips the offer to contribute a Daily-Dev skill change upstream."}
+        "contributeUpstream": {"type": "string", "enum": ["ask", "never"], "default": "ask", "x-usedBy": ["dd-self-improve"], "description": "never skips the offer to contribute a Daily-Dev skill change upstream."}
       }
     },
-    "aiReviewers": {"type": ["array", "null"], "items": {"type": "string", "pattern": "^[A-Za-z0-9-]+(\\[bot\\])?$"}, "default": null, "x-usedBy": [], "description": "GitHub logins of AI review bots. Unset: skills recognize them by their own judgment."},
+    "aiReviewers": {"type": ["array", "null"], "items": {"type": "string", "pattern": "^[A-Za-z0-9-]+(\\[bot\\])?$"}, "default": null, "x-usedBy": ["dd-resolve-pr-comments"], "description": "GitHub logins of AI review bots. Unset: skills recognize them by their own judgment."},
     "commit": {
       "type": "object",
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "subjectMaxLength": {"type": "integer", "minimum": 20, "default": 100, "x-usedBy": [], "description": "Longest commit subject, in characters."},
-        "body": {"type": "string", "enum": ["none", "allowed", "required"], "default": "none", "x-usedBy": [], "description": "Whether commit messages carry a body."}
+        "subjectMaxLength": {"type": "integer", "minimum": 20, "default": 100, "x-usedBy": ["dd-commit-rules"], "description": "Longest commit subject, in characters."},
+        "body": {"type": "string", "enum": ["none", "allowed", "required"], "default": "none", "x-usedBy": ["dd-commit-rules"], "description": "Whether commit messages carry a body."}
       }
     },
     "artifactRoot": {"type": "string", "default": ".daily-dev", "x-layers": ["team"], "x-failClosed": true, "x-usedBy": [], "description": "Repository-relative folder for durable artifacts (plans, specs, handoffs, reports). Only .daily-dev.json can set it. It must stay inside the repository, not be the repository root, and not be under .git. An unusable value stops the skill instead of falling back."}

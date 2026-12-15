@@ -16,10 +16,12 @@ At the start, use `update_plan` to track each step:
 
 ## Step 1: Choose Path
 
-Present a summary of accepted findings (Apply verdict): count by complexity (mechanical fixes vs. architectural or design changes). Then use `request_user_input` to let the user choose:
+Read the settings first: run `~/.daily-dev/bin/dd-config get resolveFindings.path resolveFindings.autoFinalize`, using `resolveFindings.path` (default `ask`) and `resolveFindings.autoFinalize` (default `true`). If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When `resolveFindings.path` is `direct` or `plan`, take that path without asking and say in one line that settings chose it. The direct path uses `resolveFindings.autoFinalize`.
+
+Present a summary of accepted findings (Apply verdict): count by complexity (mechanical fixes vs. architectural or design changes). Then, unless settings chose the path, use `request_user_input` to let the user choose:
 
 - **Plan** — Run `$dd-planning` with the findings as the task
-- **Direct** — Load `$dd-code-style`, run `$dd-apply-findings`, then run `$dd-finalize`
+- **Direct** — Load `$dd-code-style`, run `$dd-apply-findings`, then run `$dd-finalize` unless settings turn that off
 
 Suggest Plan when findings include complex or architectural changes. Suggest Direct when all findings are mechanical fixes.
 
