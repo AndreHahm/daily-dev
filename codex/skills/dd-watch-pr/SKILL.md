@@ -34,6 +34,7 @@ The fields the steps below use:
 - `state` (`OPEN`, `MERGED`, `CLOSED`), `isDraft`, `headSha`, `headRef`, `mergeStateStatus`, `reviewDecision`
 - `failingChecks` (each with `name`, `workflow`, `state`, `url`) and `checksTerminal` (no check still pending)
 - `runsAwaitingApproval`: workflow runs on this head that wait for a maintainer's approval (each with `name`, `url`, `runId`). Such a run has created no check yet, so the check list alone can look finished while CI has not run. It is `null` when the runs could not be read, which means unknown, not clear.
+- `runsFailedToStart`: workflow runs on this head that ended in `startup_failure` (each with `name`, `url`, `runId`, `path`, `event`, `causedByPr`). Such a run created no jobs, so no check shows it. `causedByPr` is true when the PR changes the run's workflow file (or, when GitHub could not name the file, any workflow file), false when it does not or the run used the default branch's copy of the workflow (events such as `pull_request_target`, `workflow_run`, `issue_comment`, `schedule`), and `null` when the PR's files could not be read in full. When the workflow runs could not be read, both this field and `runsAwaitingApproval` are `null`.
 - `newFeedback`: reviews with a body or a change request, PR comments, and unresolved threads whose last comment is new, all from someone other than `viewer` and later than `--since`
 - `unresolvedThreads`, each with `lastAuthor` and `lastAt`
 - `reviewersNotOnHead` (reviewers whose latest review is on an earlier commit), `eyesReactions` (who other than `viewer` put 👀 on the PR description), and `eyesPending` (the reactors who produced nothing for this head: no review on it, no comment or thread reply after its commit, and no check suite of their app on it)
@@ -50,7 +51,7 @@ Keep the watch's state in `.daily-dev/watch-pr/<N>.json`, so that it survives a 
 {"repo": "<owner>/<repo>", "pr": 0, "mode": "fix", "startedAt": "<utc>", "deadline": 0, "startHead": "<sha>", "feedbackCheckedAt": null, "pass": 0, "reruns": {"<head-sha>": ["<check name>"]}, "left": {"<head-sha>": ["<check name>"]}, "blockers": [], "events": []}
 ```
 
-`mode` is `fix` or `watch-only` (Step 1). `left` holds failing checks the user chose to leave. `blockers` lists what only the user can clear, each with what they have to do. `events` is a short log for the report: one line per thing the watch did or found. Update the file with `apply_patch` whenever a value changes.
+`mode` is `fix` or `watch-only` (Step 1). `left` holds failing checks the user chose to leave, each by its name, and runs that failed to start, each by its `path`, which no check name can match. `blockers` lists what only the user can clear, each with what they have to do. `events` is a short log for the report: one line per thing the watch did or found. Update the file with `apply_patch` whenever a value changes.
 
 ## Step 1: Resolve the PR
 
@@ -84,6 +85,7 @@ Otherwise, sort every entry in `failingChecks` that is not in `left` for this he
 - **Repository setting or permission:** GitHub refused an action because of how the repository or token is configured, for example "Auto merge is not allowed for this repository". No code change fixes it, and changing the setting is outside this watch. Add it to `blockers`, naming the setting and where it is changed. Once the user says it is fixed, rerun only that job: find its `databaseId` with `gh run view <run-id> --json jobs --jq '.jobs[] | {name, databaseId}' -R <owner>/<repo>` (the job number in the URL is a different ID), then run `gh run rerun --job <databaseId> -R <owner>/<repo>`. Never push an empty commit to retrigger a check.
 - **Review bot:** a failing check owned by a code-review or security-review app rather than a build or test job. Its findings are review feedback, which Step 3 handles when they arrive as comments. Never rerun it as a workflow, and never read its failure as approval.
 - **Waiting for approval:** a workflow that needs a maintainer's approval to run, as fork PRs often do. Never approve it yourself. Add it to `blockers`. Each entry in `runsAwaitingApproval` is one of these too, even though no check shows it.
+- **Failed to start:** each entry in `runsFailedToStart` whose `path` is not in `left` for this head. With `causedByPr` true or `null`, the workflow file on this head is the likely cause, so it is a real failure. Such a run has no log: `gh run view` says only that a workflow file issue is likely, and the exact error shows on the run page at `url`. Its evidence is the `path`, the `url`, and the PR's change to that workflow file (`git diff <baseRef>...<headSha> -- <path>`, after `git fetch`). With `causedByPr` false, the cause lies outside the PR, such as a broken workflow on the default branch, a repository setting, or a GitHub outage, so no fix belongs in this PR and it does not hold up readiness. Record it in `events` once; the report names it.
 - **Real failure:** a build, test, lint, or type check failing because of the code. Steps 5 to 7 handle these, all real failures in one round. In `watch-only` mode, add them to `left` and `blockers` instead.
 
 Pending checks are not failures: Step 8 waits for them.
@@ -92,13 +94,13 @@ Pending checks are not failures: Step 8 waits for them.
 
 Skip this step when Step 4 found no real failure to fix.
 
-Run the `$dd-investigate` skill with the failing checks' names and log tails. It finds the root cause without fixing it.
+Run the `$dd-investigate` skill with the failing checks' names and log tails, and for each run that failed to start, the evidence Step 4 names in place of a log. It finds the root cause without fixing it.
 
 ## Step 6: Fix the Failure
 
 Skip this step when Step 5 did not run.
 
-Show the root cause and the fix you propose, then use `request_user_input` with **Fix and push** (Recommended) and **Leave it**. On **Leave it**, add the checks to `left` for this head and skip Step 7.
+Show the root cause and the fix you propose, then use `request_user_input` with **Fix and push** (Recommended) and **Leave it**. On **Leave it**, add the checks (by name) and the runs that failed to start (by `path`) to `left` for this head and skip Step 7.
 
 Before changing anything, make sure the local branch matches the PR head: run `git fetch`, then compare `git rev-parse HEAD` with `headSha`. If the local branch is only behind, run `git merge --ff-only @{u}`. If it is ahead or has diverged, the next push would also publish commits the PR does not have yet, so add that to `blockers` and skip Step 7.
 
@@ -119,6 +121,7 @@ Use the newest snapshot; take a fresh one if this pass pushed or reran anything.
 - `mergeStateStatus` is `CLEAN`; or `BEHIND`, which GitHub reports only when the base requires up-to-date branches, so leave that update to whoever merges, since an update now restarts CI for nothing; or `UNSTABLE` with every failing check in `left`.
 - `checksTerminal` is true, and every failing check is in `left`.
 - `runsAwaitingApproval` is an empty list. While it lists a run, that workflow has not run on this head, because it waits for approval. The one exception is `null`: then the most the PR can be is "cautiously ready", saying that runs waiting for approval could not be checked.
+- Every entry in `runsFailedToStart` whose `causedByPr` is true or `null` has its `path` in `left`. Entries whose `causedByPr` is false do not count against readiness. When the field is `null`, the exception above covers it too.
 - `newFeedback` is empty, and `reviewDecision` is not `CHANGES_REQUESTED`.
 - Every unresolved thread has `viewer` as `lastAuthor`, or a `lastAt` no later than `feedbackCheckedAt` (a feedback pass saw it and left it open; name it in the report).
 - `isDraft` is false.
@@ -143,12 +146,12 @@ Open with one status line, then recap the watch so that the user could decide wh
 
 - `✅ Looks merge-ready — <evidence>. Your call to merge.` For `BEHIND`, add "Update the branch when you merge."
 - `🟡 Cautiously looks ready — <reviewer> has produced nothing for the latest commit after <minutes> quiet minutes. Your call to merge.`
-- `🟡 Cautiously looks ready — workflow runs waiting for approval could not be checked (<error or missing access>). Your call to merge.`
+- `🟡 Cautiously looks ready — workflow runs (waiting for approval, failed to start) could not be checked (<error or missing access>). Your call to merge.`
 - `🎉 Merged`, `🚫 Closed`, `⛔ Blocked — <what the user has to do>`, or `⏱️ Out of time — <what is still open>`.
 
 Never write "safe to merge".
 
-Build the recap from the PR's own record (commits since `startHead`, resolved threads, check runs) plus `events` and `blockers`, not from memory, since a long watch outlives the context that saw its early passes. Cover what the feedback was about and how it settled, grouped by theme with counts; what CI broke and how each failure was fixed, rerun, or left; `git diff --shortstat <startHead>..<headSha>` when the watch pushed; how long it ran; and every blocker with what the user has to do. Name every call made differently from what a reviewer asked, and every thread left open. If the watch changed nothing, say so in one line. When it stopped early, end with how to resume: run `$dd-watch-pr <N>` again.
+Build the recap from the PR's own record (commits since `startHead`, resolved threads, check runs) plus `events` and `blockers`, not from memory, since a long watch outlives the context that saw its early passes. Cover what the feedback was about and how it settled, grouped by theme with counts; what CI broke and how each failure was fixed, rerun, or left; `git diff --shortstat <startHead>..<headSha>` when the watch pushed; how long it ran; and every blocker with what the user has to do. Name every call made differently from what a reviewer asked, every thread left open, and every run in `runsFailedToStart` that the PR did not cause, since no check shows it. If the watch changed nothing, say so in one line. When it stopped early, end with how to resume: run `$dd-watch-pr <N>` again.
 
 Delete `.daily-dev/watch-pr/<N>.json` when the PR is merged or closed. Otherwise keep it so a resumed watch keeps `feedbackCheckedAt` and `left`.
 

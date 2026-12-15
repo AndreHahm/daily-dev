@@ -27,6 +27,9 @@ PR_FIELDS = (
 )
 FAILING = {"FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "ERROR", "STALE"}
 PASSING = {"SUCCESS", "NEUTRAL", "SKIPPED"}
+# Events whose runs use the default branch's copy of the workflow file, per GitHub's
+# "Events that trigger workflows" (GITHUB_REF is the default branch), checked 2026-12-15.
+DEFAULT_BRANCH_EVENTS = {"pull_request_target", "workflow_run", "issue_comment", "schedule"}
 
 THREADS_QUERY = """
 query($owner: String!, $repo: String!, $pr: Int!, $after: String) {
@@ -120,11 +123,8 @@ def fetch_threads(owner, repo, number):
         after = page["pageInfo"]["endCursor"]
 
 
-def runs_awaiting_approval(repo, head):
-    """Newest run of each workflow on this head that waits for a maintainer's approval.
-
-    Such a run has created no check yet, so the check list alone can look finished.
-    Returns None when the runs cannot be read, which is unknown rather than clear."""
+def newest_runs(repo, head):
+    """Newest workflow run on this head per workflow and triggering event, or None when unreadable."""
     try:
         pages = gh(["api", "--paginate", "--slurp", f"repos/{repo}/actions/runs?head_sha={head}&per_page=100"])
     except GhError:
@@ -135,11 +135,61 @@ def runs_awaiting_approval(repo, head):
         key = (run.get("workflow_id"), run.get("event"))
         if key not in newest or (run.get("created_at") or "") >= (newest[key].get("created_at") or ""):
             newest[key] = run
+    return list(newest.values())
+
+
+def run_entry(run):
+    return {"name": run.get("name"), "url": run.get("html_url"), "runId": run.get("id")}
+
+
+def runs_awaiting_approval(runs):
+    """Runs that wait for a maintainer's approval. Such a run has created no check yet,
+    so the check list alone can look finished. None (runs unreadable) means unknown, not clear."""
+    if runs is None:
+        return None
     return sorted(
-        ({"name": r.get("name"), "url": r.get("html_url"), "runId": r.get("id")}
-         for r in newest.values()
+        (run_entry(r) for r in runs
          if r.get("conclusion") == "action_required" or r.get("status") in ("action_required", "waiting")),
         key=lambda r: r["name"] or "")
+
+
+def changed_files(repo, number):
+    """Files the PR changes, or None when they cannot be read in full."""
+    try:
+        pages = gh(["api", "--paginate", "--slurp", f"repos/{repo}/pulls/{number}/files?per_page=100"])
+        files = [f["filename"] for page in pages for f in page]
+    except (GhError, KeyError, TypeError, ValueError):
+        return None
+    # The endpoint lists at most 3000 files, so a list that long may be missing the workflow file.
+    if len(files) >= 3000 or not all(isinstance(f, str) for f in files):
+        return None
+    return set(files)
+
+
+def runs_failed_to_start(repo, number, runs):
+    """Runs that ended in startup_failure, each marked with whether the PR caused it.
+
+    Such a run created no jobs, so no check shows it. The PR caused it when it changes the
+    run's workflow file, or, when GitHub could not name the file, any workflow file. A run
+    for an event in DEFAULT_BRANCH_EVENTS uses the default branch's copy of the workflow,
+    so the PR never causes it. causedByPr is None when the PR's files could not be read."""
+    failed = [r for r in runs or [] if r.get("conclusion") == "startup_failure"]
+    changed = None
+    if any(r.get("event") not in DEFAULT_BRANCH_EVENTS for r in failed):
+        changed = changed_files(repo, number)
+    result = []
+    for r in failed:
+        path = r.get("path") or ""
+        if r.get("event") in DEFAULT_BRANCH_EVENTS:
+            caused = False
+        elif changed is None:
+            caused = None
+        elif path.startswith(".github/workflows/"):
+            caused = path in changed
+        else:
+            caused = any(f.startswith(".github/workflows/") for f in changed)
+        result.append({**run_entry(r), "path": path, "event": r.get("event"), "causedByPr": caused})
+    return sorted(result, key=lambda r: r["name"] or r["path"])
 
 
 def snapshot(repo, number, since):
@@ -232,7 +282,9 @@ def snapshot(repo, number, since):
     last_activity = max(activity) if activity else None
     now = datetime.now(timezone.utc)
     eyes = sorted({login(r.get("user")) for r in reactions if r.get("content") == "EYES"} - {"", viewer})
-    awaiting = runs_awaiting_approval(repo, head)
+    runs = newest_runs(repo, head)
+    awaiting = runs_awaiting_approval(runs)
+    failed_to_start = None if runs is None else runs_failed_to_start(repo, number, runs)
     reviews = sorted(latest_review.values(), key=lambda r: r["author"])
 
     result = {
@@ -257,6 +309,7 @@ def snapshot(repo, number, since):
         # A reaction shows a reviewer started, not that it is still working; these produced nothing for this head.
         "eyesPending": [e for e in eyes if e not in produced],
         "runsAwaitingApproval": awaiting,
+        "runsFailedToStart": failed_to_start,
         "newFeedback": sorted(new_feedback, key=lambda f: f["at"] or ""),
         "lastActivityAt": last_activity.isoformat() if last_activity else None,
         "quietSeconds": int((now - last_activity).total_seconds()) if last_activity else None,
@@ -276,6 +329,7 @@ def fingerprint(snap, comment_keys):
         "comments": sorted((a or "", t or "") for a, t in comment_keys),
         "eyes": snap["eyesReactions"],
         "awaiting": None if snap["runsAwaitingApproval"] is None else [r["runId"] for r in snap["runsAwaitingApproval"]],
+        "failedToStart": None if snap["runsFailedToStart"] is None else [(r["runId"], r["causedByPr"]) for r in snap["runsFailedToStart"]],
     }
     return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()[:16]
 
