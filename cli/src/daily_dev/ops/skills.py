@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 
+from daily_dev.core import files
 from daily_dev.core.result import Action
 from daily_dev.ops import record
 from daily_dev.ops.base import Context, _differs, copy_tree
@@ -41,6 +42,8 @@ def plan(ctx: Context) -> None:
             ws.warnings.append(f"kept your customized copy: {dest}")
             continue
         if link:
+            if root is not None:
+                files.write_target(dest, root, ws.home)  # refuse a linked folder on the way to the root
             if dest.exists():
                 ws.remove(dest)
             ws.change(dest, "", Action.changed if dest.exists() else Action.added, str(source))

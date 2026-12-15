@@ -135,3 +135,15 @@ def test_skipping_presets_records_none_as_enabled(home, clone, install):
     assert rec["secretProtection"]["enabled"] is False and rec["secretProtection"]["presets"] == []
     code, again = install(*args, answers=ANSWERS)
     assert again["changes"] == [], "a later --yes keeps the skip"
+
+
+def test_link_mode_refuses_a_linked_skills_folder(home, clone, install, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    root = make_repo(home / "team")
+    (root / ".claude").symlink_to(outside)
+    save(home / ".daily-dev/config.json", {"repoMode": "source"})
+    answers = {**CLAUDE_REPO, "claude.skillMode": "link"}
+    code, out = install("--edition", "claude", "--scope", "repository", "--root", str(root), "--yes", answers=answers)
+    assert code == 3 and "symbolic link" in out["problems"][0]["message"]
+    assert list(outside.iterdir()) == []
