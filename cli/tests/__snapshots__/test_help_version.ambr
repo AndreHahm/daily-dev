@@ -1,0 +1,61 @@
+# serializer version: 1
+# name: test_help_of_a_command
+  '''
+                                                                                  
+   Usage: daily-dev version [OPTIONS]                                             
+                                                                                  
+   Show the version of daily-dev.                                                 
+                                                                                  
+  ╭─ Options ────────────────────────────────────────────────────────────────────╮
+  │ --json        <bool>  Print one JSON object instead of text.                 │
+  │ --help        <bool>  Show this message and exit.                            │
+  ╰──────────────────────────────────────────────────────────────────────────────╯
+  
+  '''
+# ---
+# name: test_no_arguments_shows_help
+  '''
+                                                                                  
+   Usage: daily-dev [OPTIONS] COMMAND [ARGS]...                                   
+                                                                                  
+   Install, update, configure, check, repair, and uninstall Daily-Dev.            
+                                                                                  
+  ╭─ Options ────────────────────────────────────────────────────────────────────╮
+  │ --version             -V      <bool>  Show the version and exit.             │
+  │ --install-completion          <bool>  Install completion for the current     │
+  │                                       shell.                                 │
+  │ --show-completion             <bool>  Show completion for the current shell, │
+  │                                       to copy it or customize the            │
+  │                                       installation.                          │
+  │ --help                        <bool>  Show this message and exit.            │
+  ╰──────────────────────────────────────────────────────────────────────────────╯
+  ╭─ Commands ───────────────────────────────────────────────────────────────────╮
+  │ help     Show the help of daily-dev or of one of its commands.               │
+  │ version  Show the version of daily-dev.                                      │
+  ╰──────────────────────────────────────────────────────────────────────────────╯
+  
+  '''
+# ---
+# name: test_root_help
+  '''
+                                                                                  
+   Usage: daily-dev [OPTIONS] COMMAND [ARGS]...                                   
+                                                                                  
+   Install, update, configure, check, repair, and uninstall Daily-Dev.            
+                                                                                  
+  ╭─ Options ────────────────────────────────────────────────────────────────────╮
+  │ --version             -V      <bool>  Show the version and exit.             │
+  │ --install-completion          <bool>  Install completion for the current     │
+  │                                       shell.                                 │
+  │ --show-completion             <bool>  Show completion for the current shell, │
+  │                                       to copy it or customize the            │
+  │                                       installation.                          │
+  │ --help                        <bool>  Show this message and exit.            │
+  ╰──────────────────────────────────────────────────────────────────────────────╯
+  ╭─ Commands ───────────────────────────────────────────────────────────────────╮
+  │ help     Show the help of daily-dev or of one of its commands.               │
+  │ version  Show the version of daily-dev.                                      │
+  ╰──────────────────────────────────────────────────────────────────────────────╯
+  
+  '''
+# ---

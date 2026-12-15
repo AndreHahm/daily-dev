@@ -23,3 +23,21 @@ jobs:
         run: scripts/test-dd-config.py
       - name: Shellcheck
         run: shellcheck claude/hooks/*.sh codex/hooks/*.sh scripts/*.sh claude/skills/*/scripts/*.sh codex/skills/*/scripts/*.sh
+
+  cli:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v4
+      # setup-uv publishes only immutable full-version tags. With this working directory it installs the uv
+      # version that cli/pyproject.toml pins in [tool.uv] required-version.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          working-directory: cli
+      - run: uv sync --locked
+      - run: uv run ruff check --output-format github
+      - run: uv run ruff format --check
+      - run: uv run ty check --output-format github
+      - run: uv run pytest --cov
