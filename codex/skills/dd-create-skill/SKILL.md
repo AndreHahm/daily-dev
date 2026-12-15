@@ -83,7 +83,9 @@ Read [references/best-practices.md](references/best-practices.md) for writing st
 
 ## Step 5: Review the Skill
 
-After writing all files, spawn a Codex sub-agent (inherited model defaults) to review the skill. The reviewer should read [references/skill-reviewer.md](references/skill-reviewer.md) for review guidelines, read all skill files, and produce a review report following the format in the guidelines.
+Before spawning any sub-agent, read the sub-agent settings: run `~/.daily-dev/bin/dd-config get subagents.codex.model subagents.codex.effort`, using `subagents.codex.model` (default unset) and `subagents.codex.effort` (default unset). Every `spawn_agent` call in this skill passes the model as `model` and the effort as `reasoning_effort` when each is set; leave out an unset one, so the sub-agent inherits the parent's. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If Codex rejects the configured model or effort, retry that call once without them and say so.
+
+After writing all files, spawn a Codex sub-agent (with the sub-agent settings) to review the skill. The reviewer should read [references/skill-reviewer.md](references/skill-reviewer.md) for review guidelines, read all skill files, and produce a review report following the format in the guidelines.
 
 - **For new skills**, frame the review as open-ended: propose improvements, convention checks, writing quality.
 - **For modified skills** (simplification, restructuring, bug fix), frame the review as regression-focused: check whether the change broke anything. Tell the reviewer not to propose new features.

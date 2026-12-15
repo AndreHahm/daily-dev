@@ -17,8 +17,8 @@
           "patternProperties": {"^(//|\\$)": {}},
           "additionalProperties": false,
           "properties": {
-            "model": {"type": "string", "pattern": "^[A-Za-z0-9._:/\\[\\]-]+$", "default": "opus", "x-usedBy": [], "description": "Model for the generic subagents Claude-edition skills launch: an alias such as opus, sonnet, or fable, a full model ID, or inherit for the session's own model."},
-            "effort": {"type": ["string", "null"], "enum": ["low", "medium", "high", "xhigh", "max", null], "default": null, "x-usedBy": [], "description": "Reasoning effort for those subagents. Unset keeps the harness default."}
+            "model": {"type": "string", "default": "opus", "x-usedBy": ["dd-assess-adoption", "dd-audit", "dd-create-project-skills", "dd-create-skill", "dd-evaluate-findings", "dd-find-dead-code", "dd-idea-refinement", "dd-interpret-feedback", "dd-investigate", "dd-map-codebase", "dd-onboard", "dd-polish-code", "dd-retro", "dd-review-code", "dd-review-plan", "dd-simplify-code", "dd-simplify-docs", "dd-suggest-features", "dd-survey-patterns", "dd-swot-analysis"], "description": "Model for the generic subagents Claude-edition skills launch: one of the Agent tool's model aliases, or inherit for the session's own model. (The Agent tool's model parameter takes only these aliases in Claude Code 2.1.325, checked 2026-12-15.)", "enum": ["opus", "sonnet", "haiku", "fable", "inherit"]},
+            "effort": {"type": ["string", "null"], "enum": ["low", "medium", "high", "xhigh", "max", null], "default": null, "x-usedBy": ["dd-assess-adoption", "dd-audit", "dd-create-project-skills", "dd-create-skill", "dd-evaluate-findings", "dd-find-dead-code", "dd-idea-refinement", "dd-interpret-feedback", "dd-investigate", "dd-map-codebase", "dd-onboard", "dd-polish-code", "dd-retro", "dd-review-code", "dd-review-plan", "dd-simplify-code", "dd-simplify-docs", "dd-suggest-features", "dd-survey-patterns", "dd-swot-analysis"], "description": "Reasoning effort for those subagents. Unset keeps the harness default."}
           }
         },
         "codex": {
@@ -26,8 +26,8 @@
           "patternProperties": {"^(//|\\$)": {}},
           "additionalProperties": false,
           "properties": {
-            "model": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9._:/\\[\\]-]+$", "default": null, "x-usedBy": [], "description": "Model for the sub-agents Codex-edition skills spawn. Unset inherits the Codex model defaults."},
-            "effort": {"type": ["string", "null"], "enum": ["low", "medium", "high", "xhigh", null], "default": null, "x-usedBy": [], "description": "Reasoning effort for those sub-agents. Unset inherits the Codex default."}
+            "model": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9._:/\\[\\]-]+$", "default": null, "x-usedBy": ["dd-assess-adoption", "dd-audit", "dd-create-project-skills", "dd-create-skill", "dd-evaluate-findings", "dd-find-dead-code", "dd-idea-refinement", "dd-interpret-feedback", "dd-investigate", "dd-map-codebase", "dd-onboard", "dd-polish-code", "dd-retro", "dd-review-code", "dd-review-plan", "dd-simplify-code", "dd-simplify-docs", "dd-suggest-features", "dd-survey-patterns", "dd-swot-analysis"], "description": "Model for the sub-agents Codex-edition skills spawn. Unset inherits the Codex model defaults."},
+            "effort": {"type": ["string", "null"], "enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", null], "default": null, "x-usedBy": ["dd-assess-adoption", "dd-audit", "dd-create-project-skills", "dd-create-skill", "dd-evaluate-findings", "dd-find-dead-code", "dd-idea-refinement", "dd-interpret-feedback", "dd-investigate", "dd-map-codebase", "dd-onboard", "dd-polish-code", "dd-retro", "dd-review-code", "dd-review-plan", "dd-simplify-code", "dd-simplify-docs", "dd-suggest-features", "dd-survey-patterns", "dd-swot-analysis"], "description": "Reasoning effort for those sub-agents. Each model accepts its own subset of these; unset inherits the parent's effort. (Codex's ReasoningEffort values in openai/codex codex-rs/protocol/src/openai_models.rs at ad43b59f, checked 2026-12-15.)"}
           }
         }
       }
@@ -37,12 +37,28 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "mode": {"type": "string", "enum": ["auto", "off"], "default": "auto", "x-usedBy": [], "description": "auto lets skills send review content (diffs, plans) to the other edition's model for a second opinion; off skips that step, and the skill reports that config disabled it."},
-        "model": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9._:/\\[\\]-]+$", "default": null, "x-usedBy": [], "description": "Model the peer runs on. It must belong to the peer's family. Unset keeps the peer CLI's own default."},
-        "effort": {"type": ["string", "null"], "enum": ["low", "medium", "high", "xhigh", "max", null], "default": null, "x-usedBy": [], "description": "Reasoning effort for the peer. Unset keeps the peer CLI's own default."}
+        "mode": {"type": "string", "enum": ["auto", "off"], "default": "auto", "x-usedBy": ["dd-audit", "dd-check-daily-dev", "dd-interpret-feedback", "dd-investigate", "dd-review-code", "dd-review-plan"], "description": "auto lets skills send review content (diffs, plans) to the other edition's model for a second opinion; off skips that step, and the skill reports that config disabled it."},
+        "codex": {
+          "type": "object",
+          "patternProperties": {"^(//|\\$)": {}},
+          "additionalProperties": false,
+          "properties": {
+            "model": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9._:/\\[\\]-]+$", "default": null, "x-usedBy": ["dd-codex-exec", "dd-codex-review", "dd-consult-codex"], "description": "Model Codex runs on when it is the peer (the Claude edition's peer). Unset keeps Codex's own configured model."},
+            "effort": {"type": ["string", "null"], "enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", null], "default": null, "x-usedBy": ["dd-codex-exec", "dd-codex-review", "dd-consult-codex"], "description": "Reasoning effort for Codex as the peer, passed as model_reasoning_effort. Each model accepts its own subset. Unset keeps Codex's own configured effort. (Codex's ReasoningEffort values in openai/codex codex-rs/protocol/src/openai_models.rs at ad43b59f, checked 2026-12-15.)"}
+          }
+        },
+        "claude": {
+          "type": "object",
+          "patternProperties": {"^(//|\\$)": {}},
+          "additionalProperties": false,
+          "properties": {
+            "model": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9._:/\\[\\]-]+$", "default": null, "x-usedBy": ["dd-claude-print"], "description": "Model Claude Code runs on when it is the peer (the Codex edition's peer): an alias such as opus or a full model ID. Unset keeps Claude Code's own default."},
+            "effort": {"type": ["string", "null"], "enum": ["low", "medium", "high", "xhigh", "max", null], "default": null, "x-usedBy": ["dd-claude-print"], "description": "Effort level for Claude Code as the peer. Unset keeps Claude Code's own default."}
+          }
+        }
       }
     },
-    "oracleEscalation": {"type": "string", "enum": ["ask", "off"], "default": "ask", "x-usedBy": [], "description": "ask offers to consult the oracle when a skill is stuck; off never offers it."},
+    "oracleEscalation": {"type": "string", "enum": ["ask", "off"], "default": "ask", "x-usedBy": ["dd-investigate", "dd-polish-code", "dd-refine-plan"], "description": "ask offers to consult the oracle when a skill is stuck; off never offers it."},
     "commands": {
       "type": "object",
       "patternProperties": {"^(//|\\$)": {}},
@@ -62,10 +78,38 @@
       "additionalProperties": false,
       "properties": {
         "format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for every report skill that has no setting of its own. Unset: each report keeps its own default."},
-        "audit": {"type": "object", "patternProperties": {"^(//|\\$)": {}}, "additionalProperties": false, "properties": {"format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}}},
-        "onboard": {"type": "object", "patternProperties": {"^(//|\\$)": {}}, "additionalProperties": false, "properties": {"format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}}},
-        "mapCodebase": {"type": "object", "patternProperties": {"^(//|\\$)": {}}, "additionalProperties": false, "properties": {"format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}}},
-        "swotAnalysis": {"type": "object", "patternProperties": {"^(//|\\$)": {}}, "additionalProperties": false, "properties": {"format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}}}
+        "audit": {
+          "type": "object",
+          "patternProperties": {"^(//|\\$)": {}},
+          "additionalProperties": false,
+          "properties": {
+            "format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}
+          }
+        },
+        "onboard": {
+          "type": "object",
+          "patternProperties": {"^(//|\\$)": {}},
+          "additionalProperties": false,
+          "properties": {
+            "format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}
+          }
+        },
+        "mapCodebase": {
+          "type": "object",
+          "patternProperties": {"^(//|\\$)": {}},
+          "additionalProperties": false,
+          "properties": {
+            "format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}
+          }
+        },
+        "swotAnalysis": {
+          "type": "object",
+          "patternProperties": {"^(//|\\$)": {}},
+          "additionalProperties": false,
+          "properties": {
+            "format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}
+          }
+        }
       }
     },
     "ship": {

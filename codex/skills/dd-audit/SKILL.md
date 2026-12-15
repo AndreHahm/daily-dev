@@ -35,18 +35,20 @@ Once scope is determined:
 
 ## Step 2: Threat Model
 
+Before spawning any sub-agent, read the settings: run `~/.daily-dev/bin/dd-config get subagents.codex.model subagents.codex.effort peerReview.mode`, using `subagents.codex.model` (default unset) and `subagents.codex.effort` (default unset). Every `spawn_agent` call in this skill passes the model as `model` and the effort as `reasoning_effort` when each is set; leave out an unset one, so the sub-agent inherits the parent's. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If Codex rejects the configured model or effort, retry that call once without them and say so. When `peerReview.mode` (default `auto`) is `off`, skip the `$dd-peer-review` row below, unless this run's request asks for a peer review, and say in the report that settings turned it off.
+
 Check if `.daily-dev/threat-model.md` exists. If it does, continue to Step 3.
 
 If missing, use `request_user_input` to ask whether to create one before proceeding. The security review benefits from threat model context, but creating one adds time.
 
-- **Yes** — launch a Codex sub-agent call (inherited model defaults) whose prompt instructs it to invoke the `$dd-create-threat-model` skill by reading and following the installed skill instructions. Wait for completion before continuing.
+- **Yes** — launch a Codex sub-agent call (with the sub-agent settings) whose prompt instructs it to invoke the `$dd-create-threat-model` skill by reading and following the installed skill instructions. Wait for completion before continuing.
 - **No** — continue without a threat model.
 
 ## Step 3: Launch All Analysis Agents
 
 Launch the analysis agents below in parallel. Each sub-agent's prompt instructs it to invoke its assigned skill by reading and following the installed skill instructions, with the partition's file list passed in for partitioned skills.
 
-Expect (6 partitioned rows × number of partitions, plus 5 project-wide rows) Codex sub-agent calls total. State the count explicitly before emitting the batch.
+Expect (6 partitioned rows × number of partitions, plus 5 project-wide rows) Codex sub-agent calls total, or 5 partitioned rows when settings skip the `$dd-peer-review` row. State the count explicitly before emitting the batch.
 
 ### Partitioned Skills
 
@@ -59,7 +61,7 @@ For each skill below, launch **one sub-agent per partition** with the partition'
 | `$dd-review-code` with `api-usage` (skip peer review) | File list |
 | `$dd-review-code` with `consistency` (skip peer review) | File list |
 | `$dd-review-code` with `simplicity` (skip peer review) | File list |
-| `$dd-peer-review` | File list |
+| `$dd-peer-review` (unless settings skip peer review) | File list |
 
 ### Project-Wide Skills
 

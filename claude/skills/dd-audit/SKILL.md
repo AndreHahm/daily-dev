@@ -35,18 +35,20 @@ Once scope is determined:
 
 ## Step 2: Threat Model
 
+Before launching any subagent, read the settings: run `~/.daily-dev/bin/dd-config get subagents.claude.model subagents.claude.effort peerReview.mode`, using `subagents.claude.model` (default `opus`) and `subagents.claude.effort` (default unset). Every Agent call in this skill passes that model as `model`, or omits `model` when the value is `inherit`, and passes the effort as `effort` when one is set. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If the host rejects the configured model, retry that call once without `model` and say so. When `peerReview.mode` (default `auto`) is `off`, skip the `/dd-peer-review` row below, unless this run's request asks for a peer review, and say in the report that settings turned it off.
+
 Check if `.daily-dev/threat-model.md` exists. If it does, continue to Step 3.
 
 If missing, use `AskUserQuestion` to ask whether to create one before proceeding. The security review benefits from threat model context, but creating one adds time.
 
-- **Yes** — launch an Agent tool call (`model: "opus"`, do not set `run_in_background`) whose prompt instructs it to invoke the `/dd-create-threat-model` skill via the Skill tool. Wait for completion before continuing.
+- **Yes** — launch an Agent tool call (the subagent `model` and `effort` from the settings, do not set `run_in_background`) whose prompt instructs it to invoke the `/dd-create-threat-model` skill via the Skill tool. Wait for completion before continuing.
 - **No** — continue without a threat model.
 
 ## Step 3: Launch All Analysis Agents
 
-Use the Agent tool to launch all analysis agents below in a single assistant message so they run concurrently. Each Agent call uses `model: "opus"` and does not set `run_in_background`. Each Agent's prompt instructs the subagent to invoke its assigned skill via the Skill tool, with the partition's file list passed in for partitioned skills.
+Use the Agent tool to launch all analysis agents below in a single assistant message so they run concurrently. Each Agent call uses the subagent `model` and `effort` from the settings and does not set `run_in_background`. Each Agent's prompt instructs the subagent to invoke its assigned skill via the Skill tool, with the partition's file list passed in for partitioned skills.
 
-Expect (6 partitioned rows × number of partitions, plus 5 project-wide rows) Agent tool calls total. State the count explicitly when emitting the calls.
+Expect (6 partitioned rows × number of partitions, plus 5 project-wide rows) Agent tool calls total, or 5 partitioned rows when settings skip the `/dd-peer-review` row. State the count explicitly when emitting the calls.
 
 ### Partitioned Skills
 
@@ -59,7 +61,7 @@ For each skill below, launch **one Agent per partition** with the partition's fi
 | `/dd-review-code` with `api-usage` (skip peer review) | File list |
 | `/dd-review-code` with `consistency` (skip peer review) | File list |
 | `/dd-review-code` with `simplicity` (skip peer review) | File list |
-| `/dd-peer-review` | File list |
+| `/dd-peer-review` (unless settings skip peer review) | File list |
 
 ### Project-Wide Skills
 

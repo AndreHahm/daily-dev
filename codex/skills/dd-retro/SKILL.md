@@ -60,9 +60,11 @@ If no session is left to read and the current session holds nothing before this 
 
 ## Step 3: Mine the Sessions
 
+Before spawning any sub-agent, read the sub-agent settings: run `~/.daily-dev/bin/dd-config get subagents.codex.model subagents.codex.effort`, using `subagents.codex.model` (default unset) and `subagents.codex.effort` (default unset). Every `spawn_agent` call in this skill passes the model as `model` and the effort as `reasoning_effort` when each is set; leave out an unset one, so the sub-agent inherits the parent's. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If Codex rejects the configured model or effort, retry that call once without them and say so.
+
 Mine the current session yourself by the instructions in `<skill-dir>/references/session-miner.md`.
 
-Split the skeletons into batches of at most about 1,500 lines each (`extract` reports each skeleton's line count), and spawn one Codex sub-agent (inherited model defaults) per batch, all in a single batch so they run in parallel. Tell each sub-agent:
+Split the skeletons into batches of at most about 1,500 lines each (`extract` reports each skeleton's line count), and spawn one Codex sub-agent (with the sub-agent settings) per batch, all in a single batch so they run in parallel. Tell each sub-agent:
 
 - to read `<skill-dir>/references/session-miner.md`, given as an absolute path, and follow it;
 - its batch's skeleton paths (paths only, never transcript text), the repository root, and the focus if the user named one;

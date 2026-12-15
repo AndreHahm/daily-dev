@@ -19,7 +19,7 @@ At the start, use `TaskCreate` to create a task for each step:
 
 Run each check read-only and record the result as **ok**, **problem** (with the evidence and the setup step that fixes it), or **skipped** (with the reason).
 
-1. **Prerequisites:** `git`, `jq`, and `gh` are on the `PATH`, and `gh auth status` succeeds. `codex` is on the `PATH` (recommended: peer review uses it).
+1. **Prerequisites:** `git`, `jq`, and `gh` are on the `PATH`, and `gh auth status` succeeds. `codex` is on the `PATH` (recommended: peer review uses it), unless `~/.daily-dev/bin/dd-config get peerReview.mode` reports `peerReview.mode` (default `auto`) as `off`; then it is not needed.
 2. **Local repo:** `~/.daily-dev/repo` is a git repository with the remote that `repoMode` in `~/.daily-dev/config.json` implies. Note how far `claude.lastUpdateHead` is behind the repo's `HEAD`.
 3. **Config:** `~/.daily-dev/config.json` parses with `jq`, and `claude.configVersion` equals the highest version in `~/.daily-dev/repo/claude/MIGRATION.md`. A lower version means migrations are pending.
 4. **Skills:** every skill folder in `~/.daily-dev/repo/claude/skills/`, minus `claude.excludeSkills`, exists in `~/.claude/skills/`. Count installed copies that differ from the repo (`diff -rq`), which are customized or outdated. List leftover folders whose names match a Daily-Dev skill without the `dd-` prefix, from before the skills were renamed.

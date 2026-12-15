@@ -52,7 +52,9 @@ If no CLI tool is installed, skip to Step 3. Do not ask the user to install anyt
 
 ## Step 3: Test-Only Analysis — Parallel Subagents (Core)
 
-This is the primary analysis. Launch one subagent per top-level source directory from Step 1 in a single assistant message so they run concurrently. State the count explicitly when emitting the calls.
+This is the primary analysis. Before spawning any sub-agent, read the sub-agent settings: run `~/.daily-dev/bin/dd-config get subagents.codex.model subagents.codex.effort`, using `subagents.codex.model` (default unset) and `subagents.codex.effort` (default unset). Every `spawn_agent` call in this skill passes the model as `model` and the effort as `reasoning_effort` when each is set; leave out an unset one, so the sub-agent inherits the parent's. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If Codex rejects the configured model or effort, retry that call once without them and say so.
+
+Launch one subagent per top-level source directory from Step 1 in a single assistant message so they run concurrently. State the count explicitly when emitting the calls.
 
 ### Subagent Strategy
 

@@ -83,12 +83,14 @@ Read [references/best-practices.md](references/best-practices.md) for writing st
 
 ## Step 5: Review the Skill
 
-After writing all files, make an Agent tool call (`model: "opus"`, do not set `run_in_background`) to launch a review subagent. The subagent should read [references/skill-reviewer.md](references/skill-reviewer.md) for review guidelines, read all skill files, and produce a review report following the format in the guidelines.
+Before launching any subagent, read the subagent settings: run `~/.daily-dev/bin/dd-config get subagents.claude.model subagents.claude.effort`, using `subagents.claude.model` (default `opus`) and `subagents.claude.effort` (default unset). Every Agent call in this skill passes that model as `model`, or omits `model` when the value is `inherit`, and passes the effort as `effort` when one is set. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If the host rejects the configured model, retry that call once without `model` and say so.
+
+After writing all files, make an Agent tool call (the subagent `model` and `effort` from the settings, do not set `run_in_background`) to launch a review subagent. The subagent should read [references/skill-reviewer.md](references/skill-reviewer.md) for review guidelines, read all skill files, and produce a review report following the format in the guidelines.
 
 - **For new skills**, frame the review as open-ended: propose improvements, convention checks, writing quality.
 - **For modified skills** (simplification, restructuring, bug fix), frame the review as regression-focused: check whether the change broke anything. Tell the reviewer not to propose new features.
 - **For same-session iteration** (re-reviewing a skill after applying findings from a previous review in the same session), treat as modified: the review is checking whether the fixes broke anything.
-- **For batch changes** (multiple skills created or modified in the same session), use the Agent tool to launch one review subagent per skill in a single assistant message so they run concurrently. Each Agent call uses `model: "opus"` and does not set `run_in_background`. State the total count explicitly when emitting the calls.
+- **For batch changes** (multiple skills created or modified in the same session), use the Agent tool to launch one review subagent per skill in a single assistant message so they run concurrently. Each Agent call uses the subagent `model` and `effort` from the settings and does not set `run_in_background`. State the total count explicitly when emitting the calls.
 
 ## Step 6: Run `/dd-evaluate-findings` Skill
 

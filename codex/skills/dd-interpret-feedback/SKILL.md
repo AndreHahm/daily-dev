@@ -19,7 +19,9 @@ For each item, collect whatever context is available: code snippets, diffs, surr
 
 ## Step 2: Run Two Interpretations in Parallel
 
-Run both interpretation branches independently. Launch them with `spawn_agent` / `wait_agent` using inherited model defaults.
+Before spawning any sub-agent, read the settings: run `~/.daily-dev/bin/dd-config get subagents.codex.model subagents.codex.effort peerReview.mode`, using `subagents.codex.model` (default unset) and `subagents.codex.effort` (default unset). Every `spawn_agent` call in this skill passes the model as `model` and the effort as `reasoning_effort` when each is set; leave out an unset one, so the sub-agent inherits the parent's. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If Codex rejects the configured model or effort, retry that call once without them and say so. When `peerReview.mode` (default `auto`) is `off`, skip the peer interpretation below, unless this run's request asks for it; reconcile the internal interpretation alone, and say that settings turned the peer off.
+
+When settings skip the peer, run only the internal branch and skip the peer subsection. Otherwise run both interpretation branches independently. Launch them with `spawn_agent` / `wait_agent` with the sub-agent settings.
 
 ### Internal Interpretation
 
@@ -49,7 +51,7 @@ The branch prompt must also state explicitly that the sub-agent's final message 
 
 ## Step 3: Reconciliation
 
-Merge the two interpretations for each feedback item:
+Merge the two interpretations for each feedback item. When settings skipped the peer, rate each item's confidence from the internal interpretation alone and say that only one interpretation ran.
 
 | Agreement | Action |
 |-----------|--------|

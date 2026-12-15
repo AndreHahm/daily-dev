@@ -19,7 +19,9 @@ For each item, collect whatever context is available: code snippets, diffs, surr
 
 ## Step 2: Run Two Interpretations in Parallel
 
-Use the Agent tool to launch both agents below in a single assistant message so they run concurrently. Each Agent call uses `model: "opus"` and does not set `run_in_background`. That is two Agent tool calls total.
+Before launching any subagent, read the settings: run `~/.daily-dev/bin/dd-config get subagents.claude.model subagents.claude.effort peerReview.mode`, using `subagents.claude.model` (default `opus`) and `subagents.claude.effort` (default unset). Every Agent call in this skill passes that model as `model`, or omits `model` when the value is `inherit`, and passes the effort as `effort` when one is set. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If the host rejects the configured model, retry that call once without `model` and say so. When `peerReview.mode` (default `auto`) is `off`, skip the peer interpretation below, unless this run's request asks for it; reconcile the internal interpretation alone, and say that settings turned the peer off.
+
+When settings skip the peer, launch only the internal agent and skip the peer subsection. Otherwise use the Agent tool to launch both agents below in a single assistant message so they run concurrently. Each Agent call uses the subagent `model` and `effort` from the settings and does not set `run_in_background`. That is two Agent tool calls total.
 
 ### Internal Interpretation
 
@@ -49,7 +51,7 @@ The prompt must also state explicitly that the subagent's final assistant messag
 
 ## Step 3: Reconciliation
 
-Merge the two interpretations for each feedback item:
+Merge the two interpretations for each feedback item. When settings skipped the peer, rate each item's confidence from the internal interpretation alone and say that only one interpretation ran.
 
 | Agreement | Action |
 |-----------|--------|

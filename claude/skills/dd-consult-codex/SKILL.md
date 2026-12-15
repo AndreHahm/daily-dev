@@ -13,6 +13,8 @@ Identify the 2-5 files most relevant to the problem. Formulate a clear, specific
 
 ## Step 2: Start Session
 
+Read the peer settings first: run `~/.daily-dev/bin/dd-config get peerReview.codex.model peerReview.codex.effort`, using `peerReview.codex.model` (default unset) and `peerReview.codex.effort` (default unset). Add `-c model="<model>"` to every `codex` command in this skill when the model is set, and `-c model_reasoning_effort="<effort>"` when the effort is set; unset values leave codex's own configuration in charge. A model or effort named in this run's request wins. If the command is missing, add neither flag; if it exits 1, add neither and say that Daily-Dev needs updating; on exit 2, stop and report its error. If codex rejects a value, say so and run the command once without it. (`codex exec`, `codex exec resume`, and `codex review` all take `-c` in codex-cli 0.173.0, and `model_reasoning_effort` is a key of Codex's config schema in openai/codex `codex-rs/core/config.schema.json`; both checked 2026-12-15.)
+
 Run `codex exec` with `-o` to capture the response cleanly. Default to `-s read-only` for safety. Use `-s workspace-write` when the consultation requires running code or reading files outside the workspace.
 
 **All `codex` Bash calls require `dangerouslyDisableSandbox: true`** (network access to OpenAI API). Use `.daily-dev/` as the temp directory — it is in the working directory (sandbox-writable), gitignored, and avoids `$TMPDIR` path mismatches between sandbox and non-sandbox mode.
