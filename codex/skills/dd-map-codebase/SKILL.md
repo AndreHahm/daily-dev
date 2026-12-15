@@ -5,7 +5,7 @@ description: "Deep architecture report that fans out parallel inspections across
 
 # Map Codebase
 
-Deep architecture report. Fans out parallel inspections across different aspects of the codebase, synthesizes their findings, and writes `.daily-dev/codebase-map.md` and `.daily-dev/codebase-map.html`. Analysis-only.
+Deep architecture report. Fans out parallel inspections across different aspects of the codebase, synthesizes their findings, and writes `.daily-dev/codebase-map.md` and, unless settings choose Markdown only, `.daily-dev/codebase-map.html`. Analysis-only.
 
 ## Task Tracking
 
@@ -111,6 +111,8 @@ After all dimension reports are complete (from sub-agents or the sequential fall
 ```
 
 ## Step 4: Generate HTML Report
+
+Read the report format first: run `~/.daily-dev/bin/dd-config get reports.mapCodebase.format reports.format`, using `reports.mapCodebase.format` (default unset) and `reports.format` (default unset). The first one set is the format; with neither set it is `both`. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When the format is `md`, say that settings skipped the HTML report, call `update_plan` with a step list that omits this step, and go straight to the continuation line at the end of this step, skipping the list below. Otherwise continue below.
 
 Convert the markdown report into a styled, interactive HTML page.
 

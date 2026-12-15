@@ -21,7 +21,7 @@ At the start, use `TaskCreate` to create a task for each step:
 
 ## Step 1: Define the Target
 
-Write `spec.yaml` with the user's metric and its direction, the command that measures it, the gates a change must pass (usually the tests), what may change and what must not, the constraints a kept change must respect, and the stop rules. The measurement command, the gates, and the tests are always immutable, since a change that edits them can win without improving anything.
+Read the project's commands from settings first: run `~/.daily-dev/bin/dd-config get commands.test`, using `commands.test` (default unset). When `commands.test` is set, include it among the gates unless the user names other gates instead. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. Write `spec.yaml` with the user's metric and its direction, the command that measures it, the gates a change must pass (usually the tests), what may change and what must not, the constraints a kept change must respect, and the stop rules. The measurement command, the gates, and the tests are always immutable, since a change that edits them can win without improving anything.
 
 When the metric needs judgment rather than a command (prompt quality, ranking relevance), say this skill does not cover it, mark the remaining tasks deleted with `TaskUpdate`, and end with the TaskList line at the end of Step 5.
 

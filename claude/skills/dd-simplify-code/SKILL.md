@@ -95,6 +95,8 @@ Delete a test only when its finding names a remaining test that asserts the same
 
 ## Step 4: Verify the Fixes
 
+When this step runs, read the project's commands from settings first: run `~/.daily-dev/bin/dd-config get commands.test commands.testSingle commands.lint`, using `commands.test` (default unset), `commands.testSingle` (default unset), and `commands.lint` (default unset). When this step runs, a set `commands.test` is the full suite, a set `commands.testSingle` runs the tests for one touched file with `{target}` replaced by that file, and a set `commands.lint` is the linter; run each as written in place of the one taken from the project. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
+
 Skip this step when Step 3 changed nothing. Otherwise run whichever of the project's typecheck, linter, and tests are configured, with the tests matched to what changed: the tests for the touched files when the fixes are local, the full suite when a fix touches shared code. Take the commands from the project instructions, package scripts, or build files, and name any check the project does not have.
 
 For a failure the fixes introduced, fix the cause or undo the edit responsible. Undo only your own edit and leave the user's uncommitted changes intact; never restore a file from git to do it. Never weaken or delete a test to get a check passing. Report failures that were already present before the fixes as pre-existing.

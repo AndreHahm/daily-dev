@@ -33,6 +33,8 @@ At the start, use `update_plan` to track each step:
 
 ## Step 1: Detect the Test Command
 
+Read the project's commands from settings first: run `~/.daily-dev/bin/dd-config get commands.test commands.testSingle`, using `commands.test` (default unset) and `commands.testSingle` (default unset). A set `commands.test` is the full-suite command, and a set `commands.testSingle` runs one test file or test, with `{target}` replaced by the test file or test name; run each as written. Find any that is unset as below. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
+
 Find how the project runs its tests. Check, in order: project instructions (`AGENTS.md`, `README`, contributing docs), task-runner and build files (`Makefile`, package manifests and their script entries, build-tool configs), and CI workflow files. Note both the full-suite command and how to run a single test file or test name.
 
 Run the full suite once to record the baseline. If tests already fail, note which ones so new failures can be told apart from pre-existing ones. If no test setup exists, use `request_user_input` to choose how to proceed: offer setting up the language's conventional test runner first, marked "(Recommended)", and stopping to let the user set it up.

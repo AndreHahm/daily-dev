@@ -106,6 +106,8 @@ If "Show details" selected, display full migration research, then ask again.
 
 ## Phase 5: Execute Upgrades
 
+Read the project's commands from settings first: run `~/.daily-dev/bin/dd-config get commands.test commands.build commands.lint`, using `commands.test` (default unset), `commands.build` (default unset), and `commands.lint` (default unset). Each one that is set is the command this skill runs for that purpose, as written, here and in Phase 7; work out the unset ones from the project's config files and scripts. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
+
 ### Cautious Strategy
 
 First upgrade minor and patch only using the package manager's semver-respecting update command, then run tests. If tests fail, stop before proceeding with major upgrades.
@@ -142,7 +144,7 @@ If configuration format changed, read current config, transform to new format, w
 
 ## Phase 7: Verification
 
-Run the project's test, build, and lint commands. Detect which commands are available from the project's config files and scripts. Use project-level task runners when present (`Makefile`, `Taskfile`, `justfile`, npm scripts, etc.).
+Run the project's test, build, and lint commands, using the ones the settings in Phase 5 set. Detect which commands are available from the project's config files and scripts. Use project-level task runners when present (`Makefile`, `Taskfile`, `justfile`, npm scripts, etc.).
 
 ### Report Results
 

@@ -5,7 +5,7 @@ description: "Project-wide health audit pipeline that fans out to all analysis s
 
 # Audit
 
-Project-wide health audit. Fans out to all analysis skills, evaluates findings, and writes `.daily-dev/audit.md` and `.daily-dev/audit.html`. Analysis-only — does not apply fixes.
+Project-wide health audit. Fans out to all analysis skills, evaluates findings, and writes `.daily-dev/audit.md` and, unless settings choose Markdown only, `.daily-dev/audit.html`. Analysis-only — does not apply fixes.
 
 ## Task Tracking
 
@@ -148,6 +148,8 @@ Write `.daily-dev/audit.md` using the template below. Populate the dashboard by 
 ```
 
 ## Step 6: Generate HTML Report
+
+Read the report format first: run `~/.daily-dev/bin/dd-config get reports.audit.format reports.format`, using `reports.audit.format` (default unset) and `reports.format` (default unset). The first one set is the format; with neither set it is `both`. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When the format is `md`, say that settings skipped the HTML report and mark this task deleted with `TaskUpdate`; the Markdown report is the result. Otherwise continue below.
 
 Convert the markdown report into a styled, interactive HTML page.
 

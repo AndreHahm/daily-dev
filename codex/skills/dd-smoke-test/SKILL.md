@@ -27,6 +27,8 @@ Always check for project-specific testing skills or MCP tools first. Use the fal
 
 ## Step 3: Plan Smoke Tests
 
+Read the project's commands from settings first: run `~/.daily-dev/bin/dd-config get commands.devServer commands.devServerPort`, using `commands.devServer` (default unset) and `commands.devServerPort` (default unset). A set `commands.devServer` is the command that starts the dev server, run as written, and a set `commands.devServerPort` is its port; the plan below and Step 4 use them, and work out any that is unset from the project. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
+
 Before drafting tests, check whether there is something to exercise:
 
 - **No user-visible change in the resolved scope** — look for an existing integration test target that covers the change and is not part of the default test suite (so it hasn't already run in this session). If one exists, run it via the Integration Test Path in Step 4. If nothing exists, report that there is no interactive surface to verify and no separate integration suite to fall back on, then stop.
@@ -60,7 +62,7 @@ If a project-specific testing skill or MCP tool was identified in Step 2, use th
 
 ### Web App Path
 
-Start the dev server unless one is already running that serves this working tree's current code: it runs from this checkout's directory and reloads on change, or it started after the change. Take the port from the project's dev script, framework config, or environment, or the framework's default. When another process holds the port, or the server would move to another port on its own, leave that process running and report blocked in Step 5, naming the process, or the port when its owner is not visible. Wait for the server to be ready. Use the `browser-use@openai-bundled` plugin to interact with the app.
+Start the dev server unless one is already running that serves this working tree's current code: it runs from this checkout's directory and reloads on change, or it started after the change. Use the dev-server settings from Step 3; for an unset port, take it from the project's dev script, framework config, or environment, or the framework's default. When another process holds the port, or the server would move to another port on its own, leave that process running and report blocked in Step 5, naming the process, or the port when its owner is not visible. Wait for the server to be ready. Use the `browser-use@openai-bundled` plugin to interact with the app.
 
 Core verification loop per test:
 

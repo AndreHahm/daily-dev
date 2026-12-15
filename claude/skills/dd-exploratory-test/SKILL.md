@@ -41,6 +41,8 @@ If a project-specific testing skill or MCP tool was identified in Step 2, use th
 
 ### Web App Path
 
+Read the project's commands from settings first: run `~/.daily-dev/bin/dd-config get commands.devServer commands.devServerPort`, using `commands.devServer` (default unset) and `commands.devServerPort` (default unset). A set `commands.devServer` is the command that starts the dev server, run as written, and a set `commands.devServerPort` is its port; work out any that is unset from the project as usual. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
+
 Start the dev server if not already running. Wait for it to be ready. If `/agent-browser` is available, run the `/agent-browser` skill. Otherwise, use `claude-in-chrome` MCP to interact with the app.
 
 ### UI/Native App Path

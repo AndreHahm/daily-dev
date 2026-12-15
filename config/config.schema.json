@@ -64,12 +64,12 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "test": {"type": ["string", "null"], "default": null, "x-usedBy": [], "description": "Command that runs the whole test suite. Unset: skills work it out from the project's docs and manifests. A team value runs on every contributor's machine."},
-        "testSingle": {"type": ["string", "null"], "pattern": "\\{target\\}", "default": null, "x-usedBy": [], "description": "Command that runs one test file or test, with {target} where the file or test name goes."},
-        "build": {"type": ["string", "null"], "default": null, "x-usedBy": [], "description": "Command that builds the project."},
-        "lint": {"type": ["string", "null"], "default": null, "x-usedBy": [], "description": "Command that lints the project."},
-        "devServer": {"type": ["string", "null"], "default": null, "x-usedBy": [], "description": "Command that starts the development server."},
-        "devServerPort": {"type": ["integer", "null"], "minimum": 1, "maximum": 65535, "default": null, "x-usedBy": [], "description": "Port the development server listens on."}
+        "test": {"type": ["string", "null"], "default": null, "x-usedBy": ["dd-optimize", "dd-polish-code", "dd-rebase", "dd-simplify-code", "dd-tdd", "dd-update-dependencies"], "description": "Command that runs the whole test suite. Unset: skills work it out from the project's docs and manifests. A team value runs on every contributor's machine."},
+        "testSingle": {"type": ["string", "null"], "pattern": "\\{target\\}", "default": null, "x-usedBy": ["dd-simplify-code", "dd-tdd"], "description": "Command that runs one test file or test, with {target} where the file or test name goes."},
+        "build": {"type": ["string", "null"], "default": null, "x-usedBy": ["dd-update-dependencies"], "description": "Command that builds the project."},
+        "lint": {"type": ["string", "null"], "default": null, "x-usedBy": ["dd-polish-code", "dd-simplify-code", "dd-update-dependencies"], "description": "Command that lints the project."},
+        "devServer": {"type": ["string", "null"], "default": null, "x-usedBy": ["dd-create-test-plan", "dd-exploratory-test", "dd-preview", "dd-smoke-test"], "description": "Command that starts the development server."},
+        "devServerPort": {"type": ["integer", "null"], "minimum": 1, "maximum": 65535, "default": null, "x-usedBy": ["dd-exploratory-test", "dd-preview", "dd-smoke-test"], "description": "Port the development server listens on."}
       }
     },
     "reports": {
@@ -77,13 +77,13 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for every report skill that has no setting of its own. Unset: each report keeps its own default."},
+        "format": {"type": ["string", "null"], "enum": ["md", "both", null], "default": null, "x-usedBy": ["dd-audit", "dd-map-codebase", "dd-onboard", "dd-swot-analysis"], "description": "Format for every report skill without a setting of its own: md writes only the Markdown file, which other skills read; both also writes the HTML page. Unset: each report keeps its own default."},
         "audit": {
           "type": "object",
           "patternProperties": {"^(//|\\$)": {}},
           "additionalProperties": false,
           "properties": {
-            "format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}
+            "format": {"type": ["string", "null"], "enum": ["md", "both", null], "default": null, "x-usedBy": ["dd-audit"], "description": "Format for this report: md writes only the Markdown file, both also writes the HTML page. Unset: reports.format, then this report's own default (both)."}
           }
         },
         "onboard": {
@@ -91,7 +91,7 @@
           "patternProperties": {"^(//|\\$)": {}},
           "additionalProperties": false,
           "properties": {
-            "format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}
+            "format": {"type": ["string", "null"], "enum": ["md", "both", null], "default": null, "x-usedBy": ["dd-onboard"], "description": "Format for this report: md writes only the Markdown file, both also writes the HTML page. Unset: reports.format, then this report's own default (both)."}
           }
         },
         "mapCodebase": {
@@ -99,7 +99,7 @@
           "patternProperties": {"^(//|\\$)": {}},
           "additionalProperties": false,
           "properties": {
-            "format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}
+            "format": {"type": ["string", "null"], "enum": ["md", "both", null], "default": null, "x-usedBy": ["dd-map-codebase"], "description": "Format for this report: md writes only the Markdown file, both also writes the HTML page. Unset: reports.format, then this report's own default (both)."}
           }
         },
         "swotAnalysis": {
@@ -107,7 +107,7 @@
           "patternProperties": {"^(//|\\$)": {}},
           "additionalProperties": false,
           "properties": {
-            "format": {"type": ["string", "null"], "enum": ["md", "html", "both", null], "default": null, "x-usedBy": [], "description": "Format for this report. Unset: reports.format, then the report's own default."}
+            "format": {"type": ["string", "null"], "enum": ["md", "both", null], "default": null, "x-usedBy": ["dd-swot-analysis"], "description": "Format for this report: md writes only the Markdown file, both also writes the HTML page. Unset: reports.format, then this report's own default (md)."}
           }
         }
       }

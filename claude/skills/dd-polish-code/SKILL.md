@@ -23,6 +23,8 @@ Run the `/dd-stage` skill.
 
 ## Step 2: Deterministic Cleanup
 
+Read the project's commands from settings first: run `~/.daily-dev/bin/dd-config get commands.lint commands.test`, using `commands.lint` (default unset) and `commands.test` (default unset). A set `commands.lint` is the linter below and a set `commands.test` is the test-suite command later in this step; run each as written, and work out any that is unset from the project. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
+
 Run the project's formatter first, then the linter. Fix any lint errors or warnings that the formatter did not resolve. If the project has a combined format+lint script, use that.
 
 Scan the lines this change adds (`git diff --cached`) for leftover debug artifacts that linters often miss: debug prints (`console.log`, `console.debug`, `print(`, `pprint(`, `dbg!`, `var_dump(`), debugger statements (`debugger;`, `breakpoint()`, `pdb.set_trace()`, `binding.pry`, `byebug`), and focused or newly skipped tests (`.only(`, `fit(`, `fdescribe(`, `.skip(`, `xit(`, `@pytest.mark.skip`). Confirm each match is what it looks like (a `.skip(` call, for example, must actually skip a test), then remove the ones that are clearly temporary. Keep output that belongs to the program, such as CLI output or calls to the project's logger, and mention any artifact whose purpose is unclear to the user instead of removing it.

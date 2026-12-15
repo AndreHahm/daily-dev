@@ -14,6 +14,7 @@ At the start, use `TaskCreate` to create a task for each phase:
 1. Scope and baseline
 2. Launch analysis agents
 3. Synthesize and write report
+4. Generate HTML report
 
 ## Step 1: Scope and Baseline
 
@@ -146,6 +147,21 @@ After all agents complete:
 
 - <areas that need deeper inspection or a maintainer decision>
 ```
+
+## Step 4: Generate HTML Report
+
+Read the report format first: run `~/.daily-dev/bin/dd-config get reports.swotAnalysis.format reports.format`, using `reports.swotAnalysis.format` (default unset) and `reports.format` (default unset). The first one set is the format; with neither set it is `md`. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When the format is `md`, mark this task deleted with `TaskUpdate` and go straight to the continuation line at the end of this step, skipping the list below; say that settings skipped the HTML report only when one of the two keys was set. Otherwise continue below.
+
+Convert the markdown report into a styled HTML page.
+
+1. Run the `/dd-frontend-design` skill to load design principles.
+2. Read `.daily-dev/swot.md` for the full report content.
+3. Write a self-contained `.daily-dev/swot.html` (single file, no external dependencies beyond Google Fonts) that presents the whole report with:
+   - The SWOT matrix as a four-quadrant grid
+   - Sticky navigation between report sections
+   - Collapsible detailed findings, each with its evidence
+   - Print-friendly styles via `@media print`
+   - Responsive layout for mobile
 
 Then use the TaskList tool and proceed to any remaining task.
 
