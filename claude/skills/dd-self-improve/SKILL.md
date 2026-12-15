@@ -24,7 +24,7 @@ Available destinations:
 
 - **Project CLAUDE.md / AGENTS.md** — The root `.claude/CLAUDE.md` (may be a symlink to `../AGENTS.md` — resolve it), plus any nested `CLAUDE.md` / `AGENTS.md` files in subdirectories. Claude Code loads a subdirectory's file on demand when files in that subtree are accessed, so a lesson scoped to one subtree belongs in the nearest enclosing file, with the root reserved for project-wide rules.
 - **Auto memory** — The project-specific memory directory at `~/.claude/projects/<project-hash>/memory/`. Read `MEMORY.md` there if it exists.
-- **Skills** — Project skills at `skills/` or `.claude/skills/` (resolve symlinks)
+- **Skills** — Project skills at `skills/` or `.claude/skills/` (resolve symlinks), or in the folder `projectSkills.dir` names. Read the folder setting first: run `~/.daily-dev/bin/dd-config get projectSkills.dir`, using `projectSkills.dir` (default unset). If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When it is set, that folder is where project skills live.
 
 Discover the project CLAUDE.md/AGENTS.md files (the root file and any nested ones in subdirectories) and read them, then read MEMORY.md. List all skill directories but do not read them yet — Step 2 needs to run first so you know what to look for.
 
@@ -153,7 +153,7 @@ Use `TaskCreate` to add one task per approved change before executing any of the
 6. **Updates to daily-dev skills** — For each lesson routed to a daily-dev skill:
    1. Read `~/.daily-dev/repo/claude/SKILL-CONVENTIONS.md` so daily-dev-specific conventions are in context before any editing.
    2. Run `/dd-create-skill` to update the installed copy at `~/.claude/skills/<name>/`.
-   3. After the edit is in place and reviewed, if `repoMode` is `"fork"` or `"source"`, use `AskUserQuestion` to ask "These daily-dev skill improvements could benefit other users. Submit them upstream?" When the user confirms, run `/dd-contribute-daily-dev`.
+   3. Read the upstream setting first: run `~/.daily-dev/bin/dd-config get selfImprove.contributeUpstream`, using `selfImprove.contributeUpstream` (default `ask`). If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When it is `never`, skip the upstream offer in this item and say in one line that settings turned it off. After the edit is in place and reviewed, if `repoMode` is `"fork"` or `"source"` and settings did not turn the offer off, use `AskUserQuestion` to ask "These daily-dev skill improvements could benefit other users. Submit them upstream?" When the user confirms, run `/dd-contribute-daily-dev`.
 
 Then use the TaskList tool and proceed to any remaining task.
 

@@ -24,7 +24,7 @@ Available destinations:
 
 - **Project AGENTS.md** — `AGENTS.md` in the project root, plus any nested `AGENTS.md` files in subdirectories. A nested file scopes its guidance to that subtree, so a lesson scoped to one subtree belongs in the nearest enclosing file, with the root reserved for project-wide rules.
 - **Auto memory** — Codex memory, if the active harness exposes a project-specific memory file. If no memory location is available, skip this destination.
-- **Skills** — Project skills at `.agents/skills/` (walked from project root down to cwd) and user-installed skills at `~/.agents/skills/` (resolve symlinks)
+- **Skills** — Project skills at `.agents/skills/` (walked from project root down to cwd), or in the folder `projectSkills.dir` names, and user-installed skills at `~/.agents/skills/` (resolve symlinks). Read the folder setting first: run `~/.daily-dev/bin/dd-config get projectSkills.dir`, using `projectSkills.dir` (default unset). If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When it is set, that folder is where project skills live.
 
 Discover the project AGENTS.md files (the root file and any nested ones in subdirectories) and read them, then read any available Codex memory. List all skill directories but do not read them yet — Step 2 needs to run first so you know what to look for.
 
@@ -153,7 +153,7 @@ Use `update_plan` to add one plan item per approved change before executing any 
 6. **Updates to daily-dev skills** — For each lesson routed to a daily-dev skill:
    1. Read `~/.daily-dev/repo/codex/SKILL-CONVENTIONS.md` so daily-dev-specific conventions are in context before any editing.
    2. Run `$dd-create-skill` to update the installed copy at `~/.agents/skills/<name>/`.
-   3. After the edit is in place and reviewed, if `repoMode` is `"fork"` or `"source"`, use `request_user_input` to ask "These daily-dev skill improvements could benefit other users. Submit them upstream?" When the user confirms, run `$dd-contribute-daily-dev`.
+   3. Read the upstream setting first: run `~/.daily-dev/bin/dd-config get selfImprove.contributeUpstream`, using `selfImprove.contributeUpstream` (default `ask`). If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When it is `never`, skip the upstream offer in this item and say in one line that settings turned it off. After the edit is in place and reviewed, if `repoMode` is `"fork"` or `"source"` and settings did not turn the offer off, use `request_user_input` to ask "These daily-dev skill improvements could benefit other users. Submit them upstream?" When the user confirms, run `$dd-contribute-daily-dev`.
 
 Then update or check the active plan and proceed to any remaining task.
 

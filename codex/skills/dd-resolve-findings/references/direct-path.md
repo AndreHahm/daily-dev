@@ -20,6 +20,6 @@ Run the `$dd-apply-findings` skill on the evaluated findings.
 
 ## Phase 3: Run `$dd-finalize` Skill
 
-If changes were made, run the `$dd-finalize` skill.
+If changes were made and the `resolveFindings.autoFinalize` value read in Step 1 is not `false`, run the `$dd-finalize` skill. When it is `false`, skip finalizing, say that the changes are applied but not yet finalized, and continue with the rest of the workflow.
 
 Then update or check the active plan and proceed to any remaining task.

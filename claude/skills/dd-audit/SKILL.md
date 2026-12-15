@@ -35,11 +35,11 @@ Once scope is determined:
 
 ## Step 2: Threat Model
 
-Before launching any subagent, read the settings: run `~/.daily-dev/bin/dd-config get subagents.claude.model subagents.claude.effort peerReview.mode`, using `subagents.claude.model` (default `opus`) and `subagents.claude.effort` (default unset). Every Agent call in this skill passes that model as `model`, or omits `model` when the value is `inherit`, and passes the effort as `effort` when one is set. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If the host rejects the configured model, retry that call once without `model` and say so. When `peerReview.mode` (default `auto`) is `off`, skip the `/dd-peer-review` row below, unless this run's request asks for a peer review, and say in the report that settings turned it off.
+Before launching any subagent, read the settings: run `~/.daily-dev/bin/dd-config get subagents.claude.model subagents.claude.effort peerReview.mode audit.createThreatModel`, using `subagents.claude.model` (default `opus`) and `subagents.claude.effort` (default unset). Every Agent call in this skill passes that model as `model`, or omits `model` when the value is `inherit`, and passes the effort as `effort` when one is set. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If the host rejects the configured model, retry that call once without `model` and say so. When `peerReview.mode` (default `auto`) is `off`, skip the `/dd-peer-review` row below, unless this run's request asks for a peer review, and say in the report that settings turned it off.
 
 Check if `.daily-dev/threat-model.md` exists. If it does, continue to Step 3.
 
-If missing, use `AskUserQuestion` to ask whether to create one before proceeding. The security review benefits from threat model context, but creating one adds time.
+If missing, follow `audit.createThreatModel` (default `ask`), read with the settings above: `always` creates one without asking, `never` continues without one, and either says in one line that settings chose. With `ask`, use `AskUserQuestion` to ask whether to create one before proceeding. The security review benefits from threat model context, but creating one adds time.
 
 - **Yes** — launch an Agent tool call (the subagent `model` and `effort` from the settings, do not set `run_in_background`) whose prompt instructs it to invoke the `/dd-create-threat-model` skill via the Skill tool. Wait for completion before continuing.
 - **No** — continue without a threat model.

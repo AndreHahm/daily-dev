@@ -32,7 +32,9 @@ Detect the repository state:
 
 Sample the prevailing workflow from recent default-branch history (`git log --first-parent origin/<default-branch> -n 30 --pretty=%s`): judge whether changes mostly land through pull requests (merge-PR commits or `(#N)`-suffixed squash commits) or are committed directly to the default branch.
 
-Output a one-line summary of the detected state as text. Then use `AskUserQuestion` to choose how to proceed, offering these options:
+Read the settings first: run `~/.daily-dev/bin/dd-config get ship.defaultAction ship.versionBump branches.pattern branches.confirmName`, using `ship.defaultAction` (default `ask`), `ship.versionBump` (default `ask`), `branches.pattern` (default unset), and `branches.confirmName` (default `true`). If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When `ship.defaultAction` is `pr`, `push`, or `commit`, take that option instead of asking the first question below, and say in one line that settings chose it; the confirmation for a protected or PR-based default branch still applies. When `ship.versionBump` is `never`, leave out the version question; when only the version question remains, ask it on its own. Step 2 uses the branch settings.
+
+Output a one-line summary of the detected state as text. Then, unless settings chose the option, use `AskUserQuestion` to choose how to proceed, offering these options:
 
 - **Commit, push, and create/update the PR** — say "create a PR" when no PR exists for the current branch, "update the PR" when one does, and "create or update the PR" when the lookup failed; on the default branch, Step 2 creates a feature branch first
 - **Commit and push** — commit, then push to the current branch's remote
@@ -50,7 +52,7 @@ If the user declines (chooses the free-form "Other" option or asks to abort), le
 
 Create a branch when HEAD is detached, whatever option was chosen, because a commit there belongs to no branch. Also create one when the chosen option creates a new PR and the current branch is the default branch or a protected branch:
 
-1. Suggest a branch name based on the changes and use `AskUserQuestion` to confirm or adjust
+1. Suggest a branch name based on the changes, following `branches.pattern` from Step 1 when it is set (`{type}` is the change's kind, such as `feat` or `fix`, and `{slug}` a short kebab-case summary). Unless `branches.confirmName` is `false`, use `AskUserQuestion` to confirm or adjust it; when it is `false`, say in one line that settings skipped the confirmation
 2. Create and switch to the new branch: `git checkout -b <branch-name>`. The staged changes come along.
 
 When the branch starts from a default branch that is ahead of its upstream (`git rev-list --count @{u}..HEAD` above 0), those local commits become part of the new branch and its PR. Name them in the final summary.

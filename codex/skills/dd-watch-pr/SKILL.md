@@ -7,7 +7,7 @@ description: "Watch an open GitHub pull request until it looks merge-ready: hand
 
 Keep an open pull request moving until it looks merge-ready, is merged or closed, is blocked on something only the user can clear, or the watch runs out of time. The user decides the merge.
 
-Optional: the invocation input (the text after the skill name, from the user or a calling skill) holds a PR number or URL (default: the PR for the current branch) and a duration such as `45m` or `3h` (default: 2 hours).
+Optional: the invocation input (the text after the skill name, from the user or a calling skill) holds a PR number or URL (default: the PR for the current branch) and a duration such as `45m` or `3h` (default: `watchPr.duration`, read in Step 1).
 
 ## Task Tracking
 
@@ -48,12 +48,14 @@ A non-zero exit means the PR state is unknown, never that the PR has nothing goi
 Keep the watch's state in `.daily-dev/watch-pr/<N>.json`, so that it survives a long wait and a context compaction:
 
 ```json
-{"repo": "<owner>/<repo>", "pr": 0, "mode": "fix", "startedAt": "<utc>", "deadline": 0, "startHead": "<sha>", "feedbackCheckedAt": null, "pass": 0, "reruns": {"<head-sha>": ["<check name>"]}, "left": {"<head-sha>": ["<check url>"]}, "blockers": [], "events": []}
+{"repo": "<owner>/<repo>", "pr": 0, "mode": "fix", "startedAt": "<utc>", "deadline": 0, "startHead": "<sha>", "feedbackCheckedAt": null, "pass": 0, "reruns": {"<head-sha>": ["<check name>"]}, "left": {"<head-sha>": ["<check url>"]}, "blockers": [], "events": [], "settings": {}}
 ```
 
-`mode` is `fix` or `watch-only` (Step 1). `left` holds failing checks the user chose to leave, each by its `url`, which names one job even when several share a name (by its name when it has no `url`), and runs that failed to start, each by its `path`. A check or run is in `left` when its entry under that same key is there. `blockers` lists what only the user can clear, each with what they have to do. `events` is a short log for the report: one line per thing the watch did or found. Update the file with `apply_patch` whenever a value changes.
+`mode` is `fix` or `watch-only` (Step 1). `left` holds failing checks the user chose to leave, each by its `url`, which names one job even when several share a name (by its name when it has no `url`), and runs that failed to start, each by its `path`. A check or run is in `left` when its entry under that same key is there. `blockers` lists what only the user can clear, each with what they have to do. `settings` holds the `watchPr.*` values Step 1 read, so later passes use them after a long wait or a compaction. `events` is a short log for the report: one line per thing the watch did or found. Update the file with `apply_patch` whenever a value changes.
 
 ## Step 1: Resolve the PR
+
+Read the settings first: run `~/.daily-dev/bin/dd-config get watchPr.duration watchPr.quietSeconds watchPr.reviewerGraceSeconds watchPr.fixCi watchPr.autoUpdateDescription`, using `watchPr.duration` (default `2h`), `watchPr.quietSeconds` (default `300`), `watchPr.reviewerGraceSeconds` (default `900`), `watchPr.fixCi` (default `ask`), and `watchPr.autoUpdateDescription` (default `true`). If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. Keep the values in the watch state's `settings`. A duration in the request wins over `watchPr.duration`.
 
 1. Find the PR: the number or URL in the invocation input, otherwise the open PR for the current branch (`gh pr list --head <branch> --state open --json number,url`; exit 0 with `[]` means no PR). Take `<owner>/<repo>` from the PR URL, which names the base repository even when the branch lives in a fork.
 2. Take the first snapshot.
@@ -100,7 +102,7 @@ Run the `$dd-investigate` skill with the failing checks' names and log tails, an
 
 Skip this step when Step 5 did not run.
 
-Show the root cause and the fix you propose, then use `request_user_input` with **Fix and push** (Recommended) and **Leave it**. On **Leave it**, add the checks (by `url`, or by name when there is none) and the runs that failed to start (by `path`) to `left` for this head and skip Step 7.
+Show the root cause and the fix you propose. When `watchPr.fixCi` is `leave`, take **Leave it** without asking, also add the failures to `blockers`, so the PR cannot look ready over them, and say that settings chose it. Otherwise use `request_user_input` with **Fix and push** (Recommended) and **Leave it**. On **Leave it**, add the checks (by `url`, or by name when there is none) and the runs that failed to start (by `path`) to `left` for this head and skip Step 7.
 
 Before changing anything, make sure the local branch matches the PR head: run `git fetch`, then compare `git rev-parse HEAD` with `headSha`. If the local branch is only behind, run `git merge --ff-only @{u}`. If it is ahead or has diverged, the next push would also publish commits the PR does not have yet, so add that to `blockers` and skip Step 7.
 
@@ -125,20 +127,20 @@ Use the newest snapshot; take a fresh one if this pass pushed or reran anything.
 - `newFeedback` is empty, and `reviewDecision` is not `CHANGES_REQUESTED`.
 - Every unresolved thread has `viewer` as `lastAuthor`, or a `lastAt` no later than `feedbackCheckedAt` (a feedback pass saw it and left it open; name it in the report).
 - `isDraft` is false.
-- `quietSeconds` is at least 300.
-- No review is still coming. A reviewer in `eyesPending` or in `reviewersNotOnHead` counts as on its way. A 👀 reaction shows that a reviewer started, not that it is still working, since nothing obliges it to remove the reaction, so a reactor whose review, comment, or check already covers this head is not counted. Many reviewers never announce themselves, so a missing signal proves nothing either way. If everything else holds but a review looks to be on its way, wait until the PR has been quiet for 900 seconds. If that reviewer still has produced nothing for this head by then (still in `eyesPending`, or for `reviewersNotOnHead`, still no review on it), call it "cautiously ready" and name the reviewer.
+- `quietSeconds` is at least `watchPr.quietSeconds` from the watch state's `settings`.
+- No review is still coming. A reviewer in `eyesPending` or in `reviewersNotOnHead` counts as on its way. A 👀 reaction shows that a reviewer started, not that it is still working, since nothing obliges it to remove the reaction, so a reactor whose review, comment, or check already covers this head is not counted. Many reviewers never announce themselves, so a missing signal proves nothing either way. If everything else holds but a review looks to be on its way, wait until the PR has been quiet for the longer of `watchPr.reviewerGraceSeconds` and `watchPr.quietSeconds`. If that reviewer still has produced nothing for this head by then (still in `eyesPending`, or for `reviewersNotOnHead`, still no review on it), call it "cautiously ready" and name the reviewer.
 
 When it looks merge-ready, go to Step 9.
 
 **Stop** when the PR is merged or closed, the deadline has passed, the snapshot script kept failing, or the PR is not ready and everything between it and ready is in `blockers` (nothing that can still change on its own, such as a pending check or a reviewer on their way, remains). Drop the "Run `$dd-update-pr` skill" item from the plan and go to Step 10.
 
-**Otherwise, wait.** Run `wait` with the snapshot's `fingerprint` and `--deadline <deadline>`. Add `--wake-when-quiet 300` (or `900` while a review looks to be on its way) when only the quiet time stands between the PR and ready. Say in one line what the PR is waiting for, then run it and wait for it to finish. The shell tool may return while the command is still running; keep waiting on that same command session until it prints its snapshot, and never start a second `wait` beside it. On a `timeout` wake, run the same `wait` again without starting a pass; on any other wake, start the next pass at Step 2 with the snapshot it printed.
+**Otherwise, wait.** Run `wait` with the snapshot's `fingerprint` and `--deadline <deadline>`. Add `--wake-when-quiet <watchPr.quietSeconds>` (or the longer of `watchPr.reviewerGraceSeconds` and `watchPr.quietSeconds` while a review looks to be on its way) when only the quiet time stands between the PR and ready. Say in one line what the PR is waiting for, then run it and wait for it to finish. The shell tool may return while the command is still running; keep waiting on that same command session until it prints its snapshot, and never start a second `wait` beside it. On a `timeout` wake, run the same `wait` again without starting a pass; on any other wake, start the next pass at Step 2 with the snapshot it printed.
 
 ## Step 9: Run `$dd-update-pr` Skill
 
 Skip this step in `watch-only` mode, since the skill reads the local branch.
 
-Run the `$dd-update-pr` skill for PR `<N>`. It checks whether the description has drifted from what the PR now does and updates it only if it has.
+When `watchPr.autoUpdateDescription` is `false`, skip this step, call `update_plan` with a step list that omits the "Run `$dd-update-pr` skill" item, and say that settings turned it off. Otherwise run the `$dd-update-pr` skill for PR `<N>`. It checks whether the description has drifted from what the PR now does and updates it only if it has.
 
 ## Step 10: Report
 

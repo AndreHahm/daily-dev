@@ -83,18 +83,18 @@ Then record this round in the round ledger `.daily-dev/rounds/refine-plan.md`. I
 
 Check whether the artifact file(s) were edited during Step 4. Any edit counts.
 
-The iteration number below refers to the `/dd-refine-plan` run currently executing Step 5. It is not the iteration number of a prospective re-run. Iteration 1 is the initial run; iteration 2 is the first auto-re-run; iteration 3 is the second auto-re-run; iteration 4 and beyond exist only when the user opts in at the hard-cap ask. Iterations 1 and 2 always follow the classification gate (they never trigger the hard cap at their own Step 5, even when the auto-re-run they spawn would be iteration 3). The hard cap fires at the end of iteration 3 and every iteration thereafter. Carry the count in the arguments: every re-run passes `iteration=<N+1>`, where N is the current run's iteration, alongside its other arguments. A run that receives no `iteration` argument is iteration 1.
+Before the gates below, read the settings: run `~/.daily-dev/bin/dd-config get oracleEscalation refinePlan.maxAutoIterations`, using `oracleEscalation` (default `ask`) and `refinePlan.maxAutoIterations` (default `2`). M below is `refinePlan.maxAutoIterations`, the number of runs before the hard cap. When `oracleEscalation` is `off`, leave out the oracle option. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
 
-**Iterations 1 and 2, if changes were made**, classify what Step 4 edited:
+The iteration number below refers to the `/dd-refine-plan` run currently executing Step 5. It is not the iteration number of a prospective re-run. Iteration 1 is the initial run, and iterations 2 to M+1 are automatic re-runs; later iterations exist only when the user opts in at the hard-cap ask. Iterations 1 to M always follow the classification gate (they never trigger the hard cap at their own Step 5, even when the automatic re-run they start would be iteration M+1). The hard cap fires at the end of iteration M+1 and every iteration after it. Carry the count in the arguments: every re-run passes `iteration=<N+1>`, where N is the current run's iteration, alongside its other arguments. A run that receives no `iteration` argument is iteration 1.
+
+**Iterations 1 to M, if changes were made**, classify what Step 4 edited:
 
 - **Structural edits** — run `/dd-refine-plan` again via the Skill tool, passing the artifact type and resolved path. If the round contains both structural and prose-only edits, treat it as structural and re-run automatically.
 - **Prose-only edits only** (reworded sentences in place, fixed stale examples, clarified existing text without changing meaning) — output a summary of what changed, then use `AskUserQuestion` to ask whether to run one more round or stop here. Do not silently continue or silently stop.
 
-**Iterations 1 and 2, if changes were made but you believe re-running is unnecessary**, use `AskUserQuestion` to ask for skip permission. Do not skip silently.
+**Iterations 1 to M, if changes were made but you believe re-running is unnecessary**, use `AskUserQuestion` to ask for skip permission. Do not skip silently.
 
-Before the hard cap below, read the oracle setting: run `~/.daily-dev/bin/dd-config get oracleEscalation`, using `oracleEscalation` (default `ask`). When it is `off`, leave out the oracle option. If the command is missing, use the defaults; if it exits 1, use the defaults and say that Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
-
-**Iteration 3 or later, if Step 4 of this run made changes**, the hard cap is reached. This replaces the classification gate above for iteration 3 and every iteration after it. Output a summary of what is still changing and whether it is structural or prose-only. Then use `AskUserQuestion` to offer these options: continue for another iteration, stop here and accept the artifact as-is, or, unless `oracleEscalation` is `off`, escalate to `/dd-consult-oracle` for a different perspective on the remaining issues.
+**Iteration M+1 or later, if Step 4 of this run made changes**, the hard cap is reached. This replaces the classification gate above for iteration M+1 and every iteration after it. Output a summary of what is still changing and whether it is structural or prose-only. Then use `AskUserQuestion` to offer these options: continue for another iteration, stop here and accept the artifact as-is, or, unless `oracleEscalation` is `off`, escalate to `/dd-consult-oracle` for a different perspective on the remaining issues.
 
 The re-invocation is a full, fresh run of this skill. Every step (1-5) executes with its own task tracking and skill invocations.
 
