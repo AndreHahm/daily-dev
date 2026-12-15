@@ -28,7 +28,11 @@ A split plan must exist in the conversation. The plan specifies an ordered list 
    - Current branch: `git symbolic-ref --short -q HEAD`. Empty output means a detached HEAD, which has no branch or PR to stay on, so every group gets a new branch in Step 2.
    - Open PR: `gh pr list --head <current-branch> --state open --json number,url,headRepositoryOwner`. Exit 0 with `[]` means no PR. A non-zero exit means unknown, not "no PR". In a fork, count only a PR whose `headRepositoryOwner` owns the remote you push to.
 3. Save all staged changes, then unstage everything (`git reset`)
-4. Stash all changes including untracked files, except those under the artifact root, so files can be selectively restored per group: `git stash --include-untracked -- . ':(exclude)<artifacts>'`. Daily-Dev's durable files stay out of work commits, and keeping them out of the stash means dropping it later cannot lose them
+4. Stash all changes including untracked files, except those under the artifact root, so files can be selectively restored per group. Daily-Dev's durable files stay out of work commits, and keeping them out of the stash means dropping it later cannot lose them. Pick the command by whether git ignores the artifact root:
+   - Ignored (`git check-ignore -q <artifacts>` exits 0): `git stash --include-untracked`. It already leaves ignored files alone. An exclude pathspec naming an ignored path makes `git stash` save the stash, then fail with exit 1 and keep the changes in the working tree as well (git 2.56.1, checked 2026-12-15).
+   - Not ignored: `git stash --include-untracked -- . ':(exclude)<artifacts>'`.
+
+   If the stash command exits non-zero, stop and report its output, because the changes may now be in both the stash and the working tree
 
 Verify `git stash list` shows the saved changes before proceeding.
 
