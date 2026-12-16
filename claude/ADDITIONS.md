@@ -1,6 +1,6 @@
 # CLAUDE.md Additions
 
-Daily-Dev-recommended additions for `~/.claude/CLAUDE.md`, or for a repository's `CLAUDE.local.md` or `CLAUDE.md` in a Repository-scope install. Managed during [setup](SETUP.md) and [`/dd-update-daily-dev`](UPDATE.md).
+Daily-Dev-recommended additions for `~/.claude/CLAUDE.md`, or for a repository's `CLAUDE.local.md` or `CLAUDE.md` in a Repository-scope install. Managed by the `daily-dev` CLI (`daily-dev install` and `daily-dev update`), or on the manual path during [setup](SETUP.md) and [`/dd-update-daily-dev`](UPDATE.md).
 
 Each `##` section below maps to a `#` section in that file.
 

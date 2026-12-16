@@ -1,10 +1,10 @@
 # MCP Servers
 
-The MCP servers defined in [`../mcp.json`](../mcp.json). They are optional: no Daily-Dev skill requires them. Setup and update install them for both editions, but only the servers that a settings layer enables.
+The MCP servers defined in [`../mcp.json`](../mcp.json). They are optional: no Daily-Dev skill requires them. `daily-dev install` and `daily-dev update` install them for both editions, but only the servers that a settings layer enables; Step 10 of the [Claude](../SETUP.md#step-10-mcp-servers) and [Codex](../../codex/SETUP.md#step-10-mcp-servers) setup is the manual path.
 
 ## Enabling a Server
 
-Each server has a setting `mcpServers.<name>.enabled`, `false` by default. Set it with `/dd-config` (Claude Code) or `$dd-config` (Codex) inside the repository, or for a user install with `~/.daily-dev/bin/dd-config set mcpServers.<name>.enabled true --layer user` run from your home folder, then run the update, which installs newly enabled servers and removes the ones Daily-Dev installed that are no longer enabled:
+Each server has a setting `mcpServers.<name>.enabled`, `false` by default. Set it with `/dd-config` (Claude Code) or `$dd-config` (Codex) inside the repository, or for a user install with `~/.daily-dev/bin/dd-config set mcpServers.<name>.enabled true --layer user` run from your home folder, then run the update (`daily-dev update`), which installs newly enabled servers and removes the ones Daily-Dev installed that are no longer enabled. `daily-dev install` also asks which servers to enable and writes the answer to that layer. The layer that decides:
 
 - **Repository install:** the team layer, `.daily-dev.json` at the repository root, decides. Claude Code gets the servers in the tracked `.mcp.json`, Codex as `[mcp_servers]` tables in the tracked `.codex/config.toml`, so every teammate shares the same list.
 - **User install:** the user layer, the `settings` object of `~/.daily-dev/config.json`, decides. Claude Code gets them at user scope (`claude mcp add-json -s user`), Codex in `~/.codex/config.toml`.

@@ -32,11 +32,13 @@ For Codex skill conventions, see [`codex/SKILL-CONVENTIONS.md`](codex/SKILL-CONV
 
 ## Key Files
 
-- `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode` and `oracle` are shared. Per-edition state lives under `codex.{excludeSkills, lastUpdateHead, configVersion, secretProtection, taskContinuation, linkSkills, mcpServers}`; the parallel `claude.*` object is present when the Claude edition is also installed.
+- `cli/` — The `daily-dev` command-line tool, the source of truth for install, update, doctor, repair, and uninstall; skills call `daily-dev … --json` when it is installed. `SETUP.md` and `UPDATE.md` keep the manual path. See [`cli/README.md`](cli/README.md).
+- `~/.daily-dev/config.json` — User-level configuration. Top-level `repoMode`, `oracle`, and `cli.buildTree` (the `cli/` tree the installed tool was built from) are shared. Per-edition state of a User install lives under `codex.{excludeSkills, linkSkills, lastUpdateHead, configVersion, instructionsTarget, instructionsFiles, settingsAdded, secretProtection, taskContinuation, mcpServers, pendingMerges}`; the parallel `claude.*` object is present when the Claude edition is also installed. `daily-dev update` leaves its run state in `~/.daily-dev/update-state.json` and prepares skill merges in `~/.daily-dev/merges/<run>/`.
 - `config/` — The settings resolver `dd-config` and its schema `config.schema.json`, shared by both editions. Setup installs them, with `SHA256SUMS`, to `~/.daily-dev/bin/` (the user copy); `dd-config bin sync` there restores the project copy `.daily-dev/bin/` that skills run, and `dd-config bin status` checks both against their checksums. `scripts/test-dd-config.py` tests the resolver.
 - Settings layers — `.daily-dev/config.local.json` (local), `.daily-dev.json` at a repository root (team), and the `settings` object of `~/.daily-dev/config.json` (user). Skills read them only through the project copy `.daily-dev/bin/dd-config`; `$dd-config` shows and changes them.
-- `~/.daily-dev/repo/` — Local clone or fork of the daily-dev repo (skill source for install/update)
+- `~/.daily-dev/repo/` — Local clone or fork of the daily-dev repo (skill source for install/update, and the source `uv tool install` builds the CLI from)
 - `~/.agents/skills/` — Installed Codex skills
 - `~/.daily-dev/hooks/codex/` — Installed hook scripts, registered in `~/.codex/hooks.json` when the user enables secret protection or task continuation
+- `~/.daily-dev/projects/<id>.json` — One record per Repository-scope install (setup's "Install Scope"), with the same `codex`/`claude` objects as `~/.daily-dev/config.json` plus `root`, `skillsTracked` (whether the install is committed), and `instructions` (the instructions file it writes). Such an install keeps its skills, hooks, and settings inside the repository (`.agents/` and `.codex/`, or `.claude/`), and each edition has one scope per repository
 
 When working inside `codex/`, also see [`codex/AGENTS.md`](codex/AGENTS.md) for edition-specific rules.

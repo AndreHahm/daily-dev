@@ -64,7 +64,7 @@ Separately, the stop problem breaks any workflow skill that chains multiple sub-
 
 ## Solution
 
-Rules under the Skill Loading section of CLAUDE.md cover seven concerns. The Codex edition carries equivalent rules, in Codex vocabulary, in [`codex/ADDITIONS.md`](../../codex/ADDITIONS.md); there, a single "reload child skills every time" rule covers both invocation discipline and the scope of "already running", because Codex has no `<command-name>` tag. This document is the reasoning for both editions.
+Rules under the Skill Loading section of CLAUDE.md cover seven concerns. The Codex edition carries equivalent rules, in Codex vocabulary, in [`codex/ADDITIONS.md`](../../codex/ADDITIONS.md); there, a single "reload child skills every time" rule covers both invocation discipline and the scope of "already running", because Codex has no `<command-name>` tag. This document is the reasoning for both editions. `daily-dev install` and `daily-dev update` (or the manual setup and update) write each `##` section of an edition's `ADDITIONS.md` into the instructions file the install uses.
 
 - **Invocation discipline** — every skill load goes through the Skill tool. No substitution by executing steps from memory, even if the skill was loaded earlier, including skills invoked by other skills or by themselves.
 - **Scope of "already running"** — the phrase only means don't call a skill in the same turn where its `<command-name>` tag already appeared.

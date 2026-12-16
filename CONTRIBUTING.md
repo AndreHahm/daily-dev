@@ -4,9 +4,9 @@ Daily-Dev skills improve through daily use. When Claude learns something that wo
 
 ## Setup
 
-During [Daily-Dev setup](SETUP.md), choose **Contribute (fork)** when asked your relationship to Daily-Dev. This sets `repoMode: "fork"` in `~/.daily-dev/config.json` and configures the remotes so PRs target the upstream repo.
+During [Daily-Dev setup](SETUP.md) (`daily-dev install` or the manual path), choose **Contribute (fork)** when asked your relationship to Daily-Dev. This sets `repoMode: "fork"` in `~/.daily-dev/config.json` and configures the remotes so PRs target the upstream repo.
 
-If you already set up with clone mode, `/dd-contribute-daily-dev` will offer to help convert your clone to a fork.
+If you already set up with clone mode, `daily-dev upstream mode fork` converts your clone to a fork, and `/dd-contribute-daily-dev` offers to do it for you.
 
 ## How It Works
 
@@ -27,6 +27,6 @@ Contribution messages go through a privacy filter before submission. They descri
 - Skill conventions apply. See [CLAUDE.md](CLAUDE.md) (Claude Code) or [AGENTS.md](AGENTS.md) (Codex) for project-wide context, and the per-edition [`claude/SKILL-CONVENTIONS.md`](claude/SKILL-CONVENTIONS.md) or [`codex/SKILL-CONVENTIONS.md`](codex/SKILL-CONVENTIONS.md) for the edition you're contributing to.
 - Keep the editions in sync. A change to a skill, convention, addition, or setup/update/migration file in one edition needs the matching change in the other, in that edition's vocabulary. `/dd-contribute-daily-dev` checks the sibling file before staging.
 - Test hooks and presets. After changing a file in `claude/hooks/`, `codex/hooks/`, or `claude/presets/`, run `scripts/test-dd-hooks.sh` and extend it to cover the change.
-- Test the settings blocks. After changing a shell block in `SETUP.md` or `UPDATE.md` (either edition) that edits `settings.json`, `hooks.json`, or `config.json`, run `scripts/test-dd-setup-blocks.py`. It runs the blocks as shipped under a scratch `HOME` and checks that the user's own hooks and rules survive; extend it when you add such a block.
-- Check the CLI. After changing a file in `cli/`, run `uv sync --locked`, `uv run ruff check`, `uv run ruff format --check`, `uv run ty check`, and `uv run pytest --cov` from `cli/`. The uv version is pinned in `cli/pyproject.toml`, and coverage must stay at 85% or above.
+- Test the settings blocks. The `daily-dev` CLI implements setup and update, but `SETUP.md` and `UPDATE.md` (either edition) still ship manual shell blocks. After changing one that edits `settings.json`, `hooks.json`, or `config.json`, run `scripts/test-dd-setup-blocks.py`. It runs the blocks as shipped under a scratch `HOME` and checks that the user's own hooks and rules survive; extend it when you add such a block.
+- Check the CLI. After changing a file in `cli/`, run `uv sync --locked`, `uv run ruff check`, `uv run ruff format --check`, `uv run ty check`, and `uv run pytest --cov` from `cli/`. The uv version is pinned in `cli/pyproject.toml`, and coverage must stay at 85% or above. A change to a module in `cli/src/daily_dev/ops/` also updates the `SETUP.md` step that links it, in both editions, so the manual path keeps doing what the CLI does.
 - Run the consistency check. `scripts/check-dd-repo.py` checks frontmatter, index coverage, edition parity (including identical copies of a script bundled in several skills), continuation lines, cross-edition vocabulary, links, that no skill turns off model invocation, and that every Codex skill file too long for one Codex tool output is listed with how it is read. GitHub Actions runs it, the hook tests, the setup and update block tests, and shellcheck (hooks, repo scripts, and the shell scripts bundled in skills) on every pull request; when a skill or hook is deliberately one edition only, add it to the script's edition-only list with a reason.

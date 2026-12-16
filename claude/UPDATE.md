@@ -1,8 +1,22 @@
 # Update Daily-Dev
 
-Update installed Daily-Dev skills from the local repo at `~/.daily-dev/repo/` with a dynamic changelog and interactive conflict resolution.
+Update every Daily-Dev install of the Claude Code edition from the local repo at `~/.daily-dev/repo/`. The `daily-dev` command-line tool ([`cli/README.md`](../cli/README.md)) is the automated path; the manual update below is for installs without it.
+
+## Update with the daily-dev CLI
+
+When `daily-dev` is installed (`command -v daily-dev`, or `"$(uv tool dir --bin)/daily-dev"` when uv's tool folder is not on `PATH`), run `daily-dev update` (or that path) and skip the manual update. It updates every install, the User installs first, from one pinned commit of the Daily-Dev remote: migrations, skills, settings, ignore rules, instruction additions, hooks, permission presets, and MCP servers. It plans before it writes and asks every question at once. For a skill the user customized it asks whether to merge, overwrite, skip, or exclude it, and asks the same for a renamed or removed skill the user changed, and for a new upstream skill whose name collides with one of the user's; `--yes` takes the answer that keeps the user's work. It reinstalls the CLI itself only when the user agrees or `--allow-self-update` is given.
+
+A merge is prepared, never applied. `~/.daily-dev/merges/<run>/` holds each skill's `base` (old upstream), `ours` (installed copy), and `theirs` (new upstream), and a `result` folder with a `git merge-file` proposal for each file both sides changed. Review `result` against the other three, resolve every conflict (a conflict git marks no lines for, such as a binary file, needs `"resolved": true` in its entry in `manifest.json`), then run `daily-dev update --finish-merges`, which installs it. Until then, that install keeps its last update head.
+
+A run that stops for answers leaves `~/.daily-dev/update-state.json`, so the next run updates to the same commit; `--restart` plans again from a fresh fetch. An interrupted run resumes at the step that failed. Without a terminal, a run with unanswered questions exits 4 and lists them with the plan they decide. Run it as `daily-dev update --json` and answer them as the [Automated](SETUP.md#automated) section of SETUP.md says for `daily-dev install`: ask the user, keep every answer in one answers file, rerun with `--answers <file>` until the exit code is not 4, and pass `--confirm-user-answers` only for answers the user gave to user-only questions, such as `selfUpdate`.
+
+## Manual Update
+
+Without the CLI, update in three phases for each install target. Phase 1 fetches the remote, runs the migrations, and builds a changelog for the user to approve. Phase 2 sorts every skill into a category of the audit matrix, so that no installed copy the user changed is overwritten or removed without asking. Phase 3 pulls, applies the matrix, merges customized skills, and refreshes the instruction additions, hooks, rules, resolver, and MCP servers. Migrations above Version 10 need the CLI, so this path runs the migrations up to Version 10 only.
 
 ## Phase 1: Analysis
+
+Phase 1 finds the install targets, runs the migrations that bring each one to the current version, and shows the user what the update changes before any skill is touched.
 
 ### Step 1: Fetch
 
@@ -27,7 +41,7 @@ Run Phase 1 Step 2 to Phase 3 Step 7 once for each install target, starting with
 
 **Current version: 11**
 
-If `daily-dev` is installed (`command -v daily-dev`), run `daily-dev update` instead of this manual update; it does every step below for every install target. When it reports merges, review each prepared `result` folder under `~/.daily-dev/merges/` against its `base`, `ours`, and `theirs` folders, resolve every conflict (a conflict git marks no lines for, such as a binary file, needs `"resolved": true` in its entry in `manifest.json`), then run `daily-dev update --finish-merges`. Migrations above Version 10 need it: on this manual path, run the migrations up to Version 10 only.
+Migrations change an install's files and config when Daily-Dev changes how it installs. With the CLI, `daily-dev update` runs them all (see [Update with the daily-dev CLI](#update-with-the-daily-dev-cli)); on this manual path, run the migrations up to Version 10 only, since the later ones need the CLI.
 
 Read `configVersion` from `$cfg`, looking at `claude.configVersion` first and falling back to top-level `configVersion` for legacy installs (default: `0` if missing). Migrations run before any head comparison so legacy users on a current commit still pick up schema migrations.
 
@@ -132,6 +146,8 @@ CLAUDE.md Additions:
 Then use `AskUserQuestion` to ask whether to proceed with the update. If the user declines, stop.
 
 ## Phase 2: Resolution
+
+Phase 2 decides what happens to each skill before anything is written. It compares three trees, the old upstream at `claude.lastUpdateHead`, the new upstream, and the installed copies, so that the categories below rest on what actually differs rather than on the changelog. Categories that cannot lose a change the user made are handled without asking; the others are questions for the user.
 
 **Link mode:** if `claude.linkSkills` is `true`, the installed skills are links into `~/.daily-dev/repo`, so the pull in Phase 3 Step 1 updates them and there are no installed copies to compare or merge. Skip Phase 2 and Phase 3 Steps 2 and 3. Before the pull, check `git -C ~/.daily-dev/repo status --short`: local edits are the maintainer's work in progress, so ask whether to commit or stash them first. After the pull, link every new skill folder (`ln -sfn ~/.daily-dev/repo/claude/skills/<name> "$skills/<name>"`, minus `claude.excludeSkills`). When that name is already taken in `$skills/` by a folder or by a link that points outside `~/.daily-dev/repo/claude/skills/`, leave it in place and report it instead of replacing it. Then remove the links in `$skills/` that point into `~/.daily-dev/repo/claude/skills/` (check with `readlink`) and whose target no longer exists or whose name is now in `claude.excludeSkills`. Never remove a real folder or a link that points elsewhere; both are the user's own. Then continue with Phase 3 Step 4.
 
@@ -291,6 +307,8 @@ cp -r "$skills/<old-name>/" "$saved"
 ```
 
 ## Phase 3: Execution
+
+Phase 3 carries out what Phase 2 decided, then refreshes everything else the install holds. The state is saved last, so an install whose update did not finish is compared against its old head next time.
 
 ### Step 1: Pull
 
