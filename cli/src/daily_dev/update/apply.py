@@ -170,12 +170,12 @@ def _link(source: Path, dest: Path) -> Callable[[], None]:
 
 
 def finish(ctx: Context, head: str, waiting: list[str]) -> None:
-    """Last: the version, and ``lastUpdateHead`` unless a skill still waits for a choice."""
+    """Last: the version, and ``lastUpdateHead`` unless a skill still waits for its merge."""
     edits = [ctx.edit(("configVersion",), ctx.edition.config_version)]
     if waiting:
         ctx.ws.warnings.append(
-            f"{', '.join(waiting)} in {ctx.target.skills} need a choice a later daily-dev asks; "
-            "this install keeps its last update head until then, so run /dd-update-daily-dev for them"
+            f"{', '.join(waiting)} in {ctx.target.skills} wait for their merge; this install keeps its last update "
+            "head until daily-dev update --finish-merges installs them"
         )
     else:
         edits.append(ctx.edit(("lastUpdateHead",), head))
@@ -217,7 +217,9 @@ def install_steps(a: Apply, ctx: Context, key: str, additions_changed: bool) -> 
             a.run.matrix[key] = [e.to_json() for e in matrix.build(ctx, old_ref, head, trees)]
             a.save()
         entries = [matrix.Entry.from_json(e) for e in a.run.matrix[key]]
-        a.run.waiting[key] = matrix.apply(ctx, entries, new)
+        old_tree = matrix.extract(a.repo, old_ref, f"{ctx.edition.source}/skills", trees / "old")
+        merges = matrix.Merges(a.run.runId, plan.folder_name(ctx.target), old_tree, new, head, old_ref)
+        a.run.waiting[key] = matrix.apply(ctx, entries, new, merges)
 
     step("skills", skill_step)
     step("settings", lambda: _settings(ctx))

@@ -60,6 +60,7 @@ class EditionRecord(Model):
     taskContinuation: Feature | None = None
     permissionPresets: PermissionPresets | None = None
     mcpServers: McpServers | None = None
+    pendingMerges: dict[str, Any] | None = None  # skill to its merge folder and the head it merges to
 
 
 class Oracle(Model):

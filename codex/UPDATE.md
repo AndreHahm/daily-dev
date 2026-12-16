@@ -25,7 +25,9 @@ Run Phase 1 Step 2 to Phase 3 Step 7 once for each install target, starting with
 
 ### Step 2: Run Migrations
 
-**Current version: 5**
+**Current version: 7**
+
+If `daily-dev` is installed (`command -v daily-dev`), run `daily-dev update` instead of this manual update; it does every step below for every install target. When it reports merges, review each prepared `result` folder under `~/.daily-dev/merges/` against its `base`, `ours`, and `theirs` folders, resolve every conflict (a conflict git marks no lines for, such as a binary file, needs `"resolved": true` in its entry in `manifest.json`), then run `daily-dev update --finish-merges`. Migrations above Version 6 need it: on this manual path, run the migrations up to Version 6 only.
 
 Read `codex.configVersion` from `$cfg` (default: `0` if missing). Migrations run before any head comparison so users on a current commit still pick up schema migrations.
 
@@ -43,7 +45,7 @@ For each migration where the version number is greater than `codex.configVersion
 2. Otherwise, follow the migration's **Steps**.
 3. After completing (or skipping) the migration, continue to the next one.
 
-After all migrations are processed, set `codex.configVersion` to the current version in `$cfg`.
+After all migrations are processed, set `codex.configVersion` in `$cfg` to the highest version processed, which is at most 6 on this path. Never lower it: an install the CLI updated may already be at a higher version.
 
 If any migration initialized config and reported completion (e.g., a first-time migration that sets up the repo), stop here. The user can run `$dd-update-daily-dev` again to continue with the normal update flow.
 

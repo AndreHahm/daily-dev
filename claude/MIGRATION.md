@@ -6,6 +6,8 @@ Migrations are executed in ascending order. After all applicable migrations comp
 
 Each install target (see [SETUP.md](SETUP.md) Step 1, "Install Scope") keeps its own `claude.configVersion`: the User install in `~/.daily-dev/config.json`, a Repository install in its file in `~/.daily-dev/projects/`. A migration applies to User scope only unless it says otherwise, since Versions 1 to 9 edit user-level files and predate Repository scope; a Repository install starts at the current version. A new migration names the scopes it applies to and, for Repository scope, uses the files from SETUP.md's "Install Target" table.
 
+The daily-dev CLI runs every migration as code. Versions 1 to 10 keep runnable **Steps** for installs that update without it; from Version 11 on, an entry states its condition and effect, and only the CLI runs it.
+
 ## Version 1: Migrate from `npx skills`
 
 **Condition:** `~/.claude/skills/finalize` is a symlink pointing into `~/.agents/skills/`.
@@ -140,3 +142,40 @@ Daily-Dev now ships optional permission presets that cut down on prompts for rou
 1. Read the Permission Presets step from the fetched remote (`git -C ~/.daily-dev/repo show <remote>/main:claude/SETUP.md`, Step 8). Explain the presets and their trade-off to the user, and ask the same question it asks.
 2. Record the answer in `~/.daily-dev/config.json` as `claude.permissionPresets`, without running the step's commands: `{"presets": [...], "managed": {"allow": [], "ask": [], "deny": []}}`, with `presets` holding `dd-readonly` and, if chosen, `dd-dev-tools`, or empty for a decline.
 3. Phase 3 Step 5 (Refresh Hooks and Rules) of the update then adds the preset rules, recording them as managed. Tell the user they take effect in new sessions.
+
+## Version 10: Move to the daily-dev CLI
+
+Daily-Dev now ships a command-line tool, `daily-dev`, that updates every install from one pinned commit and runs the migrations as code. It needs [uv](https://docs.astral.sh/uv/). This is the last migration with runnable steps: the ones after it need the CLI.
+
+**Scope:** User and Repository.
+
+**Condition:** `command -v daily-dev` finds nothing.
+
+**Skip if:** `daily-dev` is installed.
+
+### Steps
+
+1. Explain the CLI to the user, then use `AskUserQuestion` to ask whether to install it, with **Install the CLI** (Recommended) and **Keep the manual update** as options.
+2. If the user declines, continue this manual update. Tell the user that the migrations after this one wait until the CLI is installed, so this update runs no migration above Version 10.
+3. Otherwise, install uv first if `command -v uv` finds nothing, as [uv's installation guide](https://docs.astral.sh/uv/getting-started/installation/) describes. Then install the CLI from the fetched commit and record the tree it was built from:
+
+   ```bash
+   ok=; tmp=$(mktemp -d "${TMPDIR:-/tmp}/daily-dev-cli.XXXXXX") || exit 1
+   git -C ~/.daily-dev/repo archive <remote>/main cli | tar -x -C "$tmp" &&
+   uv tool install --reinstall --constraints "$tmp/cli/constraints.txt" "$tmp/cli" &&
+   tree=$(git -C ~/.daily-dev/repo rev-parse <remote>/main:cli) &&
+   jq --arg t "$tree" '.cli.buildTree = $t' ~/.daily-dev/config.json > ~/.daily-dev/config.json.dd-tmp &&
+   mv ~/.daily-dev/config.json.dd-tmp ~/.daily-dev/config.json && ok=1
+   rm -rf "$tmp"
+   [ -n "$ok" ]
+   ```
+
+4. If the block failed, report its error, leave `claude.configVersion` as it is, and continue this manual update as if the user had declined. Otherwise set `claude.configVersion` to `10`, stop this manual update, and tell the user to run `daily-dev update`, which runs the remaining migrations and the update itself. If `daily-dev` is not found, `uv tool update-shell` puts uv's tool folder on `PATH` for new shells.
+
+## Version 11: Record the Shared Settings Daily-Dev Added
+
+Needs the daily-dev CLI, which runs it as part of `daily-dev update`.
+
+**Condition:** `claude.settingsAdded` is missing.
+
+**Effect:** records, in `claude.settingsAdded`, each shared setting that holds the value Daily-Dev writes: `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` set to `"1"`, and the status line Daily-Dev installs. Uninstall then removes only these, and later updates claim the settings they add the same way.
