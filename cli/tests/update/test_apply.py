@@ -328,6 +328,24 @@ def test_a_repository_install_updates_inside_its_repository(
     assert load(record)["claude"]["lastUpdateHead"] == head
 
 
+@pytest.mark.parametrize("edition", ["claude", "codex"])
+def test_an_update_saves_the_head_in_the_repository_record_only(
+    home, upstream, install, update, push, tmp_path, edition
+):
+    from tests.fixtures import make_repo
+
+    root = make_repo(tmp_path / "project")
+    code, out = install("--edition", edition, "--scope", "repository", "--root", str(root), "--yes", answers=FULL)
+    assert code == 0, out
+    (record,) = (home / ".daily-dev/projects").glob("*.json")
+    before = load(record)[edition]["lastUpdateHead"]
+    head = push(release, "release")
+    code, out = update("--yes")
+    assert code == 0, out
+    assert before != head and load(record)[edition]["lastUpdateHead"] == head
+    assert set(load(config(home))) == {"repoMode"}, "no User-scope record appears"
+
+
 def test_changed_additions_append_new_sections_and_ask_about_edited_ones(home, upstream, install, update, push):
     installed(install, home)
     instructions = home / ".claude/CLAUDE.md"

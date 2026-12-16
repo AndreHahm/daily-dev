@@ -412,14 +412,18 @@ Include the MCP servers added and removed in the final summary.
 
 ### Step 7: Save State
 
-Write the new HEAD to `codex.lastUpdateHead`:
+Write the new HEAD to `codex.lastUpdateHead` in this install's record `$cfg`, which the target file `~/.daily-dev/target-codex.sh` names: `~/.daily-dev/config.json` for the User install, `~/.daily-dev/projects/<id>.json` for a Repository install. The value is the full commit hash that `git -C ~/.daily-dev/repo rev-parse HEAD` prints after the pull in Step 1. Change only that key and keep every other value, for example:
 
-```bash
-. ~/.daily-dev/target-codex.sh || exit 1
-head=$(git -C ~/.daily-dev/repo rev-parse HEAD)
-jq --arg head "$head" '.codex.lastUpdateHead = $head' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
-rm -rf "$HOME/.daily-dev/update-tmp"
+```json
+{
+  "codex": {
+    "excludeSkills": [],
+    "lastUpdateHead": "<the 40-character hash>"
+  }
+}
 ```
+
+Then remove the scratch folder `~/.daily-dev/update-tmp` that Phase 2 created.
 
 If Phase 2 added new exclusions, merge them into `codex.excludeSkills` via `apply_patch`.
 

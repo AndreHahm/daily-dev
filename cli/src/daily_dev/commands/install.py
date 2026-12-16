@@ -11,7 +11,7 @@ from daily_dev.core.answers import Answer, Answers
 from daily_dev.core.editions import Scope, selected
 from daily_dev.core.lock import write_lock
 from daily_dev.core.resolver import ResolverError
-from daily_dev.core.result import Exit, Report, run
+from daily_dev.core.result import Exit, Refused, Report, run
 from daily_dev.ops import (
     claude_settings,
     clone,
@@ -25,6 +25,7 @@ from daily_dev.ops import (
     presets,
     questions,
     record,
+    remotes,
     resolver_install,
     scope,
     self_install,
@@ -98,12 +99,15 @@ def install_report(opts: Options, home: Path) -> Report:
     repo = clone.path(home)
     exists = clone.check(home)
     mode = _repo_mode(ws, config)
+    # A fork has both remotes: upstream to update from and origin to push to.
+    fork_remotes = exists and {"origin", "upstream"} <= set(remotes.names(repo))
     first = opts.answers.resolve_all(
-        questions.bootstrap(opts.edition is not None, opts.scope is not None, exists, mode)
+        questions.bootstrap(opts.edition is not None, opts.scope is not None, fork_remotes, mode)
     )
     editions = selected(opts.edition or str(first["edition"]))
     install_scope = opts.scope or Scope(str(first["scope"]))
     mode = mode or str(first["repoMode"])
+    fork = _fork_switch(repo, mode, _text(first.get("githubUser"))) if exists and not fork_remotes else None
     targets = [target.resolve(e, install_scope, opts.root, home=home) for e in editions]
     ws.warnings.extend(prereqs.missing(editions))
     if not exists:
@@ -147,6 +151,9 @@ def install_report(opts: Options, home: Path) -> Report:
             any(hooks.enabled(ctx, f) for f in hooks.FEATURES),
             conflicts=not removed,
         )
+    if fork is not None:
+        # Before the other scope's install goes and before repoMode, so a failed rewrite leaves both as they were.
+        remotes.rewrite(ws, repo, "clone", "fork", fork)
     for other in removals:
         uninstall.remove_install(other)
 
@@ -177,6 +184,32 @@ def install_report(opts: Options, home: Path) -> Report:
     )
     report.data["notes"] = notes
     return report
+
+
+def _fork_switch(repo: Path, mode: str, user: str | None) -> str | None:
+    """For fork mode on an existing plain clone, the fork URL its origin becomes, as ``upstream mode fork`` does.
+
+    The checks run before any write: the update fetches the ``upstream`` remote in fork mode, so install records
+    fork only together with the remotes a fork has.
+    """
+    if mode != "fork":
+        return None
+    names = remotes.names(repo)
+    if "upstream" in names and "origin" not in names:
+        msg = (
+            f"{repo} has an upstream remote but no origin for the fork; add it with git -C {repo} remote add origin "
+            f"{clone.fork_url(str(user))}, then run install again"
+        )
+        raise Refused(msg)
+    if "origin" not in names:
+        msg = f"{repo} has no origin remote to keep as upstream; add it with git -C {repo} remote add origin {clone.UPSTREAM}"
+        raise Refused(msg)
+    remotes.require_clean(repo, "making it a fork")
+    url = clone.fork_url(str(user))
+    if not remotes.reachable(repo, url):
+        msg = f"git cannot reach the fork {url}; create it on GitHub first, then run install again"
+        raise Refused(msg)
+    return url
 
 
 def _removal(ctx: Context, repo: Path, answers: dict[str, Answer], mode: str) -> Context:

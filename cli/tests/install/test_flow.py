@@ -6,6 +6,7 @@ import shutil
 import pytest
 
 from daily_dev.core import files
+from daily_dev.core.editions import CLAUDE, CODEX
 from daily_dev.ops import clone as clone_op
 from tests.fixtures import git, install_user_resolver, make_full_clone, make_repo
 from tests.install.conftest import load, save
@@ -169,6 +170,72 @@ def test_core_excludesfile_is_where_the_global_entry_goes(home, clone, install, 
     install("--edition", "claude", "--scope", "user", "--yes", answers=ANSWERS)
     assert (tmp_path / "my-ignore").read_text(encoding="utf-8") == "*.log\n.daily-dev/\n"
     assert not (home / ".config/git/ignore").exists()
+
+
+def test_the_global_entry_is_added_once(home, clone, install):
+    ignore = home / ".config/git/ignore"
+    ignore.parent.mkdir(parents=True)
+    ignore.write_text("*.log\n.daily-dev/\n", encoding="utf-8")
+    code, out = install("--edition", "claude", "--scope", "user", "--yes", answers=ANSWERS)
+    assert code == 0, out["problems"]
+    assert ignore.read_text(encoding="utf-8") == "*.log\n.daily-dev/\n"
+    assert str(ignore) not in {c["file"] for c in out["changes"]}
+
+
+def test_the_global_entry_follows_xdg_config_home(home, clone, install, tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    code, out = install("--edition", "claude", "--scope", "user", "--yes", answers=ANSWERS)
+    assert code == 0, out["problems"]
+    assert (tmp_path / "xdg/git/ignore").read_text(encoding="utf-8") == ".daily-dev/\n"
+    assert not (home / ".config/git/ignore").exists()
+
+
+def test_repository_scope_leaves_the_global_entry_and_writes_the_shared_mode(home, clone, install):
+    root = make_repo(home / "work")
+    answers = {**ANSWERS, "codex.skillsTracked": "keep", "codex.instructions": "AGENTS.md"}
+    code, out = install("--edition", "codex", "--scope", "repository", "--root", str(root), "--yes", answers=answers)
+    assert code == 0, out["problems"]
+    assert not (home / ".config/git/ignore").exists()
+    (record,) = (home / ".daily-dev/projects").glob("*.json")
+    rec = load(record)
+    assert set(rec) == {"codex"}, "a Repository record holds only the edition objects"
+    assert rec["codex"]["root"] == str(root) and rec["codex"]["skillsTracked"] is False
+    assert (
+        rec["codex"]["excludeSkills"] == ["dd-contribute-daily-dev"]
+        and rec["codex"]["configVersion"] == CODEX.config_version
+    )
+    assert len(rec["codex"]["lastUpdateHead"]) == 40
+    assert load(home / ".daily-dev/config.json") == {"repoMode": "clone"}
+
+
+def test_user_records_hold_each_editions_choices_and_the_shared_mode(home, clone, install):
+    answers = {**ANSWERS, "claude.excludeSkills": ["dd-config"], "codex.excludeSkills": ["dd-config"]}
+    code, out = install("--edition", "all", "--scope", "user", "--yes", answers=answers)
+    assert code == 0, out["problems"]
+    rec = load(home / ".daily-dev/config.json")
+    assert rec["repoMode"] == "clone"
+    head = git(clone, "rev-parse", "HEAD")
+    for edition, version, folder in (
+        ("claude", CLAUDE.config_version, ".claude/skills"),
+        ("codex", CODEX.config_version, ".agents/skills"),
+    ):
+        obj = rec[edition]
+        assert obj["excludeSkills"] == ["dd-config", "dd-contribute-daily-dev"]
+        assert obj["configVersion"] == version and obj["lastUpdateHead"] == head
+        assert "linkSkills" not in obj and "root" not in obj
+        assert (home / folder / "dd-help/SKILL.md").is_file() and not (home / folder / "dd-config").exists()
+
+
+def test_copy_mode_keeps_a_link_in_the_skills_folder(home, clone, install, tmp_path):
+    (tmp_path / "mine").mkdir()
+    link = home / ".claude/skills/dd-help"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(tmp_path / "mine")
+    code, out = install("--edition", "claude", "--scope", "user", "--yes", answers=ANSWERS)
+    assert code == 0, out["problems"]
+    assert link.is_symlink() and list((tmp_path / "mine").iterdir()) == []
+    assert f"kept existing link: {link}" in out["warnings"]
+    assert (home / ".claude/skills/dd-config/SKILL.md").is_file()
 
 
 def test_oracle_is_offered_on_macos(home, clone, install, monkeypatch):

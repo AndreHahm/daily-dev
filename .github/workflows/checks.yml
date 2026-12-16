@@ -55,6 +55,11 @@ jobs:
         with:
           working-directory: cli
       - run: uv tool install --constraints cli/constraints.txt ./cli
+      # With daily-dev on PATH, the block tests also compare the kept SETUP.md blocks with daily-dev install.
+      - name: Setup blocks against the installed CLI
+        env:
+          DD_COMPARE_CLI: "1"
+        run: python3 scripts/test-dd-setup-blocks.py
       - name: Smoke install in a scratch home
         run: |
           export HOME="$(mktemp -d "${RUNNER_TEMP}/daily-dev-home.XXXXXX")" GIT_CONFIG_GLOBAL=/dev/null

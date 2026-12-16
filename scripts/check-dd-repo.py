@@ -20,7 +20,9 @@ Checks:
      names, /skill invocations, or $ARGUMENTS (Codex leaves it unsubstituted)
      in Codex skills.
   6. Names: hooks, presets, and rule files carry the dd- prefix.
-  7. Relative Markdown links resolve.
+  7. Relative Markdown links resolve, and a #fragment, in a link to another
+     Markdown file or to a heading of the same file, names one of its headings
+     (GitHub's anchor rules, with -1, -2 for repeated headings).
   8. Invocation: no skill turns off model invocation (frontmatter
      `disable-model-invocation: true`, or `allow_implicit_invocation: false` in
      a Codex skill's agents/openai.yaml), because skills invoke each other.
@@ -29,12 +31,18 @@ Checks:
      output drops the middle of a longer file.
  10. Settings: every setting a skill names as `key` (default `value`) or
      `key` (default unset) exists in config/config.schema.json with that
-     default, every key the skill passes to ~/.daily-dev/bin/dd-config get
-     states such a default, the skill runs that command, and the key's
+     default, every key the skill passes to the project copy
+     .daily-dev/bin/dd-config get states such a default, the skill runs
+     that command (never the user copy ~/.daily-dev/bin/dd-config, which only
+     restores the project copy), and the key's
      x-usedBy lists exactly the skills that name it. Both editions of a skill
      name the same keys, apart from the subagents.<edition> keys, and no
      SKILL.md hard-codes model: "opus" in place of that setting, or names a
      durable artifact as a literal .daily-dev/ path after its intro.
+ 11. Config version: the highest `## Version N` in each edition's
+     MIGRATION.md equals the CLI's config_version for that edition
+     (cli/src/daily_dev/core/editions.py) and the "**Current version: N**"
+     line in that edition's UPDATE.md.
 """
 
 import json
@@ -212,7 +220,35 @@ def check_editions():
                     problem(f"{ed}/presets/{f}: lacks the dd- prefix")
 
 
+def anchors(path):
+    """The anchors GitHub gives a Markdown file's headings: lowercase, punctuation other than - and spaces
+    dropped, spaces to -, and a repeated anchor suffixed -1, -2, and so on."""
+    # Fences close CommonMark style: the same character, at least as many, and nothing after it, so an inner
+    # ``` inside a ````markdown example does not end the outer fence.
+    lines, fence = [], None
+    for line in read(path).splitlines():
+        m = re.match(r" {0,3}(`{3,}|~{3,})", line)
+        if fence is None:
+            if m:
+                fence = m.group(1)
+            else:
+                lines.append(line)
+        elif m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip()[len(m.group(1)):].strip():
+            fence = None
+    text = "\n".join(lines)
+    seen, out = {}, set()
+    for m in re.finditer(r"^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$", text, re.M):
+        title = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", m.group(1))  # a link's text only
+        title = re.sub(r"<[^>]+>", "", title)
+        slug = re.sub(r"[^\w\- ]", "", title.lower().replace("`", "")).replace(" ", "-")
+        n = seen.get(slug, 0)
+        seen[slug] = n + 1
+        out.add(slug if n == 0 else f"{slug}-{n}")
+    return out
+
+
 def check_links():
+    cache = {}
     for dirpath, dirnames, filenames in os.walk(ROOT):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for f in filenames:
@@ -223,11 +259,41 @@ def check_links():
                 continue
             text = read(rel)
             text = re.sub(r"```.*?```", "", text, flags=re.S)
-            for target in re.findall(r"\]\(([^)\s#]+)(?:#[^)]*)?\)", text):
-                if re.match(r"[a-z]+:", target):
+            text = re.sub(r"`[^`\n]*`", "", text)  # inline code is not a link
+            for target, frag in re.findall(r"\]\(([^)\s#]*)(?:#([^)\s]*))?(?:\s+\"[^\"]*\")?\)", text):
+                if re.match(r"[a-z]+:", target) or (not target and not frag):
                     continue
-                if not os.path.exists(os.path.normpath(os.path.join(dirpath, target))):
+                path = os.path.normpath(os.path.join(dirpath, target)) if target else os.path.join(ROOT, rel)
+                if not os.path.exists(path):
                     problem(f"{rel}: broken link {target}")
+                    continue
+                if frag and path.endswith(".md") and os.path.isfile(path):
+                    key = os.path.relpath(path, ROOT)
+                    if key not in cache:
+                        cache[key] = anchors(key)
+                    if frag.lower() not in cache[key]:
+                        problem(f"{rel}: broken anchor {target}#{frag}")
+
+
+def check_config_versions():
+    """MIGRATION.md, the CLI's config_version, and UPDATE.md's current version agree for each edition."""
+    src = read(os.path.join("cli", "src", "daily_dev", "core", "editions.py"))
+    cli = {}
+    for m in re.finditer(r'Edition\(\s*name="(\w+)"(.*?)\n\)', src, re.S):
+        v = re.search(r"\bconfig_version=(\d+)", m.group(2))
+        cli[m.group(1)] = int(v.group(1)) if v else 0
+    for ed in EDITIONS:
+        found = [int(n) for n in re.findall(r"^## Version (\d+)\b", read(os.path.join(ed, "MIGRATION.md")), re.M)]
+        current = re.findall(r"^\*\*Current version: (\d+)\*\*", read(os.path.join(ed, "UPDATE.md")), re.M)
+        newest = max(found) if found else None
+        if ed not in cli:
+            problem(f"cli/src/daily_dev/core/editions.py: no Edition(name=\"{ed}\") with a config_version")
+        elif newest != cli[ed]:
+            problem(f"{ed}/MIGRATION.md: newest ## Version is {newest}, the CLI's config_version is {cli[ed]}")
+        if len(current) != 1:
+            problem(f"{ed}/UPDATE.md: expected one **Current version: N** line, found {len(current)}")
+        elif int(current[0]) != newest:
+            problem(f"{ed}/UPDATE.md: **Current version: {current[0]}** but the newest ## Version in {ed}/MIGRATION.md is {newest}")
 
 
 def check_invocation_and_size():
@@ -391,6 +457,7 @@ def main():
     check_editions()
     check_resolver_files()
     check_links()
+    check_config_versions()
     check_invocation_and_size()
     check_settings()
     for p in problems:

@@ -56,9 +56,9 @@ GITHUB_USER = Question(
 
 
 def bootstrap(
-    edition_given: bool, scope_given: bool, clone_exists: bool, recorded_mode: str | None
+    edition_given: bool, scope_given: bool, fork_remotes: bool, recorded_mode: str | None
 ) -> Callable[[dict[str, Answer]], list[Question]]:
-    """The questions before the clone exists."""
+    """The questions before the clone exists; ``fork_remotes`` is whether it exists with a fork's remotes."""
 
     def build(answers: dict[str, Answer]) -> list[Question]:
         out = [] if edition_given else [edition_choice()]
@@ -66,7 +66,7 @@ def bootstrap(
             out.append(SCOPE)
         if recorded_mode is None:
             out.append(REPO_MODE)
-        if not clone_exists and (recorded_mode or answers.get("repoMode")) == "fork":
+        if not fork_remotes and (recorded_mode or answers.get("repoMode")) == "fork":
             out.append(GITHUB_USER)
         return out
 

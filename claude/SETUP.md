@@ -162,7 +162,7 @@ CLI: [`cli/src/daily_dev/ops/gitignore.py`](../cli/src/daily_dev/ops/gitignore.p
 
 ### Excluded Skills
 
-Read `$cfg` and check for a `claude.excludeSkills` array. If it exists, those skills should be excluded from installation. On a fresh install there is none yet: show the skill list from [`SKILL-INDEX.md`](SKILL-INDEX.md) and ask which skills to leave out, suggesting `dd-consult-oracle` off macOS. Write the answer to `claude.excludeSkills` in `$cfg` right away (creating the file with `{}` when it is missing), because the copy loop below reads it from there. Example config:
+Read `$cfg` and check for a `claude.excludeSkills` array. If it exists, those skills should be excluded from installation. On a fresh install there is none yet: show the skill list from [`SKILL-INDEX.md`](SKILL-INDEX.md) and ask which skills to leave out, suggesting `dd-consult-oracle` off macOS. Write the answer to `claude.excludeSkills` in `$cfg` right away (creating the file with `{}` when it is missing), because the copy step below reads it from there. Example config:
 
 ```json
 {
@@ -178,27 +178,22 @@ CLI: [`cli/src/daily_dev/ops/record.py`](../cli/src/daily_dev/ops/record.py) wri
 
 ### Copy Skills
 
-Copy each skill directory from the local repo to `$skills`, skipping any skills in `claude.excludeSkills`:
+Create `$skills` if it is missing, then copy each folder in `~/.daily-dev/repo/claude/skills/` into `$skills` under its own name: `~/.claude/skills/<name>` in User scope, `<root>/.claude/skills/<name>` in Repository scope. Copying over an earlier copy replaces its files. Skip a name when:
 
-The loop reads the exclusion list with `jq`. Check `jq --version` first; if it is missing, install it now (see the jq entry in Step 3), because without it the loop installs every skill.
+- it is listed in `claude.excludeSkills` in `$cfg` (Excluded Skills above, which adds `dd-contribute-daily-dev` in clone mode), or
+- `$skills/<name>` is already a symbolic link. It is the user's own, or an earlier link-mode install, and a copy would write into its target; report it as `kept existing link: <name>`.
 
-```bash
-. ~/.daily-dev/target-claude.sh || exit 1
-mkdir -p "$skills"
-exclude=$(jq -r '.claude.excludeSkills // [] | .[]' "$cfg" 2>/dev/null)
-for skill in ~/.daily-dev/repo/claude/skills/*; do
-  [ -d "$skill" ] || continue
-  name=$(basename "$skill")
-  echo "$exclude" | grep -qxF "$name" && continue
-  # A link here is the user's own (or an earlier link-mode install); cp would write into its target.
-  [ -L "$skills/$name" ] && { echo "kept existing link: $name"; continue; }
-  cp -R "$skill" "$skills/"
-done
+For example, with `"excludeSkills": ["dd-consult-oracle"]` in User scope, `~/.claude/skills/` ends up holding a folder for every skill in the clone except `dd-consult-oracle`:
+
+```text
+~/.claude/skills/dd-help/SKILL.md
+~/.claude/skills/dd-finalize/SKILL.md
+...
 ```
 
 Many skills depend on each other, so installing only a subset will leave gaps in pipelines like `/dd-finalize`.
 
-**Maintainers (fork or source mode):** to work on Daily-Dev itself, link the skills instead of copying them, so edits in `~/.daily-dev/repo` take effect in the next session without an update. Use `AskUserQuestion` to offer **Copy** (Recommended) and **Link**. For **Link**, first clear any copies from an earlier install (real folders only; the loop keeps existing links), because `ln` would otherwise create the link inside the existing folder: compare each copied skill with the repo (`diff -rq`), ask about any skill the user customized, and move the copies to the system trash. Then run the loop above with `ln -sfn "$skill" "$skills/$name"` in place of the `cp` line, and set `claude.linkSkills` to `true` in `$cfg` (Initialize Config below). Linked skills cannot carry local customizations apart from the repo's own working tree. In Repository scope, offer **Link** only when the skills stay out of git, since a committed link points into one user's home.
+**Maintainers (fork or source mode):** to work on Daily-Dev itself, link the skills instead of copying them, so edits in `~/.daily-dev/repo` take effect in the next session without an update. Use `AskUserQuestion` to offer **Copy** (Recommended) and **Link**. For **Link**, first clear any copies from an earlier install (real folders only; the copy step keeps existing links), because `ln` would otherwise create the link inside the existing folder: compare each copied skill with the repo (`diff -rq`), ask about any skill the user customized, and move the copies to the system trash. Then link each skill instead of copying it, with the same skips: `. ~/.daily-dev/target-claude.sh && ln -sfn ~/.daily-dev/repo/claude/skills/<name> "$skills/<name>"`, and set `claude.linkSkills` to `true` in `$cfg` (Initialize Config below). Linked skills cannot carry local customizations apart from the repo's own working tree. In Repository scope, offer **Link** only when the skills stay out of git, since a committed link points into one user's home.
 
 Verify installation by confirming the skill directories exist in `$skills`.
 
@@ -228,11 +223,7 @@ CLI: [`cli/src/daily_dev/ops/claude_settings.py`](../cli/src/daily_dev/ops/claud
 
 ### Initialize Config
 
-Create or update `$cfg`, and keep the shared values in `~/.daily-dev/config.json`:
-
-```bash
-mkdir -p ~/.daily-dev/projects
-```
+Create or update `$cfg`, and keep the shared values in `~/.daily-dev/config.json`. `$cfg` is `~/.daily-dev/config.json` in User scope and `~/.daily-dev/projects/<id>.json` in Repository scope (the Install Target block creates `~/.daily-dev/projects/`). Create either file as `{}` when it is missing, and merge the keys below into it, keeping every other key.
 
 Set `repoMode` in `~/.daily-dev/config.json`, and the `claude` values in `$cfg`:
 - `repoMode` (top-level) to `"clone"`, `"fork"`, or `"source"` based on the user's choice
@@ -299,11 +290,11 @@ git config --global core.excludesfile
 ```
 
 - If set, append `.daily-dev/` to that file if it is not already present.
-- If not set, use Git's standard XDG path:
+- If not set, use Git's standard XDG path, `$XDG_CONFIG_HOME/git/ignore`, or `~/.config/git/ignore` when `XDG_CONFIG_HOME` is unset: create the folder and the file when they are missing, then add the line `.daily-dev/` at the end of the file, unless a line that is exactly `.daily-dev/` is already there. Add it once: a repeated setup finds the line and leaves the file as it is. For example, a file that held only `*.swp` ends up as:
 
-```bash
-mkdir -p ~/.config/git
-grep -qxF '.daily-dev/' ~/.config/git/ignore 2>/dev/null || echo '.daily-dev/' >> ~/.config/git/ignore
+```text
+*.swp
+.daily-dev/
 ```
 
 Do not set `core.excludesfile` — the XDG path works automatically without it.
@@ -326,7 +317,7 @@ Skills and setup call these tools; without them, parts of Daily-Dev fail or fall
 
 ### jq (Required)
 
-The install, setup, and update commands read and write the shared `~/.daily-dev/config.json` and the install's record `$cfg` (the same file in User scope, a file in `~/.daily-dev/projects/` in Repository scope) with `jq`. Without it, the install loop cannot read `excludeSkills` from `$cfg` and silently installs every skill.
+The install, setup, and update commands read and write the shared `~/.daily-dev/config.json` and the install's record `$cfg` (the same file in User scope, a file in `~/.daily-dev/projects/` in Repository scope) with `jq`. Without it, the setup and update blocks cannot read or write `$cfg`.
 
 Install it from your package manager (for example `brew install jq` or `sudo apt install jq`). Verify: `jq --version`.
 
