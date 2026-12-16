@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/AndreHahm/daily-dev/compare/v0.1.0...v0.1.1) (2026-12-16)
+
+
+### Features
+
+* record each install's commit and what it installed, and derive its release from trusted tags ([#93](https://github.com/AndreHahm/daily-dev/issues/93)) ([14f4721](https://github.com/AndreHahm/daily-dev/commit/14f47219739dcc1e8e6326931888ef71c21a88e5))
+
 ## 0.1.0 (2026-12-16)
 
 
