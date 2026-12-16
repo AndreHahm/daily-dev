@@ -44,3 +44,16 @@ Self = Annotated[
 Restart = Annotated[
     bool, typer.Option("--restart", help="Drop the update planned before and plan it again from a fresh fetch.")
 ]
+Continue = Annotated[
+    bool,
+    typer.Option(
+        "--continue", help="Resume the update a reinstalled daily-dev handed over; it never reinstalls again."
+    ),
+]
+AllowSelfUpdate = Annotated[
+    bool,
+    typer.Option(
+        "--allow-self-update",
+        help="Approve reinstalling daily-dev from the new head, a question --yes does not answer.",
+    ),
+]

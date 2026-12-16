@@ -36,8 +36,8 @@
   │            the example settings file.                                        │
   │ uninstall  Uninstall one install of Daily-Dev, moving what it added to the   │
   │            trash; --self also removes the CLI.                               │
-  │ update     Plan an update of every Daily-Dev install: migrations, changelog, │
-  │            and questions.                                                    │
+  │ update     Update every Daily-Dev install: migrations, skills, settings,     │
+  │            hooks, and the CLI itself.                                        │
   │ help       Show the help of daily-dev or of one of its commands.             │
   │ version    Show the version of daily-dev.                                    │
   ╰──────────────────────────────────────────────────────────────────────────────╯
@@ -67,8 +67,8 @@
   │            the example settings file.                                        │
   │ uninstall  Uninstall one install of Daily-Dev, moving what it added to the   │
   │            trash; --self also removes the CLI.                               │
-  │ update     Plan an update of every Daily-Dev install: migrations, changelog, │
-  │            and questions.                                                    │
+  │ update     Update every Daily-Dev install: migrations, skills, settings,     │
+  │            hooks, and the CLI itself.                                        │
   │ help       Show the help of daily-dev or of one of its commands.             │
   │ version    Show the version of daily-dev.                                    │
   ╰──────────────────────────────────────────────────────────────────────────────╯

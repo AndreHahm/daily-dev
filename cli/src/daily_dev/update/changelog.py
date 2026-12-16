@@ -26,11 +26,9 @@ def _skill(path: str, prefix: str) -> str | None:
     return rest.split("/", 1)[0] if rest != path and "/" in rest else None
 
 
-def skills(clone: Path, source: str, old: str, new: str) -> list[dict[str, str]]:
-    """Each changed skill once: added, removed, renamed (with its old name), or modified."""
-    folder = f"{source}/skills"
-    prefix = f"{folder}/"
-    before, after = set(gitops.tree_names(clone, old, folder)), set(gitops.tree_names(clone, new, folder))
+def _moves(clone: Path, source: str, old: str, new: str) -> tuple[dict[str, str], set[str]]:
+    """Skill folders git sees moved (new name to old), and every skill a change touched."""
+    prefix = f"{source}/skills/"
     moves: dict[str, str] = {}
     touched: set[str] = set()
     for status, paths in _name_status(clone, old, new, prefix):
@@ -38,8 +36,24 @@ def skills(clone: Path, source: str, old: str, new: str) -> list[dict[str, str]]
         touched.update(names)
         if status == "R" and len(names) == 2 and names[0] != names[1] and paths[1].endswith("/SKILL.md"):
             moves[names[1]] = names[0]
-    # A move is a rename only when the old folder is gone and the new one is new; otherwise it is a copy.
-    renamed = {n: o for n, o in moves.items() if o not in after and n not in before}
+    return moves, touched
+
+
+def renames(clone: Path, source: str, old: str, new: str) -> dict[str, str]:
+    """Skills renamed upstream, new name to old: a move only counts when the old folder is gone and the new one
+    is new; otherwise it is a copy."""
+    folder = f"{source}/skills"
+    before, after = set(gitops.tree_names(clone, old, folder)), set(gitops.tree_names(clone, new, folder))
+    moves, _ = _moves(clone, source, old, new)
+    return {n: o for n, o in moves.items() if o not in after and n not in before}
+
+
+def skills(clone: Path, source: str, old: str, new: str) -> list[dict[str, str]]:
+    """Each changed skill once: added, removed, renamed (with its old name), or modified."""
+    folder = f"{source}/skills"
+    before, after = set(gitops.tree_names(clone, old, folder)), set(gitops.tree_names(clone, new, folder))
+    _, touched = _moves(clone, source, old, new)
+    renamed = renames(clone, source, old, new)
     out = []
     for name in sorted((touched - set(renamed.values())) | set(renamed)):
         if name in renamed:

@@ -9,6 +9,7 @@ import secrets
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from daily_dev.core import files
 from daily_dev.core.result import Refused
@@ -31,6 +32,11 @@ class RunState:
     created: str
     completed: list[str] = field(default_factory=list)
     version: int = VERSION
+    phase: str = "planned"  # "applying" once the apply pass started; a run then resumes instead of planning
+    answers: dict[str, Any] = field(default_factory=dict)
+    waiting: dict[str, list[str]] = field(default_factory=dict)  # per install, skills that wait for a choice
+    matrix: dict[str, list[dict[str, Any]]] = field(default_factory=dict)  # per install, the entries it applies
+    warnings: list[str] = field(default_factory=list)  # told by a run that handed over to a reinstalled CLI
 
     @property
     def pinned(self) -> Pinned:

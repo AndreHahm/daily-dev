@@ -28,13 +28,14 @@ def needed(ws: Workspace, clone: Path, config: Path) -> bool:
     return tree is not None and tree != recorded(ws, config)
 
 
-def plan(ws: Workspace, clone: Path, config: Path) -> None:
+def plan(ws: Workspace, clone: Path, config: Path) -> bool:
+    """Stage the reinstall; return whether one is staged."""
     tree = build_tree(clone)
     if tree is None or tree == recorded(ws, config):
-        return
+        return False
     if shutil.which("uv") is None:
         ws.warnings.append("uv is missing, so daily-dev keeps running from where it was installed")
-        return
+        return False
     source = clone / "cli"
     command = ["uv", "tool", "install", "--reinstall", "--constraints", str(source / "constraints.txt"), str(source)]
     ws.change("uv tool daily-dev", "", Action.changed, tree)
@@ -47,6 +48,7 @@ def plan(ws: Workspace, clone: Path, config: Path) -> None:
 
     ws.act(install)
     ws.record(config, [(("cli", "buildTree"), tree)])
+    return True
 
 
 def path_hint() -> str | None:

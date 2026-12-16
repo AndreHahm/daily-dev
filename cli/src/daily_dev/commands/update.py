@@ -1,32 +1,50 @@
-"""``daily-dev update``: plan an update of every install from the pinned head of the Daily-Dev remote.
+"""``daily-dev update``: update the clone, the CLI itself, and every install, from one pinned commit.
 
-The plan pass fetches, pins the commit, and works out, for every install, the migrations it runs, the changelog,
-and every question, all at once. It writes nothing to any install. A plan pass that stops for answers leaves the
-run state, so the run that brings the answers plans from the same commit; applying the plan comes later.
+The plan pass fetches, pins the commit, and works out every install's migrations, audit matrix, changelog, and
+questions, all at once, writing nothing to any install. A run that stops for answers leaves the run state, so
+the run that brings them plans from the same commit. The apply pass then brings the clone to that commit,
+reinstalls the CLI when the user agrees and hands over to it, and updates each install step by step; an
+interrupted run resumes where it stopped.
 """
 
 import dataclasses
+import shutil
 from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
-from daily_dev.core import gitops
+from daily_dev.core import files, gitops
 from daily_dev.core.answers import Answer, Answers, Option, Question
+from daily_dev.core.editions import Scope
 from daily_dev.core.lock import write_lock
+from daily_dev.core.resolver import ResolverError
 from daily_dev.core.result import InputNeeded, Refused, Report, run
 from daily_dev.core.target import InstallTarget
-from daily_dev.ops import clone, self_install
-from daily_dev.ops.base import Context, Workspace
+from daily_dev.ops import clone, gitignore, questions, resolver_install, self_install
+from daily_dev.ops.base import Context, StepFailed, Workspace, commit_list
+from daily_dev.options import AllowSelfUpdate, ConfirmUserAnswers, Continue, DryRun, Json, Restart, Yes
 from daily_dev.options import Answers as AnswersOption
-from daily_dev.options import ConfirmUserAnswers, DryRun, Json, Restart, Yes
-from daily_dev.update import changelog, plan, state
+from daily_dev.update import apply, changelog, matrix, plan, recorded, state
 from daily_dev.update.source import Pinned, pin
 
 O = Option
-PLAN_ONLY = (
-    "daily-dev update plans the update but does not apply it yet; run /dd-update-daily-dev to apply it until a "
-    "later daily-dev does"
+PROCEED = Question("proceed", "Apply this update?", (O("update", "Update"), O("stop", "Stop")))
+SELF_UPDATE = Question(
+    "selfUpdate",
+    "daily-dev itself changed at the new head. Reinstall it from there before updating? This runs uv.",
+    (
+        O("install", "Reinstall it", "The new daily-dev then runs the update, with its own migrations"),
+        O("skip", "Skip"),
+    ),
+    user_only=True,
+    yes="skip",
 )
+CLONE_DIRTY = Question(
+    "cloneDirty",
+    "The Daily-Dev clone has local changes. Stash them before the update brings it to the new head?",
+    (O("stop", "Stop", "Commit or stash them yourself, then update again"), O("stash", "Stash them")),
+)
+WAITING = "customized skills, collisions, and skills removed upstream that you changed"
 
 
 @dataclasses.dataclass
@@ -34,6 +52,9 @@ class Options:
     answers: Answers
     dry_run: bool
     restart: bool = False
+    continue_: bool = False
+    allow_self_update: bool = False
+    as_json: bool = False
 
 
 def _label(t: InstallTarget) -> str:
@@ -51,10 +72,13 @@ def drop_question(t: InstallTarget) -> Question:
 
 
 def _start(home: Path, opts: Options, repo: Path, mode: str) -> tuple[Pinned, state.RunState | None]:
-    """The pinned head: the run state's, which a run that brings answers keeps, or a fresh fetch."""
+    """The pinned head: the run state's, which a later run of the same update keeps, or a fresh fetch."""
     if opts.restart and not opts.dry_run:
         state.clear(home)
     saved = None if opts.restart else state.load(home)
+    if opts.continue_ and (saved is None or saved.phase != "applying"):
+        msg = "there is no update to continue; run daily-dev update"
+        raise Refused(msg)
     if saved is None:
         return pin(repo, mode), None
     if not gitops.has_commit(repo, saved.head):
@@ -63,8 +87,37 @@ def _start(home: Path, opts: Options, repo: Path, mode: str) -> tuple[Pinned, st
     return saved.pinned, saved
 
 
-def _contexts(ws: Workspace, found: plan.Targets, repo: Path, answers: dict[str, Answer], mode: str) -> list[Context]:
-    return [Context(ws, t, repo, answers, mode) for t in found.live]
+@dataclasses.dataclass
+class Plan:
+    home: Path
+    repo: Path
+    mode: str
+    pinned: Pinned
+    found: plan.Targets
+    trees: Path
+
+    def contexts(self, ws: Workspace, answers: dict[str, Answer]) -> list[Context]:
+        return [Context(ws, t, self.repo, answers, self.mode, plan.prefix(t)) for t in self.found.live]
+
+    def additions(self, ctx: Context) -> Path:
+        return self.trees / "head" / ctx.edition.source / "ADDITIONS.md"
+
+    def additions_changed(self, ctx: Context) -> bool:
+        last = plan.recorded(ctx, "lastUpdateHead")
+        if not isinstance(last, str) or not gitops.has_commit(self.repo, last):
+            return True
+        return changelog.additions(self.repo, ctx.edition.source, last, self.pinned.head) is not None
+
+    def outstanding(self, cli_changed: bool) -> bool:
+        """Whether there is anything to apply: a stale install, a gone one, or a new CLI."""
+        if self.found.gone or cli_changed:
+            return True
+        ws = Workspace(self.home, dry_run=True)
+        return any(
+            plan.recorded(ctx, "lastUpdateHead") != self.pinned.head
+            or plan.recorded_version(ctx) < ctx.edition.config_version
+            for ctx in self.contexts(ws, {})
+        )
 
 
 def update_report(opts: Options, home: Path) -> Report:
@@ -83,62 +136,109 @@ def update_report(opts: Options, home: Path) -> Report:
         msg = "no Daily-Dev install is recorded; run daily-dev install first"
         raise Refused(msg)
     pinned, saved = _start(home, opts, repo, mode)
+    resuming = saved is not None and saved.phase == "applying"
     digest = plan.plan_hash(pinned.head, home, found, repo)
-    if saved is not None and saved.planHash != digest:
+    if saved is not None and not resuming and saved.planHash != digest:
         msg = (
             f"the installs changed since the update was planned on {saved.created}; "
             "run update --restart to plan it again"
         )
         raise Refused(msg)
+    trees = files.temp_dir("update")
+    try:
+        p = Plan(home, repo, mode, pinned, found, trees)
+        return _run(opts, p, saved, digest)
+    finally:
+        shutil.rmtree(trees, ignore_errors=True)  # daily-dev's own temporary trees, rebuilt on every run
+
+
+def _run(opts: Options, p: Plan, saved: state.RunState | None, digest: str) -> Report:
+    home, repo, pinned = p.home, p.repo, p.pinned
+    config = home / ".daily-dev" / "config.json"
+    resuming = saved is not None and saved.phase == "applying"
+    for edition in {t.edition for t in p.found.live}:
+        matrix.extract(repo, pinned.head, edition.source, p.trees / "head")
+    cli = plan.cli_change(repo, pinned.head, self_install.recorded(Workspace(home, dry_run=True), config))
+    self_updated = saved is not None and "selfUpdate" in saved.completed
+    dirty = gitops.status(repo)
 
     def build(answers: dict[str, Answer]) -> list[Question]:
         ws = Workspace(home, dry_run=True)
-        asked = [drop_question(t) for t in found.gone]
-        for ctx in _contexts(ws, found, repo, answers, mode):
+        asked = [drop_question(t) for t in p.found.gone]
+        if p.outstanding(cli["changed"]):
+            asked.append(PROCEED)
+        if cli["changed"] and not (opts.continue_ or self_updated):
+            asked.append(SELF_UPDATE)
+        if dirty and not (saved is not None and "clone" in saved.completed):
+            asked.append(CLONE_DIRTY)
+        for ctx in p.contexts(ws, answers):
             asked += plan.migrate(ctx, pinned.head).questions
+            full = dataclasses.replace(ctx, answers={**recorded.answers(ctx), **answers})
+            if "sl" in ctx.edition.settings and full.answer("autoMode") is None:
+                asked.append(questions.auto_mode(ctx))
+            if p.additions_changed(ctx):
+                asked += questions.replace_sections(full, p.additions(ctx), keep_on_yes=True)
         return list({q.id: q for q in asked}.values())
 
+    known: dict[str, Answer] = dict(saved.answers) if resuming and saved else {}
+    if opts.allow_self_update:
+        known.setdefault("selfUpdate", "install")
     try:
-        answers = opts.answers.resolve_all(build)
+        answers = opts.answers.resolve_all(build, known)
     except InputNeeded:
         if saved is None and not opts.dry_run:
             state.save(home, state.RunState.new(pinned, digest))
         raise
 
-    ws = Workspace(home, dry_run=True)
+    report = _plan_report(opts, p, answers, digest, saved, cli, dirty)
+    proceed = answers.get("proceed")
+    if opts.dry_run or proceed is None and not resuming:
+        return report
+    if not resuming and (proceed == "stop" or answers.get("cloneDirty") == "stop"):
+        report.warn("stopped before applying the update; nothing changed")
+        if not opts.dry_run:
+            state.clear(home)
+        return report
+    return _apply(opts, p, answers, saved or state.RunState.new(pinned, digest), report)
+
+
+def _plan_report(
+    opts: Options,
+    p: Plan,
+    answers: dict[str, Answer],
+    digest: str,
+    saved: state.RunState | None,
+    cli: dict[str, Any],
+    dirty: list[str],
+) -> Report:
+    ws = Workspace(p.home, dry_run=True)
     report = Report(changes=ws.changes, warnings=ws.warnings, dry_run=True)
-    ws.warnings.extend(found.warnings)
-    dirty = gitops.status(repo)
+    ws.warnings.extend(p.found.warnings)
     if dirty:
-        ws.warnings.append(f"{repo} has local changes, which the update's pull may stop at; commit or stash them")
-    targets: list[dict[str, Any]] = []
-    for ctx in _contexts(ws, found, repo, answers, mode):
-        targets.append(_target(ctx, pinned, report))
-    for t in found.gone:
+        ws.warnings.append(f"{p.repo} has local changes: {', '.join(line[3:] for line in dirty[:5])}")
+    targets = [_target(ctx, p, report) for ctx in p.contexts(ws, answers)]
+    for t in p.found.gone:
         targets.append({**t.to_json(), "status": "gone", "dropRecord": answers.get(f"dropRecord.{t.record.stem}")})
     ws.warnings.extend(w for w in opts.answers.warnings if w not in ws.warnings)
-    built = self_install.recorded(ws, config)
     report.data = {
         "run": {
-            "remote": pinned.remote,
-            "branch": pinned.branch,
-            "head": pinned.head,
+            "remote": p.pinned.remote,
+            "branch": p.pinned.branch,
+            "head": p.pinned.head,
             "planHash": digest,
             "resumed": saved is not None,
         },
-        "clone": {"path": str(repo), "dirty": dirty},
-        "cli": plan.cli_change(repo, pinned.head, built),
+        "clone": {"path": str(p.repo), "dirty": dirty},
+        "cli": cli,
         "targets": targets,
     }
     report.data["notes"] = _notes(report.data)
-    ws.warnings.append(PLAN_ONLY)
-    if saved is not None and not opts.dry_run:
-        state.clear(home)  # nothing is left to apply in this version, so the run is complete
     return report
 
 
-def _target(ctx: Context, pinned: Pinned, report: Report) -> dict[str, Any]:
-    migrated = plan.migrate(ctx, pinned.head)
+def _target(ctx: Context, p: Plan, report: Report) -> dict[str, Any]:
+    head = p.pinned.head
+    migrated = plan.migrate(ctx, head)
     last = plan.recorded(ctx, "lastUpdateHead")
     out: dict[str, Any] = {
         **ctx.target.to_json(),
@@ -146,20 +246,65 @@ def _target(ctx: Context, pinned: Pinned, report: Report) -> dict[str, Any]:
         "configVersion": {"from": migrated.version, "to": max(migrated.version, ctx.edition.config_version)},
         "migrations": migrated.steps,
         "changelog": None,
+        "matrix": [],
     }
-    current = last == pinned.head and migrated.version >= ctx.edition.config_version
+    current = last == head and migrated.version >= ctx.edition.config_version
     out["status"] = "blocked" if migrated.blocked else "current" if current else "outdated"
     if migrated.blocked:
         report.problem("migration-blocked", f"{_label(ctx.target)}: {migrated.blocked}")
     ctx.ws.warnings.extend(f"{_label(ctx.target)}: {note}" for note in migrated.notes)
-    if isinstance(last, str) and last != pinned.head:
-        if gitops.has_commit(ctx.clone, last):
-            out["changelog"] = changelog.build(ctx.clone, ctx.edition.source, last, pinned.head)
-        else:
-            ctx.ws.warnings.append(
-                f"{_label(ctx.target)}: the clone does not have {last}, the commit it was last updated to, "
-                "so the update compares the installed skills with the head alone"
-            )
+    old_ref = last if isinstance(last, str) and gitops.has_commit(ctx.clone, last) else None
+    if isinstance(last, str) and old_ref is None:
+        ctx.ws.warnings.append(
+            f"{_label(ctx.target)}: the clone does not have {last}, the commit it was last updated to, "
+            "so each installed skill counts as a collision"
+        )
+    if old_ref is not None and old_ref != head:
+        out["changelog"] = changelog.build(ctx.clone, ctx.edition.source, old_ref, head)
+    if not current and recorded.answers(ctx).get(f"{ctx.prefix}.skillMode") != "link":
+        trees = p.trees / "plan" / plan.folder_name(ctx.target)
+        matrix.extract(ctx.clone, old_ref, f"{ctx.edition.source}/skills", trees / "old")
+        matrix.extract(ctx.clone, head, f"{ctx.edition.source}/skills", trees / "new")
+        out["matrix"] = [e.to_json() for e in matrix.build(ctx, old_ref, head, trees)]
+    return out
+
+
+def _apply(opts: Options, p: Plan, answers: dict[str, Answer], run_state: state.RunState, report: Report) -> Report:
+    home, config = p.home, p.home / ".daily-dev" / "config.json"
+    run_state.phase, run_state.answers = "applying", answers
+    state.save(home, run_state)
+    ws = Workspace(home)
+    out = Report(changes=ws.changes, warnings=ws.warnings, data=report.data)
+    ws.warnings.extend(w for w in [*run_state.warnings, *report.warnings] if w not in ws.warnings)
+    a = apply.Apply(ws, p.repo, p.pinned, answers, run_state, p.trees, continuing=opts.continue_)
+    if not a.done("clone"):
+        apply.bring_clone(a)
+        a.mark("clone")
+    if not a.done("selfUpdate"):
+        apply.self_update(a, config)
+    if not a.done("resolver"):
+        resolver_install.user_copy(ws, p.repo)
+        a.mark("resolver")
+    if any(t.scope is Scope.user for t in p.found.live) and not a.done("userIgnore"):
+        gitignore.user_scope(ws)
+        a.mark("userIgnore")
+    for t in p.found.gone:
+        key = f"drop:{t.record.stem}:{t.edition.name}"
+        if answers.get(f"dropRecord.{t.record.stem}") == "drop" and not a.done(key):
+            apply.drop(Context(ws, t, p.repo, {}, p.mode, plan.prefix(t)))
+            a.mark(key)
+    for ctx in p.contexts(ws, answers):
+        key = f"{ctx.edition.name}:{ctx.target.record.stem}"
+        additions = p.additions_changed(ctx)
+        apply.install_steps(a, ctx, key, additions)
+    roots = {t.root for t in p.found.live if t.root is not None}
+    out.data = {**report.data, "commit": commit_list(ws, roots), "waiting": run_state.waiting}
+    notes = list(report.data.get("notes", []))
+    if out.data["commit"]:
+        notes.append("Commit these tracked files yourself: " + ", ".join(out.data["commit"]))
+    notes.append("Start a new session to load the updated skills.")
+    out.data["notes"] = notes
+    state.clear(home)
     return out
 
 
@@ -179,6 +324,9 @@ def _notes(data: dict[str, Any]) -> list[str]:
                 lines.append(f"    {entry['status']}: {entry['name']}{moved}")
             if log["additions"]:
                 lines.append(f"    instruction additions {log['additions']['status']}")
+        waiting = [s["name"] for s in t.get("matrix", []) if s["action"] == "pending"]
+        if waiting:
+            lines.append(f"    waiting for a later daily-dev ({WAITING}): {', '.join(waiting)}")
     if data["cli"]["changed"]:
         lines.append("  daily-dev itself changed at this head")
     return lines
@@ -190,10 +338,15 @@ def execute(opts: Options, home: Path | None = None) -> Report:
     with lock:
         try:
             return update_report(opts, home)
-        except (gitops.GitError, OSError) as error:
-            report = Report(dry_run=True)
-            report.problem("step-failed", f"{error}; run update again")
+        except apply.Reexec:
+            pass
+        except (StepFailed, gitops.GitError, ResolverError, OSError) as error:
+            report = Report(dry_run=opts.dry_run)
+            report.problem("step-failed", f"{error}; run update again to resume")
             return report
+    apply.reexec(opts.as_json)  # outside the lock, which the new process takes again
+    msg = "unreachable: the reinstalled daily-dev replaces this process"
+    raise AssertionError(msg)
 
 
 def update(
@@ -201,13 +354,15 @@ def update(
     answers: AnswersOption = None,
     confirm_user_answers: ConfirmUserAnswers = False,
     restart: Restart = False,
+    continue_: Continue = False,
+    allow_self_update: AllowSelfUpdate = False,
     json: Json = False,
     dry_run: DryRun = False,
 ) -> None:
-    """Plan an update of every Daily-Dev install: migrations, changelog, and questions."""
+    """Update every Daily-Dev install: migrations, skills, settings, hooks, and the CLI itself."""
 
     def operation() -> Report:
         given = Answers(answers, yes=yes, confirm_user_answers=confirm_user_answers, json_output=json)
-        return execute(Options(given, dry_run, restart))
+        return execute(Options(given, dry_run, restart, continue_, allow_self_update, json))
 
     run(operation, as_json=json, dry_run=dry_run)

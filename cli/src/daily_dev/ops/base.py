@@ -228,6 +228,12 @@ class Context:
     clone: Path
     answers: dict[str, Answer]
     repo_mode: str
+    # The question ids' prefix: the edition, or for one of several installs in a run, the install's own.
+    qid_prefix: str | None = None
+
+    @property
+    def prefix(self) -> str:
+        return self.qid_prefix or self.edition.name
 
     @property
     def edition(self) -> Any:
@@ -246,8 +252,8 @@ class Context:
         return self.target.scope is Scope.repository
 
     def answer(self, qid: str) -> Answer | None:
-        """The answer to this edition's question ``qid`` (``<edition>.<qid>``)."""
-        return self.answers.get(f"{self.edition.name}.{qid}")
+        """The answer to this install's question ``qid`` (``<prefix>.<qid>``)."""
+        return self.answers.get(f"{self.prefix}.{qid}")
 
     def root_for(self, path: Path) -> Path | None:
         """The repository root a write to ``path`` stays inside, or None for a file outside the repository."""

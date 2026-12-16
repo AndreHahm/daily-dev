@@ -153,13 +153,16 @@ class Answers:
                 return question.yes
         return None
 
-    def resolve_all(self, build: Callable[[dict[str, Answer]], Sequence[Question]]) -> dict[str, Answer]:
+    def resolve_all(
+        self, build: Callable[[dict[str, Answer]], Sequence[Question]], known: dict[str, Answer] | None = None
+    ) -> dict[str, Answer]:
         """Answer the questions ``build`` returns for the answers so far, until it returns no new one.
 
         ``build`` asks a follow-up question only once the answer it depends on is known, so the missing questions
-        raised in InputNeeded are every question that can be asked with the answers given.
+        raised in InputNeeded are every question that can be asked with the answers given. ``known`` holds
+        answers an earlier run of the same operation already took.
         """
-        answers: dict[str, Answer] = {}
+        answers: dict[str, Answer] = dict(known or {})
         missing: dict[str, Question] = {}
         while new := [q for q in build(answers) if q.id not in answers and q.id not in missing]:
             for question in new:

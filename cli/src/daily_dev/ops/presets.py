@@ -61,6 +61,49 @@ def plan(ctx: Context) -> None:
         _add(ctx, s, name, KINDS, ("permissionPresets", "managed"), ("permissionPresets", "presets"))
 
 
+def reconcile(ctx: Context) -> None:
+    """Remove the managed rules the recorded presets no longer hold; the user's own rules are never touched.
+
+    The settings write goes first, so an interruption leaves the record claiming a rule that is already gone,
+    never a Daily-Dev rule that nothing claims.
+    """
+    if ctx.edition.presets is None:
+        return
+    rec = _edition(ctx)
+    sp, pp = _object(rec.get("secretProtection")), _object(rec.get("permissionPresets"))
+    tracked = []
+    if sp.get("enabled"):
+        tracked.append((("deny",), ("secretProtection", "managedDeny"), _strings(sp.get("presets"))))
+    if _strings(pp.get("presets")):
+        tracked.append((KINDS, ("permissionPresets", "managed"), _strings(pp.get("presets"))))
+    ws, s = ctx.ws, ctx.target.settings("s")
+    for kinds, key, names in tracked:
+        want = {k: {r for n in names for r in _preset(ctx, n).get(k, [])} for k in kinds}
+        node: Any = rec
+        for part in key:
+            node = node.get(part, {}) if isinstance(node, dict) else {}
+        managed_rules = {k: _strings(node) if kinds == ("deny",) else _strings(_object(node).get(k)) for k in kinds}
+        drop = {k: [r for r in managed_rules[k] if r not in want[k]] for k in kinds}
+        if not any(drop.values()):
+            continue
+        settings = ws.read_json(s) or {}
+        perms = settings.get("permissions")
+        if isinstance(perms, dict):
+            for kind, rules in drop.items():
+                have = perms.get(kind)
+                if isinstance(have, list) and any(r in rules for r in have):
+                    perms[kind] = [r for r in have if r not in rules]
+                    for rule in rules:
+                        if rule in have:
+                            ws.change(s, f"permissions.{kind}", Action.removed, rule)
+            ws.write_json(s, settings, root=ctx.root_for(s))
+        if kinds == ("deny",):
+            edits = [ctx.edit(key, [r for r in managed_rules["deny"] if r not in drop["deny"]])]
+        else:
+            edits = [ctx.edit((*key, k), [r for r in managed_rules[k] if r not in drop[k]]) for k in kinds]
+        ws.record(ctx.target.record, edits)
+
+
 def _edition(ctx: Context) -> dict[str, Any]:
     obj = (ctx.ws.read_json(ctx.target.record) or {}).get(ctx.edition.name)
     return obj if isinstance(obj, dict) else {}

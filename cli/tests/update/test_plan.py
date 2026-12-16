@@ -27,7 +27,6 @@ def test_an_install_at_the_head_is_current_and_nothing_is_written(home, upstream
     assert [t["status"] for t in out["targets"]] == ["current", "current"]
     assert all(t["migrations"] == [] and t["changelog"] is None for t in out["targets"])
     assert out["dryRun"] is True and out["changes"] == []
-    assert any("does not apply it yet" in w for w in out["warnings"])
     assert files(home) == before
 
 
@@ -45,7 +44,7 @@ def test_the_changelog_lists_added_modified_renamed_and_removed_skills(home, ups
             f.write("\n## A New Section\n\nText.\n")
 
     head = push(release, "release")
-    code, out = update()
+    code, out = update("--dry-run", "--yes")
     assert code == 0, out
     assert out["run"]["head"] == head
     claude, codex = out["targets"]
@@ -77,6 +76,8 @@ def test_answers_for_every_target_come_in_one_round_and_the_head_stays_pinned(ho
         "codex.secretProtection",
         "codex.taskContinuation",
         "dropRecord.gone",
+        "claude.autoMode",
+        "proceed",
     }
     saved = load(home / STATE)
     assert saved["head"] == head and saved["remote"] == "origin" and saved["branch"] == "main"
@@ -89,9 +90,11 @@ def test_answers_for_every_target_come_in_one_round_and_the_head_stays_pinned(ho
         "codex.secretProtection": "enable",
         "codex.taskContinuation": "enable",
         "dropRecord.gone": "keep",
+        "claude.autoMode": "add",
+        "proceed": "stop",
     }
     code, out = update(answers=answers)
-    assert code == 0, out
+    assert code == 0, (out["problems"], out["questions"])
     assert out["run"]["head"] == head != newer and out["run"]["resumed"] is True
     assert out["run"]["planHash"] == saved["planHash"]
     assert [t["status"] for t in out["targets"]] == ["outdated", "outdated", "gone"]
@@ -104,19 +107,19 @@ def test_answers_for_every_target_come_in_one_round_and_the_head_stays_pinned(ho
 
 def test_a_change_to_the_installs_since_the_plan_refuses(home, upstream, update, clone):
     head = git(clone, "rev-parse", "HEAD")
-    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 6}})
+    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 6, "autoMode": "add"}})
     assert update()[0] == 4
-    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 8}})
-    code, out = update(answers={"claude.permissionPresets": "skip"})
+    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 8, "autoMode": "add"}})
+    code, out = update(answers={"claude.permissionPresets": "skip", "proceed": "stop"})
     assert code == 3 and "--restart" in out["problems"][0]["message"]
-    code, out = update("--restart", answers={"claude.permissionPresets": "skip"})
+    code, out = update("--restart", answers={"claude.permissionPresets": "skip", "proceed": "stop"})
     assert code == 0, out
     assert out["run"]["resumed"] is False
 
 
 def test_a_dry_run_leaves_no_run_state(home, upstream, update, clone):
     head = git(clone, "rev-parse", "HEAD")
-    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 6}})
+    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 6, "autoMode": "add"}})
     assert update("--dry-run")[0] == 4
     assert not (home / STATE).exists()
 
@@ -124,7 +127,7 @@ def test_a_dry_run_leaves_no_run_state(home, upstream, update, clone):
 def test_yes_answers_the_migrations_with_the_recommended_options(home, upstream, update, clone):
     head = git(clone, "rev-parse", "HEAD")
     legacy_claude(home, head, configVersion=6)
-    code, out = update("--yes")
+    code, out = update("--dry-run", "--yes")
     assert code == 0, out
     (claude,) = out["targets"]
     assert [m["version"] for m in claude["migrations"] if m["status"] == "run"] == [7, 8, 9, 10, 11]
@@ -140,7 +143,7 @@ def test_a_fork_updates_from_upstream_and_its_default_branch(home, update, clone
     git(tmp_path, "clone", "-q", "--bare", str(clone), str(bare))
     git(clone, "remote", "add", "upstream", str(bare))
     head = git(clone, "rev-parse", "HEAD")
-    save(config(home), {"repoMode": "fork", "claude": {"lastUpdateHead": head, "configVersion": 11}})
+    save(config(home), {"repoMode": "fork", "claude": {"lastUpdateHead": head, "configVersion": 11, "autoMode": "add"}})
     code, out = update()
     assert code == 0, out
     assert (out["run"]["remote"], out["run"]["branch"], out["run"]["head"]) == ("upstream", "trunk", head)
@@ -148,7 +151,9 @@ def test_a_fork_updates_from_upstream_and_its_default_branch(home, update, clone
 
 def test_a_missing_remote_refuses(home, update, clone):
     head = git(clone, "rev-parse", "HEAD")
-    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 11}})
+    save(
+        config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 11, "autoMode": "add"}}
+    )
     code, out = update()
     assert code == 3 and "no remote named origin" in out["problems"][0]["message"]
 
@@ -157,7 +162,11 @@ def test_an_interrupted_user_install_is_left_for_install(home, upstream, update,
     head = git(clone, "rev-parse", "HEAD")
     save(
         config(home),
-        {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 11}, "codex": {"excludeSkills": []}},
+        {
+            "repoMode": "clone",
+            "claude": {"lastUpdateHead": head, "configVersion": 11, "autoMode": "add"},
+            "codex": {"excludeSkills": []},
+        },
     )
     code, out = update()
     assert code == 0, out
@@ -167,9 +176,11 @@ def test_an_interrupted_user_install_is_left_for_install(home, upstream, update,
 
 def test_a_local_change_in_the_clone_is_reported(home, upstream, update, clone):
     head = git(clone, "rev-parse", "HEAD")
-    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 11}})
+    save(
+        config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 11, "autoMode": "add"}}
+    )
     (clone / "claude/skills/dd-help/SKILL.md").write_text("edited\n", encoding="utf-8")
-    code, out = update()
+    code, out = update(answers={"cloneDirty": "stop"})
     assert code == 0
     assert out["clone"]["dirty"] == [" M claude/skills/dd-help/SKILL.md"]
     assert any("local changes" in w for w in out["warnings"])
@@ -184,7 +195,7 @@ def test_no_install_refuses(home, upstream, update):
 def test_the_text_output_lists_the_plan(home, upstream, install, run, push):
     installed(install, home)
     push(lambda w: (w / "claude/skills/dd-help/extra.md").write_text("x\n", encoding="utf-8"))
-    result = run("update")
+    result = run("update", "--dry-run", "--yes")
     assert result.exit_code == 0, result.output
     assert "claude, User scope: outdated" in result.stdout
     assert "modified: dd-help" in result.stdout
@@ -192,7 +203,7 @@ def test_the_text_output_lists_the_plan(home, upstream, install, run, push):
 
 def test_keys_the_plan_does_not_read_may_change_between_the_runs(home, upstream, update, clone):
     head = git(clone, "rev-parse", "HEAD")
-    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 8}})
+    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 8, "autoMode": "add"}})
     save(home / ".claude/settings.json", {"permissions": {"allow": ["Bash(ls)"]}})
     assert update()[0] == 4
     data = load(config(home))
@@ -201,26 +212,26 @@ def test_keys_the_plan_does_not_read_may_change_between_the_runs(home, upstream,
     save(config(home), data)
     save(home / ".claude/settings.json", {"permissions": {"allow": ["Bash(ls)", "Bash(make test)"]}})
     (home / ".claude/skills/someone-elses-skill").mkdir(parents=True)
-    code, out = update(answers={"claude.permissionPresets": "skip"})
+    code, out = update(answers={"claude.permissionPresets": "skip", "proceed": "stop"})
     assert code == 0, out
     assert out["run"]["resumed"] is True
 
 
 def test_a_daily_dev_skill_rule_or_folder_changing_between_the_runs_refuses(home, upstream, update, clone):
     head = git(clone, "rev-parse", "HEAD")
-    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 8}})
+    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 8, "autoMode": "add"}})
     assert update()[0] == 4
     (home / ".claude/skills/dd-help").mkdir(parents=True)
-    assert update(answers={"claude.permissionPresets": "skip"})[0] == 3
+    assert update(answers={"claude.permissionPresets": "skip", "proceed": "stop"})[0] == 3
 
 
 def test_a_build_tree_that_is_not_an_object_id_reaches_git_as_no_option(home, upstream, update, clone, push, tmp_path):
     push(lambda w: ((w / "cli").mkdir(), (w / "cli/x").write_text("x\n", encoding="utf-8")))
     head = git(clone, "rev-parse", "HEAD")
     target_file = tmp_path / "written-by-git"
-    rec = {"lastUpdateHead": head, "configVersion": 11}
+    rec = {"lastUpdateHead": head, "configVersion": 11, "autoMode": "add"}
     save(config(home), {"repoMode": "clone", "cli": {"buildTree": f"--output={target_file}"}, "claude": rec})
-    code, out = update()
+    code, out = update("--dry-run", "--yes")
     assert code == 0, out
     assert out["cli"]["changed"] is True and out["cli"]["diffstat"] is None
     assert not target_file.exists()

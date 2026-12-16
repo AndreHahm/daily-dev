@@ -12,7 +12,8 @@ from daily_dev.ops.base import Context
 MAX_THREADS = 16
 
 
-def plan(ctx: Context) -> None:
+def plan(ctx: Context, *, trust_step: bool = True) -> None:
+    """The plan tool and the chosen features; in Repository scope, the trust step (left out by an update)."""
     ws, toml = ctx.ws, ctx.target.settings("toml")
     doc = ws.read_toml(toml)
     keys: list[tuple[list[str], object]] = []
@@ -34,6 +35,8 @@ def plan(ctx: Context) -> None:
     if changed:
         ctx.claim_settings(changed)  # recorded before the write, so uninstall removes only these
         ws.write_toml(toml, doc, root=ctx.root_for(toml))
+    if not trust_step:
+        return
     if ctx.repository and ctx.answer("trust") == "add":
         trust(ctx, ctx.home / ".codex" / "config.toml")
     elif ctx.repository:

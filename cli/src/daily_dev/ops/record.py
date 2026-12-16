@@ -12,6 +12,9 @@ CONTRIBUTE = "dd-contribute-daily-dev"
 def start(ctx: Context) -> None:
     """The choices later steps read: excluded skills, and in Repository scope the root, tracking, and file."""
     edits = [ctx.edit(("excludeSkills",), excluded(ctx))]
+    auto = ctx.answer("autoMode")
+    if isinstance(auto, str):
+        edits.append(ctx.edit(("autoMode",), auto))
     if ctx.repository:
         edits.append(ctx.edit(("root",), str(ctx.target.root)))
         tracked = ctx.answer("skillsTracked")
@@ -20,7 +23,10 @@ def start(ctx: Context) -> None:
         name = ctx.answer("instructions")
         if isinstance(name, str):
             edits.append(ctx.edit(("instructions",), name))
-    elif ctx.answer("instructionsTarget") in ("project", "both"):
+    target = ctx.answer("instructionsTarget")
+    if not ctx.repository and target in ("user", "project", "both"):
+        edits.append(ctx.edit(("instructionsTarget",), target))  # an update writes to the same files
+    if not ctx.repository and target in ("project", "both"):
         # A repository's own file, which uninstall finds only through the record.
         own = ctx.target.instructions
         written = sorted({*_strings(_current(ctx).get("instructionsFiles")), *(str(p) for p, _ in files(ctx))})

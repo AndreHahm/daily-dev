@@ -2,7 +2,7 @@
 
 The `daily-dev` command-line tool installs, updates, configures, checks, repairs, and uninstalls Daily-Dev for Claude Code and Codex.
 
-It is under construction. It has `install`, `init`, `uninstall`, `update` (planning only), `help`, and `version` so far; the other commands are still on the manual path in [SETUP.md](../SETUP.md).
+It is under construction. It has `install`, `init`, `uninstall`, `update`, `help`, and `version` so far; the other commands are still on the manual path in [SETUP.md](../SETUP.md).
 
 ## Install
 
@@ -18,7 +18,9 @@ daily-dev install
 
 `daily-dev uninstall` removes one install, as SETUP.md's Uninstall section does. It removes only what Daily-Dev added, moves it to the trash, and confirms the full removal list first. With several installs, it asks which one, or `--edition`, `--scope`, and `--root` name it. It keeps a skill you customized and the shared settings unless you agree, and it moves `~/.daily-dev` to the trash only when you answer that, after the last install. `--self` also runs `uv tool uninstall daily-dev`. When `install` finds an install in the other scope, it offers to uninstall that one first.
 
-`daily-dev update` plans an update of every install, the User installs first: it fetches the Daily-Dev remote (`upstream` for a fork, `origin` otherwise) at its default branch and pins that commit, then lists for each install the migrations it would run, the changelog since its last update, and every question, all at once. It writes nothing to any install yet; until it applies the plan, `/dd-update-daily-dev` does. When a run stops for answers, it leaves `~/.daily-dev/update-state.json`, so the run that brings them plans from the same commit, and it refuses when an install changed in between; `--restart` plans again from a fresh fetch. A `--dry-run` writes no run state, but it still fetches, so the plan is of the current head.
+`daily-dev update` updates every install, the User installs first, from one commit: it fetches the Daily-Dev remote (`upstream` for a fork, `origin` otherwise) at its default branch and pins that commit. It first plans, writing nothing: for each install the migrations, the changelog since its last update, and what happens to each skill, with every question at once. Then it brings the clone to that commit, reinstalls daily-dev itself when you agree (`--yes` does not agree to that; `--allow-self-update` does) and hands over to the new one, and updates each install: migrations, skills, settings, ignore rules, instruction additions, hooks, permission presets, and MCP servers, each step safe to repeat. A skill you customized, and a skill that collides with a new upstream one, stay as they are for now, and that install keeps its last update head until `/dd-update-daily-dev` resolves them.
+
+When a run stops for answers, it leaves `~/.daily-dev/update-state.json`, so the run that brings them updates to the same commit, and it refuses when an install changed in between; `--restart` plans again from a fresh fetch. An interrupted run resumes at the step that failed. A `--dry-run` writes nothing and leaves no run state, but it still fetches, so the plan is of the current head.
 
 For agents and scripts:
 
