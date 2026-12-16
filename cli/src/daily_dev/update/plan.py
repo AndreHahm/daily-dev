@@ -1,0 +1,201 @@
+"""The plan pass: every install target, the migrations each one runs, and their questions, written nowhere.
+
+Migrations run in a dry-run workspace, so each one reads what the ones before it staged, and a later step of
+the plan sees the renamed names. The plan hash covers what the plan is made from, not the answers, so a run that
+supplies the answers matches the run that asked for them.
+"""
+
+import hashlib
+import json
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from daily_dev.core import gitops, target
+from daily_dev.core.answers import Question
+from daily_dev.core.editions import EDITIONS, Edition, Scope
+from daily_dev.core.files import read_json
+from daily_dev.core.target import InstallTarget
+from daily_dev.ops import shared_settings
+from daily_dev.ops.base import Context, Workspace
+from daily_dev.update import migrations
+from daily_dev.update.migrations.base import Blocked, Step
+from daily_dev.update.migrations.claude import LEGACY_KEYS
+
+OBJECT_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+
+def _key(t: InstallTarget) -> str:
+    return f"{t.edition.name}:{t.scope}:{t.root or ''}"
+
+
+def _read(path: Path) -> dict[str, Any]:
+    try:
+        return read_json(path) or {}
+    except ValueError:
+        return {}
+
+
+def _legacy(home: Path, edition: Edition) -> bool:
+    """An install from before the edition's keys moved into its object, recorded only at the top level."""
+    raw = _read(target.daily_dev_home(home) / "config.json")
+    obj = raw.get(edition.name)
+    nested = isinstance(obj, dict) and obj.get("lastUpdateHead")
+    return edition.legacy_top_level and not nested and isinstance(raw.get("lastUpdateHead"), str)
+
+
+@dataclass
+class Targets:
+    live: list[InstallTarget] = field(default_factory=list)
+    gone: list[InstallTarget] = field(default_factory=list)  # a Repository install whose root no longer exists
+    warnings: list[str] = field(default_factory=list)
+
+
+def targets(home: Path) -> Targets:
+    """The User installs first, then each repository's; an interrupted install is left for install to finish."""
+    found = target.installs(home)
+    users = {t.edition.name for t in found if t.scope is Scope.user}
+    config = target.daily_dev_home(home) / "config.json"
+    legacy = [
+        InstallTarget(e, Scope.user, home, config)
+        for e in EDITIONS.values()
+        if e.name not in users and _legacy(home, e)
+    ]
+    out = Targets()
+    complete = {_key(t) for t in found}
+    for t in target.installs(home, partial=True):
+        if _key(t) not in complete and not any(_key(t) == _key(x) for x in legacy):
+            out.warnings.append(
+                f"the {t.edition.title} User install did not finish; run daily-dev install to finish it, then update"
+            )
+    for t in [*legacy, *found]:
+        (out.live if t.root is None or t.root.is_dir() else out.gone).append(t)
+    return out
+
+
+def recorded(ctx: Context, key: str) -> Any:
+    """A key of the edition's record, falling back to the top level for an install from before it was nested."""
+    raw = ctx.ws.read_json(ctx.target.record) or {}
+    obj = raw.get(ctx.edition.name)
+    value = obj.get(key) if isinstance(obj, dict) else None
+    if value is None and ctx.edition.legacy_top_level and ctx.target.record == ctx.shared_config:
+        value = raw.get(key)
+    return value
+
+
+def recorded_version(ctx: Context) -> int:
+    value = recorded(ctx, "configVersion")
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+@dataclass
+class Migrated:
+    """What the migrations of one install did, or would do once their questions are answered."""
+
+    version: int
+    questions: list[Question] = field(default_factory=list)
+    steps: list[dict[str, Any]] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+    blocked: str | None = None
+
+
+def migrate(ctx: Context, head: str) -> Migrated:
+    """Stage each pending migration in order; one that waits for an answer is left out of what follows.
+
+    A Repository install starts at the current version, since every migration so far edits user-level files.
+    """
+    step = Step(ctx, head)
+    out = Migrated(recorded_version(ctx))
+    for m in migrations.for_edition(ctx.edition):
+        if m.version <= out.version or ctx.target.scope not in m.scopes:
+            continue
+        entry = {"version": m.version, "title": m.title}
+        if not m.applies(step):
+            out.steps.append({**entry, "status": "skipped"})
+            continue
+        asked = m.questions(step)
+        out.questions += asked
+        if any(q.id not in ctx.answers for q in asked):
+            out.steps.append({**entry, "status": "waiting"})
+            continue
+        try:
+            m.run(step)
+        except Blocked as error:
+            out.steps.append({**entry, "status": "blocked"})
+            out.blocked = str(error)
+            return out
+        ctx.ws.apply()
+        out.steps.append({**entry, "status": "run"})
+        if m.note:
+            out.notes.append(m.note)
+    if out.version < ctx.edition.config_version:
+        ctx.ws.record(ctx.target.record, [ctx.edit(("configVersion",), ctx.edition.config_version)])
+        ctx.ws.apply()
+    return out
+
+
+def _feed(digest: Any, *parts: str | bytes) -> None:
+    for part in parts:
+        data = part.encode() if isinstance(part, str) else part
+        digest.update(len(data).to_bytes(8, "big") + data)
+
+
+def _inputs(ctx: Context, names: list[str]) -> list[str]:
+    """What the plan reads of one install: its record, Daily-Dev's skill rules and settings, and skill folders.
+
+    A key outside these, such as ``cli.buildTree``, a settings layer, or a rule of the user's own, can change
+    between the run that asked and the run that answers without changing the plan.
+    """
+    ours = {*names, *(n.removeprefix("dd-") for n in names)}
+    obj = (ctx.ws.read_json(ctx.target.record) or {}).get(ctx.edition.name)
+    rules = []
+    if "sl" in ctx.edition.settings:
+        data = ctx.ws.read_json(ctx.target.settings("sl")) or {}
+        allow = (data.get("permissions") or {}).get("allow") if isinstance(data.get("permissions"), dict) else None
+        rules = sorted(
+            r for r in (allow if isinstance(allow, list) else []) if isinstance(r, str) and _skill_rule(r) in ours
+        )
+    folder = ctx.target.skills
+    entries = sorted(n for n in ours if (folder / n).exists() or (folder / n).is_symlink())
+    links = [f"{n}@" for n in entries if (folder / n).is_symlink()]
+    return [_canonical(obj), *rules, *shared_settings.matching(ctx), *entries, *links]
+
+
+def _skill_rule(rule: str) -> str | None:
+    if not (rule.startswith("Skill(") and rule.endswith(")")):
+        return None
+    return rule[len("Skill(") : -1].removesuffix(" *")
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=False)
+
+
+def plan_hash(head: str, home: Path, found: Targets, clone: Path) -> str:
+    """A digest of what the plan is made from: the head, the repo mode, and each install's inputs."""
+    ws = Workspace(home, dry_run=True)
+    names = {e: gitops.tree_names(clone, head, f"{e.source}/skills") for e in EDITIONS.values()}
+    raw = _read(target.daily_dev_home(home) / "config.json")
+    digest = hashlib.sha256()
+    _feed(digest, head, _canonical({k: raw.get(k) for k in ("repoMode", *LEGACY_KEYS)}))
+    for t in sorted([*found.live, *found.gone], key=_key):
+        _feed(digest, _key(t), str(t.record))
+        if t in found.gone:
+            _feed(digest, _canonical(_read(t.record).get(t.edition.name)))
+        else:
+            _feed(digest, *_inputs(Context(ws, t, clone, {}, ""), names[t.edition]))
+    return digest.hexdigest()
+
+
+def cli_change(clone: Path, head: str, built: str | None) -> dict[str, Any]:
+    """Whether ``cli/`` at the head differs from the tree the installed CLI was built from."""
+    tree = gitops.try_git(["rev-parse", "--verify", "--end-of-options", f"{head}:cli"], clone)
+    changed = tree is not None and tree != built
+    known = isinstance(built, str) and OBJECT_ID.fullmatch(built) is not None
+    stat = (
+        gitops.try_git(["diff", "--stat", "--end-of-options", str(built), tree], clone)
+        if changed and known and tree
+        else None
+    )
+    return {"buildTree": built, "headTree": tree, "changed": changed, "diffstat": stat}

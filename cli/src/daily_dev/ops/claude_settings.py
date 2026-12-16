@@ -43,6 +43,16 @@ def plan(ctx: Context) -> None:
         ws.write_json(sl, personal, root=ctx.root_for(sl))
 
 
+def matching(ctx: Context) -> list[str]:
+    """The shared settings that hold the value install writes, whoever wrote them."""
+    shared = ctx.ws.read_json(ctx.target.settings("s")) or {}
+    env = shared.get("env")
+    found = [f"env.{TASK_TOOLS}"] if isinstance(env, dict) and env.get(TASK_TOOLS) == "1" else []
+    if (ctx.ws.read_json(ctx.target.settings("sl")) or {}).get("statusLine") == STATUS_LINE:
+        found.append("statusLine")
+    return found
+
+
 def remove(ctx: Context) -> None:
     """Shared settings (D7), once the user agreed: the task-tools setting, the skill permissions, the status line.
 

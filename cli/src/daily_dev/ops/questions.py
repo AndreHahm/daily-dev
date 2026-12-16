@@ -143,11 +143,7 @@ def for_edition(ctx: Context) -> list[Question]:
             opts = (O("keep", "Keep them as copies"), O("trash", "Move them to the trash and link"))
             out.append(_q(ctx, "customized", f"These copied skills differ from the clone: {', '.join(changed)}.", opts))
     if "sl" in ed.settings:
-        opts = (
-            O("add", "No, add skill permissions", "Claude Code asks before each skill's first use otherwise"),
-            O("auto", "Yes, auto mode"),
-        )
-        out.append(_q(ctx, "autoMode", "Do you run Claude Code in auto mode?", opts))
+        out.append(auto_mode(ctx))
     if "toml" in ed.settings:
         opts = (O("enable", "Enable it"), O("skip", "Skip"))
         out.append(_q(ctx, "userInput", "Enable structured user input (request_user_input) in Default mode?", opts))
@@ -191,69 +187,76 @@ def for_edition(ctx: Context) -> list[Question]:
                     opts,
                 )
             )
+    out += secret_protection(ctx)
+    out.append(task_continuation(ctx))
     if ed.presets is not None:
-        opts = (O("hooks-baseline", "Hooks and baseline rules"), O("hooks", "Hooks only"), O("skip", "Skip"))
-        found = rec.get("secretProtection")
-        sp: dict = found if isinstance(found, dict) else {}
-        was = (
-            None
-            if "enabled" not in sp
-            else "skip"
-            if not sp["enabled"]
-            else ("hooks-baseline" if "dd-security-baseline" in sp.get("presets", []) else "hooks")
-        )
-        out.append(_q(ctx, "secretProtection", "Enable secret protection?", opts, yes=was))
-        if a("secretProtection") == "hooks-baseline":
-            opts = (O("no", "No"), O("yes", "Yes", "Deny rules for production names and ssh; expect false positives"))
-            out.append(
-                _q(
-                    ctx,
-                    "tripwires",
-                    "Add the opinionated tripwire rules too?",
-                    opts,
-                    yes=("yes" if "dd-security-tripwires" in sp.get("presets", []) else "no") if sp else None,
-                )
-            )
-    else:
-        opts = (O("enable", "Enable"), O("skip", "Skip"))
-        out.append(
-            _q(
-                ctx,
-                "secretProtection",
-                "Enable the secret protection hooks?",
-                opts,
-                yes=_feature(rec, "secretProtection", "enable"),
-            )
-        )
-    opts = (O("enable", "Enable"), O("skip", "Skip"))
-    out.append(
-        _q(
-            ctx,
-            "taskContinuation",
-            "Enable the task continuation hooks?",
-            opts,
-            yes=_feature(rec, "taskContinuation", "enable"),
-        )
-    )
-    if ed.presets is not None:
-        opts = (O("readonly", "Read-only only"), O("readonly-dev", "Read-only and dev tools"), O("skip", "Skip"))
-        pp = rec.get("permissionPresets") if isinstance(rec.get("permissionPresets"), dict) else None
-        was = (
-            None
-            if pp is None
-            else (
-                "readonly-dev"
-                if "dd-dev-tools" in pp.get("presets", [])
-                else "readonly"
-                if pp.get("presets")
-                else "skip"
-            )
-        )
-        out.append(_q(ctx, "permissionPresets", "Enable permission presets?", opts, yes=was))
+        out.append(permission_presets(ctx))
     if ed.companion:
         opts = (O("install", "Install agent-browser", "Browser automation for web app smoke tests"), O("skip", "Skip"))
         out.append(_q(ctx, "agentBrowser", "Install the agent-browser companion skill?", opts))
     return out
+
+
+def auto_mode(ctx: Context) -> Question:
+    opts = (
+        O("add", "No, add skill permissions", "Claude Code asks before each skill's first use otherwise"),
+        O("auto", "Yes, auto mode"),
+    )
+    return _q(ctx, "autoMode", "Do you run Claude Code in auto mode?", opts)
+
+
+def secret_protection(ctx: Context) -> list[Question]:
+    """The secret protection question, with the tripwire follow-up where the edition has deny-rule presets."""
+    rec, out = _recorded(ctx), []
+    if ctx.edition.presets is None:
+        opts = (O("enable", "Enable"), O("skip", "Skip"))
+        was = _feature(rec, "secretProtection", "enable")
+        return [_q(ctx, "secretProtection", "Enable the secret protection hooks?", opts, yes=was)]
+    opts = (O("hooks-baseline", "Hooks and baseline rules"), O("hooks", "Hooks only"), O("skip", "Skip"))
+    found = rec.get("secretProtection")
+    sp: dict = found if isinstance(found, dict) else {}
+    was = (
+        None
+        if "enabled" not in sp
+        else "skip"
+        if not sp["enabled"]
+        else ("hooks-baseline" if "dd-security-baseline" in sp.get("presets", []) else "hooks")
+    )
+    out.append(_q(ctx, "secretProtection", "Enable secret protection?", opts, yes=was))
+    if ctx.answer("secretProtection") == "hooks-baseline":
+        opts = (O("no", "No"), O("yes", "Yes", "Deny rules for production names and ssh; expect false positives"))
+        out.append(
+            _q(
+                ctx,
+                "tripwires",
+                "Add the opinionated tripwire rules too?",
+                opts,
+                yes=("yes" if "dd-security-tripwires" in sp.get("presets", []) else "no") if sp else None,
+            )
+        )
+    return out
+
+
+def task_continuation(ctx: Context) -> Question:
+    opts = (O("enable", "Enable"), O("skip", "Skip"))
+    was = _feature(_recorded(ctx), "taskContinuation", "enable")
+    return _q(ctx, "taskContinuation", "Enable the task continuation hooks?", opts, yes=was)
+
+
+def permission_presets(ctx: Context) -> Question:
+    opts = (O("readonly", "Read-only only"), O("readonly-dev", "Read-only and dev tools"), O("skip", "Skip"))
+    found = _recorded(ctx).get("permissionPresets")
+    pp = found if isinstance(found, dict) else None
+    was = (
+        None
+        if pp is None
+        else "readonly-dev"
+        if "dd-dev-tools" in pp.get("presets", [])
+        else "readonly"
+        if pp.get("presets")
+        else "skip"
+    )
+    return _q(ctx, "permissionPresets", "Enable permission presets?", opts, yes=was)
 
 
 def _with_instructions(ctx: Context) -> Context:

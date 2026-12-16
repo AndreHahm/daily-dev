@@ -48,7 +48,9 @@ class Edition:
     repository_instructions: str
     hooks: tuple[Hook, ...]
     presets: str | None = None
-    migrations: tuple[object, ...] = field(default=())
+    config_version: int = 0  # the newest migration of the edition, which a new install starts at
+    # Its keys once sat at the top level of config.json, which an old install still has until it migrates.
+    legacy_top_level: bool = False
     hooks_file: str = "s"  # the settings kind that holds the hook registrations
     hooks_skeleton: str = "{}"  # the JSON a new hooks file starts as
     exclude_always: tuple[str, ...] = ()  # exclude-file lines of every Repository install
@@ -104,6 +106,8 @@ CLAUDE = Edition(
     personal_instructions="CLAUDE.local.md",
     peer=("codex", "npm install -g @openai/codex"),
     companion=True,
+    config_version=11,
+    legacy_top_level=True,
 )
 
 CODEX = Edition(
@@ -133,6 +137,7 @@ CODEX = Edition(
     user_instruction_targets=True,
     positional_hook_trust=True,
     peer=("claude", "curl -fsSL https://claude.ai/install.sh | bash"),
+    config_version=7,
 )
 
 EDITIONS: dict[str, Edition] = {edition.name: edition for edition in (CLAUDE, CODEX)}

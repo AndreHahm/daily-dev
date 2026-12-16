@@ -114,3 +114,19 @@ def pull(repo: Path, remote: str, branch: str) -> None:
 
 def push(repo: Path, remote: str, refspec: str) -> None:
     git(["push", "--quiet", "--", remote, refspec], repo)
+
+
+def tree_names(repo: Path, ref: str, folder: str) -> list[str]:
+    """The names directly inside ``folder`` at commit ``ref``, without checking it out."""
+    out = git(["ls-tree", "--name-only", "-z", "--end-of-options", ref, "--", f"{folder.rstrip('/')}/"], repo)
+    return sorted(Path(p).name for p in out.split("\0") if p)
+
+
+def has_commit(repo: Path, ref: str) -> bool:
+    return try_git(["cat-file", "-e", "--end-of-options", f"{ref}^{{commit}}"], repo) is not None
+
+
+def status(repo: Path) -> list[str]:
+    """Local changes in the working tree, one ``git status --porcelain`` line each."""
+    out = git(["status", "--porcelain", "--untracked-files=normal"], repo)
+    return out.splitlines() if out else []

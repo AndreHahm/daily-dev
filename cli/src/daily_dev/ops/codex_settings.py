@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from tomlkit.toml_document import TOMLDocument
+
 from daily_dev.core import tomlfile
 from daily_dev.core.result import Action
 from daily_dev.core.values import same
@@ -14,9 +16,7 @@ def plan(ctx: Context) -> None:
     ws, toml = ctx.ws, ctx.target.settings("toml")
     doc = ws.read_toml(toml)
     keys: list[tuple[list[str], object]] = []
-    current = tomlfile.get(doc, ["tools", "update_plan"])
-    # The setting may already be a table, or a plain key under [tools]; set it where it is.
-    keys.append((["tools", "update_plan"] if isinstance(current, bool) else ["tools", "update_plan", "enabled"], True))
+    keys.append((plan_tool_key(doc), True))
     if ctx.answer("userInput") == "enable":
         keys.append((["features", "default_mode_request_user_input"], True))
     if ctx.answer("maxThreads") == "raise":
@@ -43,6 +43,12 @@ def plan(ctx: Context) -> None:
         )
 
 
+def plan_tool_key(doc: TOMLDocument) -> list[str]:
+    """Where the plan tool's switch goes: a plain key already under [tools] stays there, else a table."""
+    current = tomlfile.get(doc, ["tools", "update_plan"])
+    return ["tools", "update_plan"] if isinstance(current, bool) else ["tools", "update_plan", "enabled"]
+
+
 def trust(ctx: Context, user_toml: Path) -> None:
     doc = ctx.ws.read_toml(user_toml)
     path = ["projects", str(ctx.target.root), "trust_level"]
@@ -63,6 +69,17 @@ OWN: tuple[tuple[tuple[str, ...], object], ...] = (
 
 def trust_entry(ctx: Context) -> list[str]:
     return ["projects", str(ctx.target.root), "trust_level"]
+
+
+def matching(ctx: Context) -> list[str]:
+    """The settings that hold the value install writes, whoever wrote them."""
+    doc = ctx.ws.read_toml(ctx.target.settings("toml"))
+    found = []
+    for keys, value in OWN:
+        current = tomlfile.get(doc, list(keys))
+        if current is not None and same(tomlfile.plain_value(current), value):
+            found.append(".".join(keys))
+    return found
 
 
 def remove(ctx: Context) -> None:

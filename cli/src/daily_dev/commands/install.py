@@ -28,6 +28,7 @@ from daily_dev.ops import (
     resolver_install,
     scope,
     self_install,
+    shared_settings,
     skills,
 )
 from daily_dev.ops.base import Context, StepFailed, Workspace, commit_list
@@ -61,6 +62,7 @@ def _init(ctx: Context) -> None:
 # One install's steps, in SETUP.md's order; each is applied before the next plans.
 STEPS: tuple[Callable[[Context], None], ...] = (
     record.start,
+    shared_settings.record,  # before any step claims a shared setting
     gitignore.exclude_lines,
     skills.plan,
     _settings,

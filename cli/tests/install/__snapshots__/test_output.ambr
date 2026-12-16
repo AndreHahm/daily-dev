@@ -152,7 +152,7 @@
               "serena"
             ]
           },
-          "configVersion": 9,
+          "configVersion": 11,
           "lastUpdateHead": "<HEAD>"
         },
         "codex": {
@@ -179,7 +179,7 @@
               "serena"
             ]
           },
-          "configVersion": 5,
+          "configVersion": 7,
           "lastUpdateHead": "<HEAD>"
         }
       }
@@ -809,7 +809,7 @@
               "linear"
             ]
           },
-          "configVersion": 9,
+          "configVersion": 11,
           "lastUpdateHead": "<HEAD>"
         },
         "codex": {
@@ -833,7 +833,7 @@
               "linear"
             ]
           },
-          "configVersion": 5,
+          "configVersion": 7,
           "lastUpdateHead": "<HEAD>"
         }
       }

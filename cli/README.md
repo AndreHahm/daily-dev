@@ -2,7 +2,7 @@
 
 The `daily-dev` command-line tool installs, updates, configures, checks, repairs, and uninstalls Daily-Dev for Claude Code and Codex.
 
-It is under construction. It has `install`, `init`, `uninstall`, `help`, and `version` so far; the other commands are still on the manual path in [SETUP.md](../SETUP.md).
+It is under construction. It has `install`, `init`, `uninstall`, `update` (planning only), `help`, and `version` so far; the other commands are still on the manual path in [SETUP.md](../SETUP.md).
 
 ## Install
 
@@ -17,6 +17,8 @@ daily-dev install
 `daily-dev install` asks the questions SETUP.md asks, then installs one or both editions (`--edition claude|codex|all`) in User or Repository scope (`--scope`, `--root`). It is safe to repeat: a second run reports no changes, and a run that stopped partway resumes. `daily-dev init` prepares one repository's settings, as `/dd-config init` does.
 
 `daily-dev uninstall` removes one install, as SETUP.md's Uninstall section does. It removes only what Daily-Dev added, moves it to the trash, and confirms the full removal list first. With several installs, it asks which one, or `--edition`, `--scope`, and `--root` name it. It keeps a skill you customized and the shared settings unless you agree, and it moves `~/.daily-dev` to the trash only when you answer that, after the last install. `--self` also runs `uv tool uninstall daily-dev`. When `install` finds an install in the other scope, it offers to uninstall that one first.
+
+`daily-dev update` plans an update of every install, the User installs first: it fetches the Daily-Dev remote (`upstream` for a fork, `origin` otherwise) at its default branch and pins that commit, then lists for each install the migrations it would run, the changelog since its last update, and every question, all at once. It writes nothing to any install yet; until it applies the plan, `/dd-update-daily-dev` does. When a run stops for answers, it leaves `~/.daily-dev/update-state.json`, so the run that brings them plans from the same commit, and it refuses when an install changed in between; `--restart` plans again from a fresh fetch. A `--dry-run` writes no run state, but it still fetches, so the plan is of the current head.
 
 For agents and scripts:
 
