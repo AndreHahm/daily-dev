@@ -58,8 +58,8 @@ def exclude_file(root: Path) -> Path:
 
 
 def ls_files(root: Path, *paths: str) -> list[str]:
-    out = git(["ls-files", "--", *paths], root)
-    return out.splitlines() if out else []
+    """The tracked paths, NUL-separated so git never C-quotes a name (``core.quotePath``)."""
+    return [p for p in git(["ls-files", "-z", "--", *paths], root).split("\0") if p]
 
 
 def tracked_resolver(root: Path) -> list[str]:
@@ -71,7 +71,7 @@ def tracked_resolver(root: Path) -> list[str]:
     ``git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\\.daily-dev/bin(/|$)'``.
     """
     found = []
-    for line in git(["ls-files", "-s", "--", ":(icase).daily-dev"], root).splitlines():
+    for line in (e for e in git(["ls-files", "-s", "-z", "--", ":(icase).daily-dev"], root).split("\0") if e):
         meta, _, path = line.partition("\t")
         mode = meta.split(" ", 1)[0]
         lowered = path.lower()
@@ -80,9 +80,11 @@ def tracked_resolver(root: Path) -> list[str]:
     return found
 
 
-def is_ignored(root: Path, path: str) -> bool:
+def is_ignored(root: Path, path: str, *, no_index: bool = False) -> bool:
+    """Whether git's rules ignore ``path``; ``no_index`` asks about the rules alone, also for a tracked file."""
+    flags = ["--no-index"] if no_index else []
     result = subprocess.run(  # noqa: S603 - list arguments, never a shell
-        ["git", "check-ignore", "-q", "--", path],  # noqa: S607 - git from PATH
+        ["git", "check-ignore", "-q", *flags, "--", path],  # noqa: S607 - git from PATH
         cwd=root,
         capture_output=True,
         env=_env(),

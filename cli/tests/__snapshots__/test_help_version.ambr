@@ -38,6 +38,10 @@
   │            trash; --self also removes the CLI.                               │
   │ update     Update every Daily-Dev install: migrations, skills, settings,     │
   │            hooks, and the CLI itself.                                        │
+  │ doctor     Check Daily-Dev's installs here and report every problem; exit 1  │
+  │            when there is one.                                                │
+  │ repair     Fix the problems doctor finds: put back what install writes, and  │
+  │            ask before untracking or trashing.                                │
   │ help       Show the help of daily-dev or of one of its commands.             │
   │ version    Show the version of daily-dev.                                    │
   │ config     Read and change Daily-Dev settings in their local, team, and user │
@@ -71,6 +75,10 @@
   │            trash; --self also removes the CLI.                               │
   │ update     Update every Daily-Dev install: migrations, skills, settings,     │
   │            hooks, and the CLI itself.                                        │
+  │ doctor     Check Daily-Dev's installs here and report every problem; exit 1  │
+  │            when there is one.                                                │
+  │ repair     Fix the problems doctor finds: put back what install writes, and  │
+  │            ask before untracking or trashing.                                │
   │ help       Show the help of daily-dev or of one of its commands.             │
   │ version    Show the version of daily-dev.                                    │
   │ config     Read and change Daily-Dev settings in their local, team, and user │
