@@ -40,6 +40,8 @@
   │            hooks, and the CLI itself.                                        │
   │ help       Show the help of daily-dev or of one of its commands.             │
   │ version    Show the version of daily-dev.                                    │
+  │ config     Read and change Daily-Dev settings in their local, team, and user │
+  │            layers.                                                           │
   ╰──────────────────────────────────────────────────────────────────────────────╯
   
   '''
@@ -71,6 +73,8 @@
   │            hooks, and the CLI itself.                                        │
   │ help       Show the help of daily-dev or of one of its commands.             │
   │ version    Show the version of daily-dev.                                    │
+  │ config     Read and change Daily-Dev settings in their local, team, and user │
+  │            layers.                                                           │
   ╰──────────────────────────────────────────────────────────────────────────────╯
   
   '''

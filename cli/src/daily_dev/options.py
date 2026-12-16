@@ -25,6 +25,21 @@ Root = Annotated[
     Path | None,
     typer.Option("--root", help="The repository root of a Repository-scope install.", file_okay=False),
 ]
+RepositoryRoot = Annotated[
+    Path | None,
+    typer.Option(
+        "--root", help="The repository whose settings to read or change (default: the current one).", file_okay=False
+    ),
+]
+
+
+class Layer(StrEnum):
+    local = "local"
+    team = "team"
+    user = "user"
+
+
+LayerOption = Annotated[Layer, typer.Option("--layer", help="The settings layer to write.", show_default=False)]
 Yes = Annotated[bool, typer.Option("--yes", help="Answer every question with its recommended option.")]
 Answers = Annotated[
     Path | None,

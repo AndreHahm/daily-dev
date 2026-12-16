@@ -6,6 +6,7 @@ from typing import Annotated, Any
 import typer
 from typer.core import TyperGroup
 
+from daily_dev.commands.config import config_app
 from daily_dev.commands.help import help_command
 from daily_dev.commands.init import init
 from daily_dev.commands.install import install
@@ -100,6 +101,7 @@ app.command("install")(install)
 app.command("init")(init)
 app.command("uninstall")(uninstall)
 app.command("update")(update)
+app.add_typer(config_app, name="config")
 app.command("help")(help_command)
 app.command("version")(version)
 
