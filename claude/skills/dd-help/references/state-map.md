@@ -50,7 +50,8 @@ Plans with `status: done` are finished; skip them.
 | Symptom | Fix |
 |---|---|
 | A skill keeps asking a question you always answer the same way, uses a model or command you don't want, or ignores a setting | Run `/dd-config`: it shows each setting with the layer that set it and any warning, and changes one |
-| A skill is missing, or install, config, or hook problems | Run `/dd-check-daily-dev`, which also finds skills excluded in `~/.daily-dev/config.json` |
+| A skill is missing, or install, config, or hook problems | Run `/dd-check-daily-dev`, which also finds skills excluded in the install's record |
+| The `daily-dev` command is not found although it was installed | Its folder is not on the `PATH`: run `uv tool update-shell` and open a new terminal, or call it as `"$(uv tool dir --bin)/daily-dev"` |
 | A skill behaves like an older version | Run `/dd-update-daily-dev`; start a new session if the change does not show |
 | Skills never create tasks on a newer model | Set `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` (Daily-Dev's setup does this) and start a new session |
 | The agent stops partway through a pipeline | Turn on the task-continuation hook (Step 7 of `~/.daily-dev/repo/claude/SETUP.md`); until then, say "continue" |

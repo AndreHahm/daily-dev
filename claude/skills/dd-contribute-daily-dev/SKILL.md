@@ -5,7 +5,7 @@ description: "Submit daily-dev skill improvements back to the upstream repo. Ada
 
 # Contribute Daily-Dev
 
-Submit staged daily-dev skill improvements from `~/.daily-dev/repo/` back to the upstream repo. The workflow adapts based on `repoMode` in `~/.daily-dev/config.json`.
+Submit daily-dev skill improvements from `~/.daily-dev/repo/` back to the upstream repo. The workflow adapts based on `repoMode` in `~/.daily-dev/config.json`. The `daily-dev` command-line tool does the mechanical steps when it is installed; each step also gives the manual path for when it is missing.
 
 ## Task Tracking
 
@@ -25,6 +25,20 @@ At the start, use `TaskCreate` to create a task for each step:
 Some steps end the workflow early (for example, clone mode in Step 1). When that happens, mark the remaining tasks as deleted via `TaskUpdate`.
 
 ## Step 1: Verify Contributor Status
+
+Look for the tool: `command -v daily-dev`, then `"$(uv tool dir --bin)/daily-dev"` when that file is executable. Below, `daily-dev` means the one found.
+
+### With the CLI
+
+Run `daily-dev upstream --json`. It prints `repoMode`, the clone's remotes with each one's `defaultBranch`, and `warnings`. On exit 3, quote the refusal; when it says the clone does not exist, tell the user to run the Daily-Dev setup first. Stop. When a warning says the remote the mode updates from is missing, or that remote's `defaultBranch` is null, report it and stop, as the manual path below does.
+
+- `"fork"` or `"source"`: go to Step 2. `contribute submit` in Step 9 works out the upstream, its default branch, and the fork's owner itself.
+- `"clone"`: contributions require a fork, which must already exist on GitHub. Use `AskUserQuestion` to offer **Switch to a fork** (Recommended) and **Stop**. To switch, run `daily-dev upstream mode fork --json`. It renames `origin` to `upstream` and adds the user's fork as `origin`.
+  - It refuses a clone with local changes or commits on no remote, and a fork git cannot reach: quote the refusal and stop. The user creates a missing fork first.
+  - When it exits 4, it asks for the GitHub user who owns the fork. Ask in text, or with `AskUserQuestion` offering the question's `default` (the user `gh` is signed in as) when it has one. Write `{"githubUser": "<user>"}` to a file made with `mktemp "${TMPDIR:-/tmp}/daily-dev-answers.XXXXXX"`, and run it again with `--answers <file>`.
+  - Report the remotes before and after and any `warnings`, then go to Step 2.
+
+### Without the CLI
 
 Read `~/.daily-dev/config.json` and check `repoMode`:
 
@@ -63,7 +77,7 @@ The installed skills folder `<skills>` is `<root>/.claude/skills` when the curre
 
 Port session corrections from `<skills>/<name>/` (where edits land first) into `~/.daily-dev/repo/claude/skills/<name>/` (the basis for the contribution), leaving any persistent local customizations in the installed copy untouched.
 
-Detect drifted skills:
+Detect drifted skills. With the CLI, run `daily-dev contribute status --edition claude --json`: each entry of `installs` names an install and its `skills` that differ from the clone, each with its `installed` and `clone` folders, the files `added`, `changed`, and `removed` in the installed copy, and `clonePending`, the clone copy's uncommitted changes. Without it:
 
 ```bash
 skills=~/.claude/skills   # or <root>/.claude/skills for a Repository install
@@ -76,7 +90,7 @@ for skill in "$skills"/*/; do
 done
 ```
 
-For each drifted skill, first check whether the repo copy already has unstaged changes for it (`git -C ~/.daily-dev/repo status --porcelain claude/skills/<name>/`). If it does, use `AskUserQuestion` to ask the user how to proceed before mirroring — those changes will conflate with mirrored corrections in Step 3 if not resolved.
+For each drifted skill, first check whether the repo copy already has unstaged changes for it (`clonePending`, or without the CLI `git -C ~/.daily-dev/repo status --porcelain claude/skills/<name>/`). If it does, use `AskUserQuestion` to ask the user how to proceed before mirroring — those changes will conflate with mirrored corrections in Step 3 if not resolved.
 
 Then read both versions of every changed file and classify each hunk:
 
@@ -116,7 +130,7 @@ git -C ~/.daily-dev/repo diff --name-only
 git -C ~/.daily-dev/repo diff --cached --name-only
 ```
 
-If there are unstaged changes to skill files, stage the specific skill directories that changed (both editions, when sibling updates landed in Step 3):
+With the CLI, skip the staging: Step 9 commits what the clone's folders of the chosen skills hold, in both editions, and nothing outside them. In fork mode it leaves other pending changes out of the commit; in source mode it refuses while any are pending, including deselected skills, so the user commits or stashes them before Step 9. Without the CLI, if there are unstaged changes to skill files, stage the specific skill directories that changed (both editions, when sibling updates landed in Step 3):
 
 ```bash
 git -C ~/.daily-dev/repo add claude/skills/<name>/
@@ -134,7 +148,7 @@ Present the changes in a summary table:
 | 2 | /dd-self-improve | Clarified routing for trusted reviewer feedback |
 ```
 
-Use `AskUserQuestion` to confirm which changes to include. If the user deselects some, unstage those files.
+Use `AskUserQuestion` to confirm which changes to include. If the user deselects some, unstage those files, or with the CLI leave those skills out of Step 9 (in source mode, after the user commits or stashes them).
 
 ## Step 5: Validate Skill Quality
 
@@ -173,6 +187,8 @@ Run `/dd-commit-rules` to load commit message rules and technical constraints.
 
 ## Step 8: Create Branch and Commit
 
+With the CLI, Step 9 creates the branch, commits, and pushes in one run: mark this task completed and go to Step 9. In fork mode, run Step 9 once per independent group of skills; in source mode, submit all chosen skills in one run.
+
 When multiple skills were changed, batch related changes into a single branch and commit. Create separate branches only when changes are independent and unrelated.
 
 ### Fork mode
@@ -192,7 +208,23 @@ Check that the current branch is `<base>` (`git -C ~/.daily-dev/repo branch --sh
 
 ## Step 9: Push
 
-### Fork mode
+### With the CLI
+
+In fork mode, first run `/dd-github-voice` to load writing style rules. Write the commit title, one line under the rules from Step 7 and matching the daily-dev repo style (check `git -C ~/.daily-dev/repo log -n 10 --oneline`), and write the body to a file made with `mktemp "${TMPDIR:-/tmp}/daily-dev-body.XXXXXX"`. The body is both the commit body and, in fork mode, the PR body, in the PR body format below. Run:
+
+```bash
+daily-dev contribute submit --skill <name> [--skill <name>...] --title "<title>" --body-file <file> --json
+```
+
+It exits 4 with one user-only question whose text lists the files and diff stat it would commit. Output that list as text, then use `AskUserQuestion` with the question's options, labeling the one marked `recommended` as "(Recommended)". Write the answer as `{"<id>": "<value>"}` to a file made with `mktemp "${TMPDIR:-/tmp}/daily-dev-answers.XXXXXX"` and run the same command again with `--answers <file> --confirm-user-answers`. Pass `--confirm-user-answers` only when the user picked the answer. Report the output's `warnings`, such as a failed switch back to the start branch.
+
+- Cancel: when the user cancels, it exits 0 and changes nothing. Report that, and mark the remaining tasks deleted with `TaskUpdate`.
+- Fork mode: it commits on a new `improve/` branch started from upstream's default branch, pushes it to the fork, opens the PR, and switches back to the start branch. Report `pullRequest` and `branch`.
+- Source mode: it commits on the default branch and pushes when `origin` has nothing new. Report `pushed`. Otherwise it rebases onto `origin`, reports `heldBack: true`, and pushes nothing: run `/dd-update-daily-dev`, then `daily-dev contribute submit --push-only --json`, and report its `pushed`.
+- Exit 2: a usage error, such as a title with a line break or an unknown skill. Fix what it names and run it again.
+- Exit 3: it refused, for example because the branch exists already, the clone has other changes, or the push or PR failed. Quote the problem and follow it: it says whether a commit was made or a branch pushed, and what to run next, such as `--push-only` or the `gh pr create` command it gives.
+
+### Fork mode, without the CLI
 
 Run `/dd-github-voice` to load writing style rules.
 
@@ -226,7 +258,7 @@ git -C ~/.daily-dev/repo checkout <start-branch>
 
 Report the PR URL.
 
-### Source mode
+### Source mode, without the CLI
 
 Pull and rebase before pushing to incorporate any upstream changes:
 
@@ -246,7 +278,9 @@ Report the pushed commit hash.
 
 ## Step 10: Update Config
 
-In source mode, update `<cfg>` (Step 2) so the next `/dd-update-daily-dev` does not re-surface the just-pushed changes:
+With the CLI, skip this step: in source mode `contribute submit` already moved every install that was at the old head to the new one. Report that the contribution is complete.
+
+Without the CLI, in source mode, update `<cfg>` (Step 2) so the next `/dd-update-daily-dev` does not re-surface the just-pushed changes:
 
 1. Read `<cfg>`
 2. Set `claude.lastUpdateHead` (creating the `claude` object or key if missing) to the current HEAD: `git -C ~/.daily-dev/repo rev-parse HEAD`

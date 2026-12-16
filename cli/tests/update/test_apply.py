@@ -190,6 +190,42 @@ def test_a_self_update_reinstalls_once_and_hands_over(home, upstream, install, u
     assert len(installs) == 1  # the run that continues never reinstalls again
 
 
+def test_a_hand_over_without_daily_dev_on_path_reports_how_to_continue(
+    home, upstream, install, update, push, monkeypatch
+):
+    installed(install, home)
+    push(_cli_release, "cli")
+    real = shutil.which
+    monkeypatch.setattr(
+        apply.shutil, "which", lambda name, *a, **k: None if name == "daily-dev" else real(name, *a, **k)
+    )
+    code, out = update("--yes", "--allow-self-update")
+    assert code == 1, out
+    (problem,) = out["problems"]
+    assert problem["code"] == "step-failed" and "daily-dev update --continue" in problem["message"]
+    assert load(home / STATE)["completed"] == ["clone", "selfUpdate"]
+
+
+def test_a_hand_over_that_cannot_start_reports_how_to_continue(home, upstream, install, update, push, monkeypatch):
+    installed(install, home)
+    push(_cli_release, "cli")
+    real = shutil.which
+    monkeypatch.setattr(
+        apply.shutil,
+        "which",
+        lambda name, *a, **k: "/nonexistent/daily-dev" if name == "daily-dev" else real(name, *a, **k),
+    )
+
+    def refuse(*args):
+        raise PermissionError("not executable")
+
+    monkeypatch.setattr(apply.os, "execv", refuse)
+    code, out = update("--yes", "--allow-self-update")
+    assert code == 1, out
+    (problem,) = out["problems"]
+    assert problem["code"] == "step-failed" and "daily-dev update --continue" in problem["message"]
+
+
 def test_yes_alone_does_not_approve_a_self_update(home, upstream, install, update, push, tools):
     installed(install, home)
     head = push(_cli_release, "cli")

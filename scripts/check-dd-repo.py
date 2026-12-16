@@ -63,9 +63,7 @@ CONTINUATION = {
     "codex": "Then update or check the active plan and proceed to any remaining task.",
 }
 # Used skills that intentionally end without the continuation line.
-CONTINUATION_EXEMPT = {
-    "dd-update-daily-dev": "hands off to the fetched UPDATE.md, which runs to completion",
-}
+CONTINUATION_EXEMPT: dict[str, str] = {}
 INVOKE = {"claude": "/", "codex": "$"}
 
 # Cross-edition vocabulary that must not appear in an edition's skills.

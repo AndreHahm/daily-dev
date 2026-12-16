@@ -4,7 +4,7 @@
                                                                                   
    Usage: daily-dev version [OPTIONS]                                             
                                                                                   
-   Show the version of daily-dev.                                                 
+   Show the version of daily-dev; --json adds the installs that apply here.       
                                                                                   
   ╭─ Options ────────────────────────────────────────────────────────────────────╮
   │ --json        <bool>  Print one JSON object instead of text.                 │
@@ -43,7 +43,8 @@
   │ repair      Fix the problems doctor finds: put back what install writes, and │
   │             ask before untracking or trashing.                               │
   │ help        Show the help of daily-dev or of one of its commands.            │
-  │ version     Show the version of daily-dev.                                   │
+  │ version     Show the version of daily-dev; --json adds the installs that     │
+  │             apply here.                                                      │
   │ config      Read and change Daily-Dev settings in their local, team, and     │
   │             user layers.                                                     │
   │ upstream    Show the repo mode and remotes, switch between clone, fork, and  │
@@ -84,7 +85,8 @@
   │ repair      Fix the problems doctor finds: put back what install writes, and │
   │             ask before untracking or trashing.                               │
   │ help        Show the help of daily-dev or of one of its commands.            │
-  │ version     Show the version of daily-dev.                                   │
+  │ version     Show the version of daily-dev; --json adds the installs that     │
+  │             apply here.                                                      │
   │ config      Read and change Daily-Dev settings in their local, team, and     │
   │             user layers.                                                     │
   │ upstream    Show the repo mode and remotes, switch between clone, fork, and  │

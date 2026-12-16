@@ -35,8 +35,9 @@ When a run stops for answers, it leaves `~/.daily-dev/update-state.json`, so the
 For agents and scripts:
 
 - `--json` prints one JSON object; `--dry-run` lists the changes without writing them.
+- `daily-dev version --json` also names, for each edition, the install that applies in the current directory (its scope, root, record, skills folder, and settings files, or null) and the clone with its `repoMode`. It only reads, so skills use it to find their install.
 - `--answers FILE` answers questions from a JSON object of question id to answer, and `--yes` takes each recommended answer (an earlier recorded choice where there is one). Questions of one edition are named `<edition>.<id>`, such as `claude.secretProtection`.
-- Without a terminal, a question with no answer ends the run with exit 4 and lists every open question.
+- Without a terminal, a question with no answer ends the run with exit 4 and lists every open question. `update` also prints the plan those questions decide, as far as the answers given reach.
 - Questions only the user may answer (project trust, team settings, reinstalling or uninstalling the tool itself, uninstalling the other scope's install, removing `~/.daily-dev`) never take `--yes`, or take only a safe answer such as Stop; an answers file carries them only with `--confirm-user-answers`.
 
 ## Development

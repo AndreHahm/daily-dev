@@ -5,7 +5,7 @@ description: "Check the health of the Daily-Dev installation for Claude Code: pr
 
 # Check Daily-Dev
 
-Check the Daily-Dev installation for Claude Code and report what is missing, outdated, or misconfigured. Checking changes nothing; fixes run only for the problems the user picks. The local repo's [`SETUP.md`](../../SETUP.md) (at `~/.daily-dev/repo/claude/SETUP.md`) is the reference for what a complete installation looks like, and each fix follows the matching setup step.
+Check the Daily-Dev installation for Claude Code and report what is missing, outdated, or misconfigured. Checking changes nothing; fixes run only after the user agrees. The `daily-dev` command-line tool runs the checks and fixes when it is installed. Without it, the local repo's [`SETUP.md`](../../SETUP.md) (at `~/.daily-dev/repo/claude/SETUP.md`) is the reference for what a complete installation looks like, and each fix follows the matching setup step.
 
 ## Task Tracking
 
@@ -16,6 +16,14 @@ At the start, use `TaskCreate` to create a task for each step:
 3. Fix the chosen problems
 
 ## Step 1: Run the Checks
+
+Look for the tool first: `command -v daily-dev`, then `"$(uv tool dir --bin)/daily-dev"` when that file is executable. Below, `daily-dev` means the one found. When neither finds it, run the checks under "Without the CLI", and in Step 3 follow that path too.
+
+### With the CLI
+
+Run `daily-dev doctor --json`. It changes nothing and exits 1 when it finds a problem. `installs` lists each install it checked, with its scope and root. Each entry of `findings` has an `id`, a `severity` (`problem` or `note`), a `message`, the `install` it concerns, and a `fix`: `auto` (repair puts it back without asking), `consent` (repair asks first), `user` (it needs the user), `update` (`daily-dev update` does it), or `none`. When it exits 2 or 3, or prints no JSON, quote what it printed, run the checks below instead, and in Step 3 follow that path too.
+
+### Without the CLI
 
 Run each check read-only and record the result as **ok**, **problem** (with the evidence and the setup step that fixes it), or **skipped** (with the reason).
 
@@ -32,9 +40,19 @@ First find the install to check, following setup's "Install Scope" and "Install 
 
 ## Step 2: Report
 
-Output a table of the checks with their results, then list each problem with its evidence and fix. Lead with problems that break skills: missing skills, missing prerequisites, and pending migrations. If every check passes, say so, mark the remaining task deleted with `TaskUpdate`, and skip to the TaskList line at the end of Step 3.
+Output a table of the checks with their results, then list each problem with its evidence and fix. With the CLI, the table lists the findings grouped by install, problems before notes, each with who fixes it. Lead with problems that break skills: missing skills, missing prerequisites, and pending migrations. If every check passes (with the CLI: no finding has a `fix` other than `none`, since some fixable findings are notes), say so, mark the remaining task deleted with `TaskUpdate`, and skip to the TaskList line at the end of Step 3.
 
 ## Step 3: Fix the Chosen Problems
+
+### With the CLI
+
+`daily-dev repair` fixes every `auto` and `consent` finding in one run; it never overwrites a skill the user changed. When no finding has one of those fixes, skip to the paragraph after next. Otherwise use `AskUserQuestion` to offer **Repair** (Recommended) and **Leave it**, naming what repair would change. On **Repair**, run `daily-dev repair --json`. When it exits 4, nothing is written yet: its `questions` are the `consent` fixes, each a question only the user may answer. Ask each with `AskUserQuestion`, labeling the option the question marks `recommended` as "(Recommended)". Write the answers as one JSON object of question `id` to option `value` to a file made with `mktemp "${TMPDIR:-/tmp}/daily-dev-answers.XXXXXX"`, run `daily-dev repair --json --answers <file> --confirm-user-answers`, and remove the file afterwards. Pass `--confirm-user-answers` only when the user picked every answer in the file; never answer a question yourself. When that run exits 4 again, ask only the newly listed questions, add them to the same file, and run it again.
+
+Exit 0 or 1 means repair ran: it runs doctor again at the end, so report `fixed` and the findings left (exit 1 means some are left). On exit 2 or 3, for example when another run holds the lock, quote its `problems` and do not retry.
+
+For an `update` finding, run the `/dd-update-daily-dev` skill when the user agrees. List each `user` finding with what the user runs, such as installing a prerequisite or `gh auth login`. Then skip to the TaskList line at the end of this step.
+
+### Without the CLI
 
 Use `AskUserQuestion` with `multiSelect` to ask which problems to fix, listing the fixable ones; problems that need the user, such as installing a prerequisite or signing in to `gh`, are listed in the report with the command to run instead. If `~/.daily-dev/repo` does not exist, Daily-Dev is not installed through its setup guide, so there is nothing to repair step by step: tell the user to run the setup from the Daily-Dev repository's root README (which clones the repo to `~/.daily-dev/repo`), and offer only the fixes that do not depend on the repo. Otherwise fix each chosen problem by following the matching step in `~/.daily-dev/repo/claude/SETUP.md`:
 
@@ -50,5 +68,5 @@ Then use the TaskList tool and proceed to any remaining task.
 
 ## Rules
 
-- Steps 1 and 2 change nothing, apart from writing the install target file in `~/.daily-dev/` that setup's Install Target block writes.
-- Fix only the problems the user chose, and never overwrite a customized skill without asking.
+- Steps 1 and 2 change nothing, apart from writing the install target file in `~/.daily-dev/` that setup's Install Target block writes on the path without the CLI.
+- Fix only what the user agreed to, and never overwrite a customized skill without asking.

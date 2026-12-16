@@ -235,3 +235,31 @@ def test_a_build_tree_that_is_not_an_object_id_reaches_git_as_no_option(home, up
     assert code == 0, out
     assert out["cli"]["changed"] is True and out["cli"]["diffstat"] is None
     assert not target_file.exists()
+
+
+def test_the_questions_come_with_the_plan_they_decide(home, upstream, update, clone):
+    head = git(clone, "rev-parse", "HEAD")
+    legacy_claude(home, head)
+    code, out = update()
+    assert code == 4
+    assert "proceed" in {q["id"] for q in out["questions"]}
+    assert out["run"]["head"] == head
+    (target,) = out["targets"]
+    assert target["edition"] == "claude" and target["status"] == "outdated"
+    assert target["migrations"], "the pending migrations are part of the plan the user approves"
+    assert out["notes"][0].startswith(f"Update to {head[:12]}")
+
+
+def test_a_blocked_migration_is_reported_with_the_questions_and_after_applying(home, upstream, update, clone):
+    head = git(clone, "rev-parse", "HEAD")
+    legacy_claude(home, head)
+    agents = home / ".agents/skills/finalize"
+    agents.mkdir(parents=True)
+    (home / ".claude/skills").mkdir(parents=True)
+    (home / ".claude/skills/finalize").symlink_to(agents)
+    code, out = update()
+    assert code == 4
+    assert [p["code"] for p in out["problems"]] == ["migration-blocked"]
+    code, out = update("--yes")
+    assert code == 1, out
+    assert "migration-blocked" in [p["code"] for p in out["problems"]]
