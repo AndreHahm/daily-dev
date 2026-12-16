@@ -13,7 +13,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
-from daily_dev.core import files, gitops
+from daily_dev.core import files, gitops, source_tree
 from daily_dev.core.answers import Answer, Answers, Option, Question
 from daily_dev.core.editions import Scope
 from daily_dev.core.lock import write_lock
@@ -21,7 +21,7 @@ from daily_dev.core.records import REMOVE
 from daily_dev.core.resolver import ResolverError
 from daily_dev.core.result import Action, InputNeeded, Refused, Report, run
 from daily_dev.core.target import InstallTarget
-from daily_dev.ops import clone, gitignore, questions, resolver_install, self_install
+from daily_dev.ops import clone, gitignore, questions, record, resolver_install, self_install
 from daily_dev.ops.base import Context, StepFailed, Workspace, commit_list, copy_tree
 from daily_dev.options import AllowSelfUpdate, ConfirmUserAnswers, Continue, DryRun, FinishMerges, Json, Restart, Yes
 from daily_dev.options import Answers as AnswersOption
@@ -105,15 +105,15 @@ class Plan:
         return self.trees / "head" / ctx.edition.source / "ADDITIONS.md"
 
     def additions_changed(self, ctx: Context) -> bool:
-        last = plan.recorded(ctx, "lastUpdateHead")
-        if not isinstance(last, str) or not gitops.has_commit(self.repo, last):
+        last = plan.recorded_ref(ctx)
+        if last is None or not gitops.has_commit(self.repo, last):
             return True
         return changelog.additions(self.repo, ctx.edition.source, last, self.pinned.head) is not None
 
     def entries(self, ctx: Context) -> list[matrix.Entry]:
         """The audit matrix of one install, from trees extracted once per run."""
-        last = plan.recorded(ctx, "lastUpdateHead")
-        old_ref = last if isinstance(last, str) and gitops.has_commit(ctx.clone, last) else None
+        last = plan.recorded_ref(ctx)
+        old_ref = last if last is not None and gitops.has_commit(ctx.clone, last) else None
         trees = self.trees / "plan" / plan.folder_name(ctx.target)
         if not trees.exists():
             matrix.extract(ctx.clone, old_ref, f"{ctx.edition.source}/skills", trees / "old")
@@ -130,8 +130,7 @@ class Plan:
             return True
         ws = Workspace(self.home, dry_run=True)
         return any(
-            plan.recorded(ctx, "lastUpdateHead") != self.pinned.head
-            or plan.recorded_version(ctx) < ctx.edition.config_version
+            plan.recorded_ref(ctx) != self.pinned.head or plan.recorded_version(ctx) < ctx.edition.config_version
             for ctx in self.contexts(ws, {})
         )
 
@@ -194,7 +193,7 @@ def _run(opts: Options, p: Plan, saved: state.RunState | None, digest: str) -> R
                 asked.append(questions.auto_mode(ctx))
             if p.additions_changed(ctx):
                 asked += questions.replace_sections(full, p.additions(ctx), keep_on_yes=True)
-            if p.copies(ctx) and plan.recorded(ctx, "lastUpdateHead") != pinned.head:
+            if p.copies(ctx) and plan.recorded_ref(ctx) != pinned.head:
                 asked += [q for e in p.entries(ctx) if (q := e.question(ctx)) is not None]
         return list({q.id: q for q in asked}.values())
 
@@ -262,10 +261,10 @@ def _plan_report(
 def _target(ctx: Context, p: Plan, report: Report) -> dict[str, Any]:
     head = p.pinned.head
     migrated = plan.migrate(ctx, head)
-    last = plan.recorded(ctx, "lastUpdateHead")
+    last = plan.recorded_ref(ctx)
     out: dict[str, Any] = {
         **ctx.target.to_json(),
-        "lastUpdateHead": last,
+        "ref": last,
         "configVersion": {"from": migrated.version, "to": max(migrated.version, ctx.edition.config_version)},
         "migrations": migrated.steps,
         "changelog": None,
@@ -276,10 +275,10 @@ def _target(ctx: Context, p: Plan, report: Report) -> dict[str, Any]:
     if migrated.blocked:
         report.problem("migration-blocked", f"{_label(ctx.target)}: {migrated.blocked}")
     ctx.ws.warnings.extend(f"{_label(ctx.target)}: {note}" for note in migrated.notes)
-    old_ref = last if isinstance(last, str) and gitops.has_commit(ctx.clone, last) else None
-    if isinstance(last, str) and old_ref is None:
+    old_ref = last if last is not None and gitops.has_commit(ctx.clone, last) else None
+    if last is not None and old_ref is None:
         ctx.ws.warnings.append(
-            f"{_label(ctx.target)}: the clone does not have {last}, the commit it was last updated to, "
+            f"{_label(ctx.target)}: the clone does not have {last}, the commit the install is at, "
             "so each installed skill counts as a collision"
         )
     if old_ref is not None and old_ref != head:
@@ -335,6 +334,8 @@ def _apply(opts: Options, p: Plan, answers: dict[str, Answer], run_state: state.
     notes.append("Start a new session to load the updated skills.")
     out.data["notes"] = notes
     state.clear(home)
+    # Under the write lock: the trees of commits no record names any more, such as one a migration read from.
+    source_tree.prune(home, keep={p.pinned.head})
     return out
 
 
@@ -360,7 +361,8 @@ def finish_report(home: Path, *, dry_run: bool = False) -> Report:
 
     The record names the skill and, for a rename, its old name; the folders replaced come from those names, never
     from the manifest, which the user and the update skill edit. A merge whose folder is gone was abandoned and is
-    forgotten. ``lastUpdateHead`` moves to the merge's head once no merge of the install is left, never backwards.
+    forgotten. ``ref`` moves to the merge's head once no merge of the install is left, never backwards, and
+    ``installed`` is rewritten with it.
     """
     config = home / ".daily-dev" / "config.json"
     repo = clone.path(home)
@@ -409,10 +411,12 @@ def finish_report(home: Path, *, dry_run: bool = False) -> Report:
         ws.apply()
         rest = {k: v for k, v in (plan.recorded(ctx, "pendingMerges") or {}).items() if k != name}
         edits = [ctx.edit(("pendingMerges",), rest or REMOVE)]
-        last = plan.recorded(ctx, "lastUpdateHead")
-        newer = isinstance(head, str) and (not isinstance(last, str) or gitops.is_ancestor(repo, last, head))
+        last = plan.recorded_ref(ctx)
+        newer = isinstance(head, str) and (last is None or gitops.is_ancestor(repo, last, head))
         if not rest and newer:
-            edits.append(ctx.edit(("lastUpdateHead",), head))
+            edits += record.complete(ctx, str(head))
+        else:
+            edits.append(ctx.edit(("installed",), record.installed(ctx)))
         ws.record(ctx.target.record, edits)
         ws.remove(folder)  # the merge is done; its folder goes to the trash
         ws.apply()

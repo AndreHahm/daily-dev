@@ -6,14 +6,19 @@ the update's refresh applies it. Migrations from before the CLI claim no shared 
 records them all at once.
 """
 
+import dataclasses
+import tarfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property
 from typing import Any
 
-from daily_dev.core import gitops
+from daily_dev.core import gitops, source_tree
 from daily_dev.core.answers import Question
 from daily_dev.core.editions import Scope
+from daily_dev.core.records import COMMIT, REMOVE
+from daily_dev.core.result import Refused
+from daily_dev.ops import record
 from daily_dev.ops.base import Context
 
 
@@ -85,6 +90,53 @@ def backfill(version: int, matching: Callable[[Context], list[str]]) -> Migratio
 
     return Migration(
         version, "Record the shared settings Daily-Dev added", lambda s: "settingsAdded" not in s.record, run
+    )
+
+
+def record_ref(version: int) -> Migration:
+    """Rename ``lastUpdateHead`` to ``ref``, and record what the install has from the source tree at that commit.
+
+    Only the skills and sections the install's folders and files still hold count. When the source tree cannot be
+    had (the clone lacks the commit, or extracting it fails), ``ref`` stays as recorded and ``installed`` stays
+    unset, and the update goes on: it then treats each installed skill as a collision, as it does for any commit
+    the clone lacks. A value that is no full commit id is resolved through the clone; one the clone cannot resolve
+    stays under the old key, which still marks the install as complete, until the update records its new ``ref``.
+    """
+
+    def run(step: Step) -> None:
+        ctx = step.ctx
+        ref = step.record.get("ref") or step.record.get("lastUpdateHead")
+        if not isinstance(ref, str) or not ref:
+            return
+        known = gitops.has_commit(ctx.clone, ref)
+        if not COMMIT.fullmatch(ref):
+            if not known:
+                ctx.ws.warnings.append(
+                    f"{ctx.target.record}: {ref!r} names no commit the clone has, so the update records the "
+                    "install's ref once it finishes"
+                )
+                return
+            ref = gitops.head(ctx.clone, ref)
+        edits = [ctx.edit(("ref",), ref)]
+        if known:
+            try:
+                tree = source_tree.extract(ctx.clone, ref, ctx.home)
+            except (gitops.GitError, Refused, tarfile.TarError, OSError) as error:
+                ctx.ws.warnings.append(
+                    f"{ctx.target.record}: could not extract the source tree of {ref[:12]} ({error}), so what the "
+                    "install holds is recorded once the update finishes"
+                )
+            else:
+                edits.append(ctx.edit(("installed",), record.installed(dataclasses.replace(ctx, source_root=tree))))
+        edits.append(ctx.edit(("lastUpdateHead",), REMOVE))
+        ctx.ws.record(ctx.target.record, edits)
+
+    return Migration(
+        version,
+        "Record the install's ref and what it installed",
+        lambda s: "lastUpdateHead" in s.record,
+        run,
+        scopes=frozenset({Scope.user, Scope.repository}),
     )
 
 

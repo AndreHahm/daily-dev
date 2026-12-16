@@ -322,7 +322,7 @@ def test_install_refuses_before_removing_when_a_kept_skill_would_shadow(home, cl
     for extra in (("--dry-run",), ()):
         code, out = install(*repo_args(root), *extra, answers=answers, confirm=True)
         assert code == 3 and "would shadow" in out["problems"][0]["message"]
-    assert load(home / ".daily-dev/config.json")["claude"]["lastUpdateHead"], "the User install is untouched"
+    assert load(home / ".daily-dev/config.json")["claude"]["ref"], "the User install is untouched"
     assert (home / ".claude/skills/dd-config").is_dir() and not (root / ".claude").exists()
 
 

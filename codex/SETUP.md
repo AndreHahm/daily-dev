@@ -101,7 +101,7 @@ For **Repository**, ask which repository (default: the one holding the current d
 
 **One scope per edition.** Codex loads skills of the same name from both scopes and lets neither override the other. A plain `$name` mention that matches two skills is ambiguous, so Codex injects neither, and the skill does not load at all. Before installing, look for an install in the other scope:
 
-- For Repository scope, a user-level install exists when `~/.daily-dev/config.json` has `codex.lastUpdateHead`, or when `~/.agents/skills/` holds a folder named like a skill in `~/.daily-dev/repo/codex/skills/`.
+- For Repository scope, a user-level install exists when `~/.daily-dev/config.json` has `codex.ref` (or `codex.lastUpdateHead`, which an older Daily-Dev wrote), or when `~/.agents/skills/` holds a folder named like a skill in `~/.daily-dev/repo/codex/skills/`.
 - For User scope, a repository install exists for each file in `~/.daily-dev/projects/` that has a `codex` object.
 
 If one exists, say which and why it conflicts, then ask with **Uninstall it first** (Recommended), which follows [Uninstall](#uninstall) for that install and then continues, and **Stop**.
@@ -234,13 +234,13 @@ Set `repoMode` in `~/.daily-dev/config.json`, and the `codex` values in `$cfg`:
 - `repoMode` (top-level) to `"clone"`, `"fork"`, or `"source"` based on the user's choice
 - `codex.excludeSkills` to any excluded Codex skill names
 - `codex.linkSkills` to `true` if the user chose to link the skills
-- `codex.lastUpdateHead` to the current HEAD: `git -C ~/.daily-dev/repo rev-parse HEAD`
+- `codex.ref` to the current HEAD, the commit the install is at: `git -C ~/.daily-dev/repo rev-parse HEAD`
 - `codex.configVersion` to the highest version number in `~/.daily-dev/repo/codex/MIGRATION.md`
 - In Repository scope, also `codex.root` to `<root>` and `codex.skillsTracked` to the answer from Install Target. Step 6 adds `codex.instructions`.
 
 Preserve any existing config values (`repoMode`, `oracle`, `claude` if the Claude edition is also installed).
 
-The record tells updates, `$dd-check-daily-dev`, and uninstall what this install chose and added. CLI: [`cli/src/daily_dev/ops/record.py`](../cli/src/daily_dev/ops/record.py) writes the choices first and `lastUpdateHead` last, so a record without it marks an install that did not finish.
+The record tells updates, `$dd-check-daily-dev`, and uninstall what this install chose and added. CLI: [`cli/src/daily_dev/ops/record.py`](../cli/src/daily_dev/ops/record.py) writes the choices first and `ref` last, so a record without it marks an install that did not finish. The CLI also records `codex.installed`, the skills and instruction sections the install put in place, so that uninstall finds them; the manual path does not write it.
 
 Example shape:
 
@@ -249,7 +249,7 @@ Example shape:
   "repoMode": "clone",
   "codex": {
     "excludeSkills": [],
-    "lastUpdateHead": "<HEAD>",
+    "ref": "<HEAD>",
     "configVersion": 5
   }
 }
@@ -264,7 +264,7 @@ A Repository install record, `~/.daily-dev/projects/<id>.json`, holds only the `
     "skillsTracked": false,
     "instructions": "AGENTS.md",
     "excludeSkills": [],
-    "lastUpdateHead": "<HEAD>",
+    "ref": "<HEAD>",
     "configVersion": 5
   }
 }

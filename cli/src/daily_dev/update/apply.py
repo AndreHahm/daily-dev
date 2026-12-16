@@ -2,8 +2,8 @@
 
 Each step is applied before the next one plans, and recorded in the run state when done, so an interrupted run
 resumes at the first step that did not finish. Every step is safe to repeat. Ownership claims are written before
-the settings they describe; ``configVersion`` and ``lastUpdateHead`` go last, and ``lastUpdateHead`` only when no
-skill of the install still waits for a choice.
+the settings they describe; ``configVersion``, ``ref``, and ``installed`` go last, and ``ref`` only when no skill of
+the install still waits for a choice.
 """
 
 import dataclasses
@@ -170,15 +170,16 @@ def _link(source: Path, dest: Path) -> Callable[[], None]:
 
 
 def finish(ctx: Context, head: str, waiting: list[str]) -> None:
-    """Last: the version, and ``lastUpdateHead`` unless a skill still waits for its merge."""
+    """Last: the version, what is installed now, and ``ref`` unless a skill still waits for its merge."""
     edits = [ctx.edit(("configVersion",), ctx.edition.config_version)]
     if waiting:
         ctx.ws.warnings.append(
-            f"{', '.join(waiting)} in {ctx.target.skills} wait for their merge; this install keeps its last update "
-            "head until daily-dev update --finish-merges installs them"
+            f"{', '.join(waiting)} in {ctx.target.skills} wait for their merge; this install keeps its ref until "
+            "daily-dev update --finish-merges installs them"
         )
+        edits.append(ctx.edit(("installed",), record.installed(ctx)))
     else:
-        edits.append(ctx.edit(("lastUpdateHead",), head))
+        edits += record.complete(ctx, head)
     ctx.ws.record(ctx.target.record, edits)
 
 
@@ -206,7 +207,7 @@ def install_steps(a: Apply, ctx: Context, key: str, additions_changed: bool) -> 
         if ctx.answer("skillMode") == "link":
             link_refresh(ctx)
             return
-        old = plan.recorded(ctx, "lastUpdateHead")
+        old = plan.recorded_ref(ctx)
         old_ref = old if isinstance(old, str) and gitops.has_commit(a.repo, old) else None
         trees = a.trees / plan.folder_name(ctx.target)
         new = matrix.extract(a.repo, head, f"{ctx.edition.source}/skills", trees / "new")

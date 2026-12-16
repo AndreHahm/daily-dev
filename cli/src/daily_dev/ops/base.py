@@ -221,7 +221,11 @@ def _mode(path: Path) -> int:
 
 @dataclass
 class Context:
-    """One edition's install: its target, the clone, the answers, and the workspace."""
+    """One edition's install: its target, the clone, the answers, and the workspace.
+
+    Files to install come from the source root, a source tree of one commit or by default the clone's working
+    tree; git calls always use the clone.
+    """
 
     ws: Workspace
     target: InstallTarget
@@ -230,6 +234,7 @@ class Context:
     repo_mode: str
     # The question ids' prefix: the edition, or for one of several installs in a run, the install's own.
     qid_prefix: str | None = None
+    source_root: Path | None = None
 
     @property
     def prefix(self) -> str:
@@ -263,8 +268,8 @@ class Context:
         return root if _abs(path).is_relative_to(root) else None
 
     def source(self, *parts: str) -> Path:
-        """A path in the clone's folder of this edition."""
-        return self.clone / self.edition.source / Path(*parts)
+        """A path in this edition's folder of the source root."""
+        return (self.source_root or self.clone) / self.edition.source / Path(*parts)
 
     def edit(self, key: Sequence[str], value: Any) -> records.Edit:
         """A record edit of a key in this edition's object."""

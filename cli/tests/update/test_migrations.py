@@ -43,12 +43,14 @@ def test_a_legacy_claude_record_is_nested_and_migrated_to_the_current_version(ho
         9: "run",
         10: "run",
         11: "run",
+        12: "run",
     }
     c = load(config(home))
     assert set(c) == {"repoMode", "oracle", "claude"}  # the top-level keys moved, the shared ones stayed
     assert c["oracle"] == {"chromeProfile": "Default"}
     rec = c["claude"]
-    assert rec["lastUpdateHead"] == HEAD and rec["excludeSkills"] == ["dd-help"] and rec["configVersion"] == 11
+    assert rec["ref"] == HEAD and rec["excludeSkills"] == ["dd-help"] and rec["configVersion"] == 12
+    assert "lastUpdateHead" not in rec and "installed" not in rec  # the clone lacks HEAD, so nothing to rebuild
     assert rec["secretProtection"] == {"enabled": True, "presets": ["dd-security-baseline"], "managedDeny": []}
     assert rec["taskContinuation"] == {"enabled": True}
     assert rec["permissionPresets"] == {"presets": ["dd-readonly"], "managed": {"allow": [], "ask": [], "deny": []}}
@@ -70,7 +72,7 @@ def test_auto_mode_removes_only_daily_devs_skill_rules(home, clone):
 
 
 def test_version_4_allows_the_installed_skills_outside_auto_mode(home, clone):
-    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": HEAD, "configVersion": 3}})
+    save(config(home), {"repoMode": "clone", "claude": {"ref": HEAD, "configVersion": 3}})
     for name in ("dd-help", "dd-config", "my-own-skill"):
         (home / ".claude/skills" / name).mkdir(parents=True)
     out, _ = migrate(home, clone, "claude", {"claude.autoMode": "add"} | _offers_declined())
@@ -80,7 +82,7 @@ def test_version_4_allows_the_installed_skills_outside_auto_mode(home, clone):
 
 
 def test_an_excluded_skill_gets_no_rule(home, clone):
-    rec = {"lastUpdateHead": HEAD, "configVersion": 3, "excludeSkills": ["dd-config"]}
+    rec = {"ref": HEAD, "configVersion": 3, "excludeSkills": ["dd-config"]}
     save(config(home), {"repoMode": "clone", "claude": rec})
     for name in ("dd-help", "dd-config"):
         (home / ".claude/skills" / name).mkdir(parents=True)
@@ -89,7 +91,7 @@ def test_an_excluded_skill_gets_no_rule(home, clone):
 
 
 def test_a_recorded_offer_is_not_asked_again(home, clone):
-    rec = {"lastUpdateHead": HEAD, "configVersion": 6, "secretProtection": {"enabled": False}}
+    rec = {"ref": HEAD, "configVersion": 6, "secretProtection": {"enabled": False}}
     save(config(home), {"repoMode": "clone", "claude": rec})
     out, _ = migrate(home, clone, "claude", {"claude.taskContinuation": "skip", "claude.permissionPresets": "skip"})
     assert statuses(out)[7] == "skipped"
@@ -101,26 +103,26 @@ def test_a_recorded_offer_is_not_asked_again(home, clone):
 
 
 def test_an_unanswered_offer_waits_and_the_rest_still_run(home, clone):
-    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": HEAD, "configVersion": 6}})
+    save(config(home), {"repoMode": "clone", "claude": {"ref": HEAD, "configVersion": 6}})
     out, ws = migrate(home, clone, "claude", {}, dry_run=True)
-    assert statuses(out) == {7: "waiting", 8: "waiting", 9: "waiting", 10: "run", 11: "run"}
+    assert statuses(out) == {7: "waiting", 8: "waiting", 9: "waiting", 10: "run", 11: "run", 12: "skipped"}
     assert [q.id for q in out.questions] == [
         "claude.secretProtection",
         "claude.taskContinuation",
         "claude.permissionPresets",
     ]
-    assert load(config(home))["claude"] == {"lastUpdateHead": HEAD, "configVersion": 6}  # a dry run writes nothing
+    assert load(config(home))["claude"] == {"ref": HEAD, "configVersion": 6}  # a dry run writes nothing
     assert any(c.key == "claude.configVersion" for c in ws.changes)
 
 
 def test_the_tripwire_follow_up_comes_with_the_baseline_answer(home, clone):
-    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": HEAD, "configVersion": 6}})
+    save(config(home), {"repoMode": "clone", "claude": {"ref": HEAD, "configVersion": 6}})
     out, _ = migrate(home, clone, "claude", {"claude.secretProtection": "hooks-baseline"}, dry_run=True)
     assert "claude.tripwires" in {q.id for q in out.questions}
 
 
 def test_the_backfill_claims_only_settings_with_daily_devs_value(home, clone):
-    rec = {"lastUpdateHead": HEAD, "configVersion": 10}
+    rec = {"ref": HEAD, "configVersion": 10}
     save(config(home), {"repoMode": "clone", "claude": rec})
     own_line = {"type": "command", "command": "my-status-line"}
     save(home / SETTINGS, {"env": {claude_settings.TASK_TOOLS: "1"}, "statusLine": own_line})
@@ -129,7 +131,7 @@ def test_the_backfill_claims_only_settings_with_daily_devs_value(home, clone):
 
 
 def test_the_backfill_leaves_a_recorded_list_alone(home, clone):
-    rec = {"lastUpdateHead": HEAD, "configVersion": 10, "settingsAdded": []}
+    rec = {"ref": HEAD, "configVersion": 10, "settingsAdded": []}
     save(config(home), {"repoMode": "clone", "claude": rec})
     save(home / SETTINGS, {"env": {claude_settings.TASK_TOOLS: "1"}, "statusLine": claude_settings.STATUS_LINE})
     out, _ = migrate(home, clone, "claude", {})
@@ -156,27 +158,30 @@ def test_a_repository_install_starts_at_the_current_version(home, clone):
     from daily_dev.update import plan
 
     record = home / ".daily-dev/projects/r.json"
-    save(record, {"claude": {"root": str(home / "r"), "lastUpdateHead": HEAD, "configVersion": 9}})
+    save(record, {"claude": {"root": str(home / "r"), "ref": HEAD, "configVersion": 9}})
     ws = Workspace(home)
     target = InstallTarget(EDITIONS["claude"], Scope.repository, home, record, home / "r")
     out = plan.migrate(Context(ws, target, clone, {}, "clone"), HEAD)
     ws.apply()
-    assert out.steps == [] and load(record)["claude"]["configVersion"] == 11
+    assert out.steps == [
+        {"version": 12, "title": "Record the install's ref and what it installed", "status": "skipped"}
+    ]
+    assert load(record)["claude"]["configVersion"] == 12
 
 
 # Codex
 
 
 def test_codex_migrations_from_zero(home, clone):
-    save(config(home), {"repoMode": "clone", "codex": {"lastUpdateHead": HEAD, "excludeSkills": ["help"]}})
+    save(config(home), {"repoMode": "clone", "codex": {"ref": HEAD, "excludeSkills": ["help"]}})
     toml = home / ".codex/config.toml"
     toml.parent.mkdir(parents=True)
     toml.write_text('model = "x"\n\n[features]\ndefault_mode_request_user_input = true\n', encoding="utf-8")
     answers = {"codex.secretProtection": "enable", "codex.taskContinuation": "skip"}
     out, _ = migrate(home, clone, "codex", answers)
-    assert statuses(out) == {1: "run", 2: "run", 3: "run", 4: "run", 5: "run", 6: "run", 7: "run"}
+    assert statuses(out) == {1: "run", 2: "run", 3: "run", 4: "run", 5: "run", 6: "run", 7: "run", 8: "skipped"}
     rec = load(config(home))["codex"]
-    assert rec["excludeSkills"] == ["dd-help"] and rec["configVersion"] == 7
+    assert rec["excludeSkills"] == ["dd-help"] and rec["configVersion"] == 8
     assert rec["secretProtection"] == {"enabled": True} and rec["taskContinuation"] == {"enabled": False}
     # The plan tool is Version 4's; the backfill claims it and the feature the user already had at that value.
     assert rec["settingsAdded"] == ["features.default_mode_request_user_input", "tools.update_plan.enabled"]
@@ -185,7 +190,7 @@ def test_codex_migrations_from_zero(home, clone):
 
 
 def test_codex_plan_tool_set_where_it_is_already_defined(home, clone):
-    save(config(home), {"repoMode": "clone", "codex": {"lastUpdateHead": HEAD, "configVersion": 3}})
+    save(config(home), {"repoMode": "clone", "codex": {"ref": HEAD, "configVersion": 3}})
     toml = home / ".codex/config.toml"
     toml.parent.mkdir(parents=True)
     toml.write_text("[tools]\nupdate_plan = false\n", encoding="utf-8")
@@ -198,7 +203,7 @@ def _offers_declined() -> dict[str, str]:
 
 
 def test_version_4_allows_skills_still_under_their_old_names(home, clone):
-    rec = {"lastUpdateHead": HEAD, "configVersion": 3, "excludeSkills": ["config"]}
+    rec = {"ref": HEAD, "configVersion": 3, "excludeSkills": ["config"]}
     save(config(home), {"repoMode": "clone", "claude": rec})
     for name in ("help", "config"):
         (home / ".claude/skills" / name).mkdir(parents=True)

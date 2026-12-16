@@ -24,7 +24,7 @@ The daily-dev CLI runs every migration as code. Versions 1 to 10 keep runnable *
    - Note whether the user has customized this skill (contents differ)
 4. Remove old installations: `npx skills remove -g -y <name>` for each Daily-Dev skill
 5. Copy skills from the repo under their `dd-` names. For customized skills, copy the user's version to `~/.claude/skills/dd-<name>` instead
-6. Initialize `~/.daily-dev/config.json` with `repoMode`, `excludeSkills: []`, and `lastUpdateHead` set to `git -C ~/.daily-dev/repo rev-parse HEAD`
+6. Initialize `~/.daily-dev/config.json` with `repoMode` and a `claude` object holding `excludeSkills: []` and `ref` set to `git -C ~/.daily-dev/repo rev-parse HEAD`
 7. Report migration complete
 
 ## Version 2: Remove Skill Permissions
@@ -179,3 +179,11 @@ Needs the daily-dev CLI, which runs it as part of `daily-dev update`. Implemente
 **Condition:** `claude.settingsAdded` is missing.
 
 **Effect:** records, in `claude.settingsAdded`, each shared setting that holds the value Daily-Dev writes: `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` set to `"1"`, and the status line Daily-Dev installs. Uninstall then removes only these, and later updates claim the settings they add the same way.
+
+## Version 12: Record the Install's Ref and What It Installed
+
+Needs the daily-dev CLI, which runs it as part of `daily-dev update`. Implemented by `record_ref(12)` in [`claude.py`](../cli/src/daily_dev/update/migrations/claude.py), with `record_ref` in [`base.py`](../cli/src/daily_dev/update/migrations/base.py), the source tree in [`source_tree.py`](../cli/src/daily_dev/core/source_tree.py), and what counts as installed in [`record.py`](../cli/src/daily_dev/ops/record.py). It applies to User and Repository scope.
+
+**Condition:** the install's `claude` object has `lastUpdateHead`.
+
+**Effect:** renames `claude.lastUpdateHead` to `claude.ref`, the commit the install is at; its release version is derived from that commit and the release tags, never stored. When the clone has that commit, it also records `claude.installed` from the source tree of the commit: the skills (`skills`, without the excluded ones) that the install's skills folder still holds, and the instruction sections (`sections`, each a `file` and a `title`) that the install's instruction files still hold. When the clone lacks the commit, `claude.ref` keeps the recorded value, `claude.installed` stays unset, and the update goes on, treating each installed skill as a collision.

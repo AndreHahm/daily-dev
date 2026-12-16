@@ -16,7 +16,7 @@ from daily_dev.core.answers import Answers
 from daily_dev.core.lock import write_lock
 from daily_dev.core.result import Action, Change, Refused, Report, UsageProblem, run
 from daily_dev.doctor.checks import recorded_context, skills_step
-from daily_dev.ops import clone, questions, remotes, skills
+from daily_dev.ops import clone, questions, record, remotes, skills
 from daily_dev.ops.base import Context, StepFailed, Workspace
 from daily_dev.ops.record import CONTRIBUTE
 from daily_dev.options import Answers as AnswersOption
@@ -121,6 +121,26 @@ def _reconcile(ws: Workspace, repo: Path, mode: str) -> None:
         else:
             _add_contribute(ctx)
         ws.apply()
+        _record_contribute(ctx, mode)
+        ws.apply()
+
+
+def _record_contribute(ctx: Context, mode: str) -> None:
+    """Keep ``installed`` in step with dd-contribute-daily-dev; a record without it stays for the update to fill."""
+    rec = (ctx.ws.read_json(ctx.target.record) or {}).get(ctx.edition.name)
+    have = rec.get("installed") if isinstance(rec, dict) else None
+    names = have.get("skills") if isinstance(have, dict) else None
+    if not isinstance(names, list):
+        return
+    want = [n for n in names if n != CONTRIBUTE]
+    if (
+        mode != "clone"
+        and ctx.source("skills", CONTRIBUTE).is_dir()
+        and record.owned(ctx, CONTRIBUTE, present_only=False)
+    ):
+        want = sorted([*want, CONTRIBUTE])
+    if want != names:
+        ctx.ws.record(ctx.target.record, [ctx.edit(("installed", "skills"), want)])
 
 
 def _add_contribute(ctx: Context) -> None:

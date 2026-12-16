@@ -16,7 +16,7 @@ def config(home):
         "zeta": "kept",
         "repoMode": "fork",
         "settings": {"reviews": {"rounds": 2}},
-        "codex": {"lastUpdateHead": "abc", "excludeSkills": ["dd-x"], "futureKey": 1},
+        "codex": {"ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "excludeSkills": ["dd-x"], "futureKey": 1},
     }
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return path
@@ -38,7 +38,12 @@ def test_patch_keeps_key_order_unknown_keys_and_creates_no_other_edition(config)
     ]
     data = json.loads(config.read_text(encoding="utf-8"))
     assert list(data) == ["zeta", "repoMode", "settings", "codex"]
-    assert data["codex"] == {"lastUpdateHead": "abc", "excludeSkills": ["dd-y"], "futureKey": 1, "configVersion": 6}
+    assert data["codex"] == {
+        "ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "excludeSkills": ["dd-y"],
+        "futureKey": 1,
+        "configVersion": 6,
+    }
     assert "claude" not in data
 
 
@@ -57,7 +62,9 @@ def test_patch_never_edits_settings(config):
 
 def test_patch_with_no_change_does_not_write(config):
     before = config.stat().st_mtime_ns
-    assert patch(config, [(["codex", "lastUpdateHead"], "abc"), (["claude", "x"], REMOVE)]) == []
+    assert (
+        patch(config, [(["codex", "ref"], "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), (["claude", "x"], REMOVE)]) == []
+    )
     assert config.stat().st_mtime_ns == before
     assert "claude" not in json.loads(config.read_text(encoding="utf-8"))
 
@@ -97,3 +104,80 @@ def test_same():
     assert not same(1, True)
     assert not same([1], [1.0])
     assert not same({"a": 1}, {"b": 1})
+
+
+def test_installed_holds_skill_names_and_sections(config):
+    data = json.loads(config.read_text(encoding="utf-8"))
+    data["codex"]["installed"] = {
+        "skills": ["dd-help", "dd-config"],
+        "sections": [{"file": "/home/me/AGENTS.md", "title": "Skill Loading"}],
+    }
+    config.write_text(json.dumps(data), encoding="utf-8")
+    rec = records.edition_record(config, "codex")
+    installed = rec.installed if rec is not None else None
+    assert installed is not None and installed.skills == ["dd-help", "dd-config"]
+    assert installed.sections[0].file == "/home/me/AGENTS.md"
+
+
+@pytest.mark.parametrize(
+    "installed",
+    [
+        {"skills": ["../x"], "sections": []},
+        {"skills": ["dd-help/../../x"], "sections": []},
+        {"skills": ["help"], "sections": []},
+        {"skills": [], "sections": [{"file": "AGENTS.md", "title": "Skill Loading"}]},
+        {"skills": [], "sections": [{"file": "/a/AGENTS.md", "title": "Two\nlines"}]},
+        {"skills": [], "sections": [{"file": "/a/AGENTS.md"}]},
+        {"skills": [], "sections": [{"file": "/home/u/../../etc/passwd", "title": "Skill Loading"}]},
+        {"skills": [], "sections": [{"file": "/home/u//AGENTS.md", "title": "Skill Loading"}]},
+        {"skills": [], "sections": [{"file": "/home/u/./AGENTS.md", "title": "Skill Loading"}]},
+        {"skills": [], "sections": [{"file": "/home/u/", "title": "Skill Loading"}]},
+    ],
+    ids=[
+        "parent",
+        "nested-parent",
+        "no-prefix",
+        "relative-file",
+        "two-line-title",
+        "no-title",
+        "dot-dot-file",
+        "double-slash-file",
+        "dot-file",
+        "trailing-slash-file",
+    ],
+)
+def test_a_malformed_installed_is_rejected(config, installed):
+    data = json.loads(config.read_text(encoding="utf-8"))
+    data["codex"]["installed"] = installed
+    config.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        records.load(config)
+    with pytest.raises(ValidationError):
+        patch(config, [(["codex", "configVersion"], 9)])  # no edit writes a malformed record back
+
+
+def test_the_completed_ref_falls_back_to_the_old_key_during_the_transition():
+    assert (
+        records.completed_ref({"ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "lastUpdateHead": "old"})
+        == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    )
+    assert records.completed_ref({"lastUpdateHead": "old"}) == "old"
+    assert records.completed_ref({"ref": ""}) is None
+    assert records.completed_ref({"ref": 3}) is None
+    assert records.completed_ref(None) is None
+
+
+@pytest.mark.parametrize("ref", ["main", "HEAD", "abc123", "A" * 40, "a" * 39, "a" * 41, "-" + "a" * 39])
+def test_a_ref_must_be_a_full_commit_id(config, ref):
+    data = json.loads(config.read_text(encoding="utf-8"))
+    data["codex"]["ref"] = ref
+    config.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValidationError, match="not a full commit id"):
+        records.load(config)
+
+
+def test_a_full_commit_id_of_either_hash_is_a_ref(config):
+    for ref in ("0" * 40, "f" * 64):
+        patch(config, [(["codex", "ref"], ref)])
+        rec = records.edition_record(config, "codex")
+        assert rec is not None and rec.ref == ref

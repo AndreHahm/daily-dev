@@ -130,7 +130,13 @@ def test_version_json_names_the_install_that_applies_here(run, home, tmp_path, m
     (dd / "projects").mkdir(parents=True)
     (dd / "repo").mkdir()
     (dd / "config.json").write_text(
-        json.dumps({"repoMode": "fork", "claude": {"lastUpdateHead": "abc"}, "codex": {"lastUpdateHead": "abc"}})
+        json.dumps(
+            {
+                "repoMode": "fork",
+                "claude": {"ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+                "codex": {"ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+            }
+        )
     )
     repo = _git_repo(tmp_path / "project")
     (dd / "projects" / "p.json").write_text(json.dumps({"claude": {"root": str(repo)}}))
@@ -172,7 +178,7 @@ def test_version_json_survives_unreadable_records(run, home, tmp_path, monkeypat
     if broken == "config-dir":
         (dd / "config.json").mkdir()
     elif broken == "record-dir":
-        (dd / "config.json").write_text(json.dumps({"claude": {"lastUpdateHead": "abc"}}))
+        (dd / "config.json").write_text(json.dumps({"claude": {"ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}))
         (dd / "projects" / "p.json").mkdir()
     else:
         (dd / "config.json").write_text("{}")

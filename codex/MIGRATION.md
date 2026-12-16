@@ -20,8 +20,8 @@ The daily-dev CLI runs every migration as code. Versions 1 to 6 keep runnable **
 2. Set `codex.configVersion` to `1`.
 3. Set `codex.excludeSkills` to `[]` if it does not already exist.
 4. Preserve all top-level keys (`repoMode`, `oracle`) and any `claude` object untouched.
-5. If `codex.lastUpdateHead` already exists, keep it and continue with the next migration.
-6. Otherwise, do not set `codex.lastUpdateHead`. The commit the installed Codex skills came from is unknown, and the local repo HEAD is not a safe stand-in: the Claude edition updates the same clone, so HEAD may be newer than the Codex install. Report that the Codex edition needs a fresh setup, point the user to `~/.daily-dev/repo/codex/SETUP.md` (it reinstalls the skills and records the correct `codex.lastUpdateHead`; customized Codex skills are overwritten), and report migration complete.
+5. If `codex.ref` or `codex.lastUpdateHead` already exists, keep it and continue with the next migration.
+6. Otherwise, do not set `codex.ref`. The commit the installed Codex skills came from is unknown, and the local repo HEAD is not a safe stand-in: the Claude edition updates the same clone, so HEAD may be newer than the Codex install. Report that the Codex edition needs a fresh setup, point the user to `~/.daily-dev/repo/codex/SETUP.md` (it reinstalls the skills and records the correct `codex.ref`; customized Codex skills are overwritten), and report migration complete.
 
 ## Version 2: Prefix Daily-Dev Skills with `dd-`
 
@@ -114,3 +114,11 @@ Needs the daily-dev CLI, which runs it as part of `daily-dev update`. Implemente
 **Condition:** `codex.settingsAdded` is missing.
 
 **Effect:** records, in `codex.settingsAdded`, each setting in `~/.codex/config.toml` that holds the value Daily-Dev writes: the plan tool (`tools.update_plan`), `features.default_mode_request_user_input`, and `agents.max_threads` at `16`. Uninstall then removes only these, and later updates claim the settings they add the same way.
+
+## Version 8: Record the Install's Ref and What It Installed
+
+Needs the daily-dev CLI, which runs it as part of `daily-dev update`. Implemented by `record_ref(8)` in [`codex.py`](../cli/src/daily_dev/update/migrations/codex.py), with `record_ref` in [`base.py`](../cli/src/daily_dev/update/migrations/base.py), the source tree in [`source_tree.py`](../cli/src/daily_dev/core/source_tree.py), and what counts as installed in [`record.py`](../cli/src/daily_dev/ops/record.py). It applies to User and Repository scope.
+
+**Condition:** the install's `codex` object has `lastUpdateHead`.
+
+**Effect:** renames `codex.lastUpdateHead` to `codex.ref`, the commit the install is at; its release version is derived from that commit and the release tags, never stored. When the clone has that commit, it also records `codex.installed` from the source tree of the commit: the skills (`skills`, without the excluded ones) that the install's skills folder still holds, and the instruction sections (`sections`, each a `file` and a `title`) that the install's instruction files still hold. When the clone lacks the commit, `codex.ref` keeps the recorded value, `codex.installed` stays unset, and the update goes on, treating each installed skill as a collision.

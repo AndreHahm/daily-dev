@@ -333,7 +333,7 @@ def test_all_checks_every_install_and_both_scopes_are_a_problem(
     assert code == 0, out["findings"]
     assert len(out["installs"]) == 2
     config = load(home / ".daily-dev" / "config.json")
-    config["claude"] = {"lastUpdateHead": "x", "configVersion": 11}
+    config["claude"] = {"ref": "1" * 40, "configVersion": 12}
     save(home / ".daily-dev" / "config.json", config)
     code, out = doctor("--all")
     assert "scope.both" in ids(out)

@@ -1,9 +1,9 @@
 """The audit matrix: every skill in the union of the old upstream, the new upstream, and the installed folder.
 
-Each skill falls in one of UPDATE.md's categories, from the old tree (the install's ``lastUpdateHead``), the new
-tree (the pinned head), and the installed copy. Destructive actions follow the category alone. The categories
-that need a user's choice (customized skills, collisions) are left as they are here, and the install keeps its
-``lastUpdateHead`` until they are resolved.
+Each skill falls in one of UPDATE.md's categories, from the old tree (the install's ``ref``), the new tree (the
+pinned head), and the installed copy. Destructive actions follow the category alone. The categories that need a
+user's choice (customized skills, collisions) are left as they are here, and the install keeps its ``ref`` until
+they are resolved.
 """
 
 import io
