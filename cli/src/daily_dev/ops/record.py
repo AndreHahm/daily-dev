@@ -1,9 +1,15 @@
-"""The install record (I7, I14): written first, and marked complete (``lastUpdateHead``) last."""
+"""The install record (I7, I14): written first, and marked complete (``ref``) last, with what it installed."""
+
+import os
+from pathlib import Path
+from typing import Any
 
 from daily_dev.core import gitops
 from daily_dev.core.records import REMOVE
 from daily_dev.core.result import Action
-from daily_dev.ops.base import Context
+from daily_dev.core.validate import SKILL_NAME
+from daily_dev.ops import instructions
+from daily_dev.ops.base import Context, _differs
 from daily_dev.ops.instructions import files
 
 CONTRIBUTE = "dd-contribute-daily-dev"
@@ -53,6 +59,63 @@ def _current(ctx: Context) -> dict:
     return obj if isinstance(obj, dict) else {}
 
 
+def _link_mode(ctx: Context) -> bool:
+    answer = ctx.answer("skillMode")
+    return answer == "link" if answer is not None else _current(ctx).get("linkSkills") is True
+
+
+def owned(ctx: Context, name: str, *, present_only: bool = True) -> bool:
+    """Whether the install's entry for skill ``name`` is Daily-Dev's, so uninstall may remove it.
+
+    A link counts only when it points into the clone's skills, and a real folder only in copy mode, since link
+    mode leaves a folder there as the user's own. Without ``present_only``, a missing entry counts, and in link
+    mode so does a folder install replaces with a link, but not a customized copy the user chose to keep.
+    """
+    dest = ctx.target.skills / name
+    if dest.is_symlink():
+        clone_skills = os.path.realpath(ctx.clone / ctx.edition.source / "skills")
+        return Path(os.path.realpath(dest)).is_relative_to(clone_skills)
+    if dest.is_dir():
+        if not _link_mode(ctx):
+            return True
+        kept = ctx.answer("customized") == "keep" and _differs(ctx.source("skills", name), dest)
+        return not present_only and not kept
+    return not present_only
+
+
+def installed(ctx: Context, *, present_only: bool = True) -> dict[str, Any]:
+    """What the install has in place from its source: its skills, and the sections in its instructions files.
+
+    The skills are the source's, without the excluded ones, and only those whose entry is Daily-Dev's
+    (``owned``). Install puts every missing one in place, so it passes ``present_only=False``, which a dry run
+    reports the same; the others count only what the install's skills folder holds.
+    """
+    skipped = set(excluded(ctx))
+    source = ctx.source("skills")
+    names = sorted(
+        p.name
+        for p in (source.iterdir() if source.is_dir() else [])
+        if (p / "SKILL.md").is_file()
+        and p.name not in skipped
+        and SKILL_NAME.fullmatch(p.name)
+        and owned(ctx, p.name, present_only=present_only)
+    )
+    sections = [{"file": str(path), "title": title} for path, title in instructions.present(ctx)]
+    return {"skills": names, "sections": sections}
+
+
+def complete(ctx: Context, ref: str, *, present_only: bool = True) -> list:
+    """The record edits that mark the install as at ``ref``, with what it installed from there.
+
+    A ``lastUpdateHead`` the migration could not convert goes now, since ``ref`` replaces it.
+    """
+    return [
+        ctx.edit(("ref",), ref),
+        ctx.edit(("installed",), installed(ctx, present_only=present_only)),
+        ctx.edit(("lastUpdateHead",), REMOVE),
+    ]
+
+
 def finish(ctx: Context) -> None:
     """Mark the install as existing, only after every other step succeeded."""
     link = ctx.answer("skillMode") == "link"
@@ -61,7 +124,7 @@ def finish(ctx: Context) -> None:
         [
             ctx.edit(("linkSkills",), True if link else REMOVE),
             ctx.edit(("configVersion",), ctx.edition.config_version),
-            ctx.edit(("lastUpdateHead",), gitops.head(ctx.clone)),
+            *complete(ctx, gitops.head(ctx.clone), present_only=False),
         ],
     )
 

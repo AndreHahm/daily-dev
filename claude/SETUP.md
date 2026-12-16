@@ -101,7 +101,7 @@ For **Repository**, ask which repository (default: the one holding the current d
 
 **One scope per edition.** Claude Code runs a personal skill over a project skill of the same name, so a user-level install would shadow a repository install. Before installing, look for an install in the other scope:
 
-- For Repository scope, a user-level install exists when `~/.daily-dev/config.json` has `claude.lastUpdateHead`, or when `~/.claude/skills/` holds a folder named like a skill in `~/.daily-dev/repo/claude/skills/`.
+- For Repository scope, a user-level install exists when `~/.daily-dev/config.json` has `claude.ref` (or `claude.lastUpdateHead`, which an older Daily-Dev wrote), or when `~/.claude/skills/` holds a folder named like a skill in `~/.daily-dev/repo/claude/skills/`.
 - For User scope, a repository install exists for each file in `~/.daily-dev/projects/` that has a `claude` object.
 
 If one exists, say which and why it conflicts, then use `AskUserQuestion` with **Uninstall it first** (Recommended), which follows [Uninstall](#uninstall) for that install and then continues, and **Stop**.
@@ -229,13 +229,13 @@ Set `repoMode` in `~/.daily-dev/config.json`, and the `claude` values in `$cfg`:
 - `repoMode` (top-level) to `"clone"`, `"fork"`, or `"source"` based on the user's choice
 - `claude.excludeSkills` to the exclusion list
 - `claude.linkSkills` to `true` if the user chose to link the skills
-- `claude.lastUpdateHead` to the current HEAD: `git -C ~/.daily-dev/repo rev-parse HEAD`
+- `claude.ref` to the current HEAD, the commit the install is at: `git -C ~/.daily-dev/repo rev-parse HEAD`
 - `claude.configVersion` to the highest version number in `~/.daily-dev/repo/claude/MIGRATION.md`
 - In Repository scope, also `claude.root` to `<root>` and `claude.skillsTracked` to the answer from Install Target. Step 5 adds `claude.instructions`.
 
 Preserve any existing config values (`repoMode`, `oracle`, `codex` if the Codex edition is also installed).
 
-The record tells updates, `/dd-check-daily-dev`, and uninstall what this install chose and added. CLI: [`cli/src/daily_dev/ops/record.py`](../cli/src/daily_dev/ops/record.py) writes the choices first and `lastUpdateHead` last, so a record without it marks an install that did not finish.
+The record tells updates, `/dd-check-daily-dev`, and uninstall what this install chose and added. CLI: [`cli/src/daily_dev/ops/record.py`](../cli/src/daily_dev/ops/record.py) writes the choices first and `ref` last, so a record without it marks an install that did not finish. The CLI also records `claude.installed`, the skills and instruction sections the install put in place, so that uninstall finds them; the manual path does not write it.
 
 Example shape:
 
@@ -244,7 +244,7 @@ Example shape:
   "repoMode": "clone",
   "claude": {
     "excludeSkills": [],
-    "lastUpdateHead": "<HEAD>",
+    "ref": "<HEAD>",
     "configVersion": 9
   }
 }
@@ -259,7 +259,7 @@ A Repository install record, `~/.daily-dev/projects/<id>.json`, holds only the `
     "skillsTracked": false,
     "instructions": "CLAUDE.local.md",
     "excludeSkills": [],
-    "lastUpdateHead": "<HEAD>",
+    "ref": "<HEAD>",
     "configVersion": 9
   }
 }

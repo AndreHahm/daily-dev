@@ -133,6 +133,19 @@ def test_clone_to_fork_and_back(installed, clone, upstream, fork, cli):
     assert f"Skill({CONTRIBUTE})" not in load(installed / ".claude" / "settings.json")["permissions"]["allow"]
 
 
+def test_a_mode_switch_keeps_installed_in_step_with_the_contribute_skill(installed, clone, upstream, fork, cli):
+    for edition in ("claude", "codex"):
+        assert CONTRIBUTE not in config(installed)[edition]["installed"]["skills"]
+    code, out = cli("upstream", "mode", "fork", answers={"githubUser": "someone"})
+    assert code == 0, out
+    for edition in ("claude", "codex"):
+        assert config(installed)[edition]["installed"]["skills"] == sorted(["dd-config", "dd-help", CONTRIBUTE])
+    code, out = cli("upstream", "mode", "clone")
+    assert code == 0, out
+    for edition in ("claude", "codex"):
+        assert config(installed)[edition]["installed"]["skills"] == ["dd-config", "dd-help"]
+
+
 def test_the_fork_user_defaults_to_the_gh_login(installed, clone, fork, run):
     result = run("upstream", "mode", "fork", "--yes", "--json")
     assert result.exit_code == 0, result.stdout
@@ -290,18 +303,19 @@ def test_submit_refuses_a_symlink_and_clone_mode(installed, clone, fork, cli, tm
     assert "symbolic link" in out["problems"][0]["message"]
 
 
-def test_submit_in_source_mode_pushes_and_advances_the_installs(installed, clone, upstream, cli, tmp_path):
+def test_submit_in_source_mode_pushes_and_leaves_the_installs_at_their_ref(installed, clone, upstream, cli, tmp_path):
     cli("upstream", "mode", "source")
     before = git(clone, "rev-parse", "HEAD")
-    assert config(installed)["claude"]["lastUpdateHead"] == before
+    assert config(installed)["claude"]["ref"] == before
     (clone / "claude" / "skills" / "dd-help" / "SKILL.md").write_text("fixed\n", encoding="utf-8")
     args = ("contribute", "submit", "--skill", "dd-help", "--title", "Fix help", "--body-file", body(tmp_path))
     code, out = cli(*args, answers={"contribute.confirm": "submit"})
     assert code == 0, out
     head = git(clone, "rev-parse", "HEAD")
-    assert git(upstream, "rev-parse", "main") == head
-    assert config(installed)["claude"]["lastUpdateHead"] == head
-    assert config(installed)["codex"]["lastUpdateHead"] == head
+    assert git(upstream, "rev-parse", "main") == head != before
+    assert config(installed)["claude"]["ref"] == before
+    assert config(installed)["codex"]["ref"] == before
+    assert not any(c["file"].endswith("config.json") for c in out["changes"])
 
 
 def test_a_source_push_waits_while_upstream_has_new_commits(installed, clone, upstream, cli, tmp_path):
@@ -316,12 +330,12 @@ def test_a_source_push_waits_while_upstream_has_new_commits(installed, clone, up
     assert git(clone, "rev-parse", "HEAD~1") == other
     # As daily-dev update would after bringing in the other commit.
     rec = config(installed)
-    rec["claude"]["lastUpdateHead"] = rec["codex"]["lastUpdateHead"] = other
+    rec["claude"]["ref"] = rec["codex"]["ref"] = other
     save(installed / ".daily-dev" / "config.json", rec)
     code, out = cli("contribute", "submit", "--push-only")
     assert code == 0, out
     assert git(upstream, "rev-parse", "main") == git(clone, "rev-parse", "HEAD")
-    assert config(installed)["claude"]["lastUpdateHead"] == git(clone, "rev-parse", "HEAD")
+    assert config(installed)["claude"]["ref"] == other  # the push-only run moves no install either
 
 
 # Regressions from review
@@ -431,18 +445,6 @@ def test_yes_cancels_a_submit(installed, clone, fork, run, tmp_path):
     assert result.exit_code == 0
     assert json.loads(result.stdout)["notes"] == ["Cancelled; nothing changed."]
     assert git(clone, "status", "--porcelain")
-
-
-def test_only_installs_at_the_old_head_advance(installed, clone, upstream, cli, tmp_path):
-    cli("upstream", "mode", "source")
-    rec = config(installed)
-    rec["codex"]["lastUpdateHead"] = "0" * 40
-    save(installed / ".daily-dev" / "config.json", rec)
-    fix_help(clone)
-    code, out = cli(*submit_args(tmp_path), answers={"contribute.confirm": "submit"})
-    assert code == 0, out
-    assert config(installed)["claude"]["lastUpdateHead"] == git(clone, "rev-parse", "HEAD")
-    assert config(installed)["codex"]["lastUpdateHead"] == "0" * 40
 
 
 def test_push_only_takes_no_submit_options(installed, cli, tmp_path):

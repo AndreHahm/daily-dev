@@ -531,11 +531,11 @@ class Doctor:
         return ok
 
     def _behind(self, ctx: Context, label: str) -> None:
-        last = plan.recorded(ctx, "lastUpdateHead")
-        if not isinstance(last, str):
+        last = plan.recorded_ref(ctx)
+        if last is None:
             return
         if not gitops.has_commit(self.repo, last):
-            self.note("update.behind", f"the clone does not have the last update head {last[:12]}", Fix.update, label)
+            self.note("update.behind", f"the clone does not have the install's ref {last[:12]}", Fix.update, label)
             return
         count = gitops.try_git(["rev-list", "--count", f"{last}..HEAD"], self.repo)
         if count and count != "0":

@@ -7,7 +7,7 @@ Prints one line per failure and exits non-zero when any check fails.
 The daily-dev CLI is the source of truth for setup and update. The manual path keeps
 tested blocks only for Install Target, the settings resolver, hook registration and
 removal, managed-rule add and reconcile, and MCP install and removal; copying skills,
-initializing the record, the global gitignore line, and saving lastUpdateHead are prose,
+initializing the record, the global gitignore line, and saving the install's ref are prose,
 and the tests below do those steps in Python where they need them as setup.
 
 Each block is taken from the shipped doc, found by a marker that must match exactly
@@ -166,11 +166,11 @@ def copy_skills(home, edition, skills):
 
 
 def save_head(home, c_path, edition):
-    """Write the clone's HEAD to <edition>.lastUpdateHead, as UPDATE.md's Save State step says."""
+    """Write the clone's HEAD to <edition>.ref, as UPDATE.md's Save State step says."""
     head = subprocess.run(["git", "-C", os.path.join(home, ".daily-dev/repo"), "rev-parse", "HEAD"], check=True,
                           capture_output=True, text=True, env={**os.environ, **GIT_ENV}).stdout.strip()
     rec = load(c_path)
-    rec.setdefault(edition, {})["lastUpdateHead"] = head
+    rec.setdefault(edition, {})["ref"] = head
     save(c_path, rec)
 
 

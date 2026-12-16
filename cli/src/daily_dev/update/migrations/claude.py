@@ -15,6 +15,7 @@ from daily_dev.update.migrations.base import (
     backfill,
     has_old_excluded,
     offer,
+    record_ref,
     rename_excluded,
     transition,
 )
@@ -254,4 +255,5 @@ MIGRATIONS: tuple[Migration, ...] = (
     offer(9, "permissionPresets", lambda c: [questions.permission_presets(c)], _presets_value),
     transition(10),
     backfill(11, claude_settings.matching),
+    record_ref(12),
 )

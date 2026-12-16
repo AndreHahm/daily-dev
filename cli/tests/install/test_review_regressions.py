@@ -173,7 +173,7 @@ def test_reinstalling_an_install_from_before_the_record_keeps_its_ownership(home
     settings.parent.mkdir(parents=True)
     settings.write_text(json.dumps({"env": {"CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"}}), encoding="utf-8")
     head = git(clone, "rev-parse", "HEAD")
-    record = {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 9, "excludeSkills": []}}
+    record = {"repoMode": "clone", "claude": {"ref": head, "configVersion": 9, "excludeSkills": []}}
     (home / ".daily-dev/config.json").write_text(json.dumps(record), encoding="utf-8")
     code, out = install("--edition", "claude", "--scope", "user", "--yes")
     assert code == 0, out

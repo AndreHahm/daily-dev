@@ -106,7 +106,7 @@ def _upstream_edit(work: Path) -> None:
 def _install(install, home: Path) -> str:
     code, out = install("--edition", "claude", "--scope", "user", "--yes", answers=FULL)
     assert code == 0, out
-    return load(config(home))["claude"]["lastUpdateHead"]
+    return load(config(home))["claude"]["ref"]
 
 
 def test_a_clean_merge_still_waits_for_finish_merges(home, upstream, install, update, push, fallback_trash):
@@ -121,7 +121,7 @@ def test_a_clean_merge_still_waits_for_finish_merges(home, upstream, install, up
     assert {f["path"]: f["conflict"] for f in entry["files"]}["SKILL.md"] is False
     assert "Upstream intro." not in mine.read_text(encoding="utf-8")  # untouched until finish
     c = load(config(home))["claude"]
-    assert c["lastUpdateHead"] == before and c["pendingMerges"]["dd-help"]["folder"] == str(folder)
+    assert c["ref"] == before and c["pendingMerges"]["dd-help"]["folder"] == str(folder)
     # A second update while the merge waits still reports it.
     code, out = update("--yes")
     assert code == 0 and [m["skill"] for m in out["merges"]] == ["dd-help"]
@@ -131,8 +131,32 @@ def test_a_clean_merge_still_waits_for_finish_merges(home, upstream, install, up
     text = mine.read_text(encoding="utf-8")
     assert "Upstream intro." in text and "My own rule." in text
     c = load(config(home))["claude"]
-    assert c["lastUpdateHead"] == head and "pendingMerges" not in c
+    assert c["ref"] == head and "pendingMerges" not in c
     assert not folder.exists()  # in the trash
+
+
+def test_installed_is_rewritten_while_a_merge_waits_and_when_it_finishes(home, upstream, install, update, push):
+    before = _install(install, home)
+    _customize(home)
+
+    def edit_and_add(work: Path) -> None:
+        _upstream_edit(work)
+        (work / "claude/skills/dd-new").mkdir()
+        (work / "claude/skills/dd-new/SKILL.md").write_text("---\nname: dd-new\n---\n", encoding="utf-8")
+
+    head = push(edit_and_add, "upstream edit and a new skill")
+    code, out = update("--yes")
+    assert code == 0, out
+    c = load(config(home))["claude"]
+    assert c["ref"] == before and "dd-help" in c["pendingMerges"]  # the install waits for its merge
+    assert "dd-new" in c["installed"]["skills"]  # what the update did put in place is recorded already
+    data = load(config(home))
+    del data["claude"]["installed"]
+    save(config(home), data)
+    code, out = update("--finish-merges")
+    assert code == 0, out
+    c = load(config(home))["claude"]
+    assert c["ref"] == head and {"dd-help", "dd-new"} <= set(c["installed"]["skills"])
 
 
 def test_finish_merges_refuses_conflicts_and_unnamed_files(home, upstream, install, update, push):
@@ -209,10 +233,10 @@ def test_a_later_choice_drops_the_pending_merge(home, upstream, install, update,
     code, out = update(answers={"claude.skill.dd-help": "overwrite", "proceed": "update"})
     assert code == 0, out
     c = load(config(home))["claude"]
-    assert "pendingMerges" not in c and c["lastUpdateHead"] == head and not folder.exists()
+    assert "pendingMerges" not in c and c["ref"] == head and not folder.exists()
     code, out = update("--finish-merges")
     assert code == 0 and "no merge waits" in out["warnings"][0]
-    assert load(config(home))["claude"]["lastUpdateHead"] == head
+    assert load(config(home))["claude"]["ref"] == head
 
 
 def test_a_repeated_update_keeps_the_edits_in_a_pending_result(home, upstream, install, update, push):
@@ -249,10 +273,10 @@ def test_finish_merges_never_moves_the_head_back(home, upstream, install, update
     newer = push(lambda w: (w / "codex/NEWS").write_text("x\n", encoding="utf-8"))
     git(clone, "fetch", "-q", "origin")
     c = load(config(home))
-    c["claude"]["lastUpdateHead"] = newer
+    c["claude"]["ref"] = newer
     save(config(home), c)
     assert update("--finish-merges")[0] == 0
-    assert load(config(home))["claude"]["lastUpdateHead"] == newer
+    assert load(config(home))["claude"]["ref"] == newer
 
 
 def test_the_other_choices(home, upstream, install, update, push):
@@ -273,7 +297,7 @@ def test_the_other_choices(home, upstream, install, update, push):
     assert "My own rule." not in (home / ".claude/skills/dd-help/SKILL.md").read_text(encoding="utf-8")
     assert "Mine too." in other.read_text(encoding="utf-8")
     c = load(config(home))["claude"]
-    assert "dd-config" in c["excludeSkills"] and c["lastUpdateHead"] == head and out["merges"] == []
+    assert "dd-config" in c["excludeSkills"] and c["ref"] == head and out["merges"] == []
 
 
 def test_migrate_installs_the_merge_under_the_new_name(home, upstream, install, update, push):
@@ -289,7 +313,7 @@ def test_migrate_installs_the_merge_under_the_new_name(home, upstream, install, 
     skills = home / ".claude/skills"
     assert not (skills / "dd-config").exists()
     assert "Mine." in (skills / "dd-settings/SKILL.md").read_text(encoding="utf-8")
-    assert load(config(home))["claude"]["lastUpdateHead"] == head
+    assert load(config(home))["claude"]["ref"] == head
 
 
 def test_finish_merges_with_nothing_waiting(home, upstream, install, update):

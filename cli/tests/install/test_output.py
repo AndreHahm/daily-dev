@@ -27,7 +27,7 @@ def normalized(text: str, home, root=None) -> str:
     if root is not None:
         text = text.replace(record_id(str(root)), "<ROOT-ID>").replace(str(root), "<ROOT>")
     text = text.replace(str(home), "<HOME>")
-    return re.sub(r'"lastUpdateHead": "[0-9a-f]{40}"', '"lastUpdateHead": "<HEAD>"', text)
+    return re.sub(r'"ref": "[0-9a-f]{40}"', '"ref": "<HEAD>"', text)
 
 
 @pytest.mark.parametrize("scope", ["user", "repository"])

@@ -13,11 +13,12 @@ from daily_dev.update.migrations.base import (
     backfill,
     has_old_excluded,
     offer,
+    record_ref,
     rename_excluded,
     transition,
 )
 
-# Version 1: the codex object. An install the update finds has lastUpdateHead, so only the defaults are missing.
+# Version 1: the codex object. An install the update finds has its commit recorded, so only the defaults are missing.
 
 
 def _initial(step: Step) -> None:
@@ -73,4 +74,5 @@ MIGRATIONS: tuple[Migration, ...] = (
     offer(5, "taskContinuation", lambda c: [questions.task_continuation(c)], _enabled("taskContinuation")),
     transition(6),
     backfill(7, codex_settings.matching),
+    record_ref(8),
 )

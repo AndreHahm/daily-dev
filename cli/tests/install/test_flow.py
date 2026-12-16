@@ -204,7 +204,7 @@ def test_repository_scope_leaves_the_global_entry_and_writes_the_shared_mode(hom
         rec["codex"]["excludeSkills"] == ["dd-contribute-daily-dev"]
         and rec["codex"]["configVersion"] == CODEX.config_version
     )
-    assert len(rec["codex"]["lastUpdateHead"]) == 40
+    assert len(rec["codex"]["ref"]) == 40
     assert load(home / ".daily-dev/config.json") == {"repoMode": "clone"}
 
 
@@ -221,7 +221,7 @@ def test_user_records_hold_each_editions_choices_and_the_shared_mode(home, clone
     ):
         obj = rec[edition]
         assert obj["excludeSkills"] == ["dd-config", "dd-contribute-daily-dev"]
-        assert obj["configVersion"] == version and obj["lastUpdateHead"] == head
+        assert obj["configVersion"] == version and obj["ref"] == head
         assert "linkSkills" not in obj and "root" not in obj
         assert (home / folder / "dd-help/SKILL.md").is_file() and not (home / folder / "dd-config").exists()
 
@@ -306,14 +306,14 @@ def test_an_interrupted_install_claims_what_it_wrote_and_resumes(home, clone, in
             for rule in settings.get("permissions", {}).get(kind, []):
                 if rule not in ("Read(./mine/**)", "Bash(make *)") and not rule.startswith("Skill("):
                     assert rule in claimed, f"{rule} was written without being recorded first"
-        assert "lastUpdateHead" not in rec, "an interrupted install is not marked complete"
+        assert "ref" not in rec, "an interrupted install is not marked complete"
     monkeypatch.setattr(files, "atomic_write", real)
     code, out = install("--edition", "claude", "--scope", "user", "--yes", answers=answers)
     assert code == 0, out["problems"]
     rec = load(home / ".daily-dev/config.json")["claude"]
     deny = load(home / ".claude/settings.json")["permissions"]["deny"]
     assert "Read(./mine/**)" in deny and "Read(./mine/**)" not in rec["secretProtection"]["managedDeny"]
-    assert rec["lastUpdateHead"]
+    assert rec["ref"]
 
 
 def test_the_lock_refuses_a_second_writer(home, clone, install):

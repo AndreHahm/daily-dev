@@ -64,7 +64,7 @@ def three_trees(home, clone):
     skill(installed, "collision", "mine")
     skill(installed, "user-local")
     (installed / "linked").symlink_to(home / "elsewhere", target_is_directory=True)
-    save(config(home), {"repoMode": "clone", "claude": {"lastUpdateHead": old, "excludeSkills": ["excluded"]}})
+    save(config(home), {"repoMode": "clone", "claude": {"ref": old, "excludeSkills": ["excluded"]}})
     return old, new
 
 

@@ -22,7 +22,6 @@ from daily_dev.core.editions import EDITIONS
 from daily_dev.core.lock import write_lock
 from daily_dev.core.result import Action, Change, Refused, Report, UsageProblem, run
 from daily_dev.ops import clone, remotes
-from daily_dev.ops.base import Workspace
 from daily_dev.options import Answers as AnswersOption
 from daily_dev.options import ConfirmUserAnswers, EditionOption, Json, Yes
 
@@ -164,18 +163,6 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40].strip("-") or "change"
 
 
-def _advance(home: Path, repo: Path, before: str) -> list[Change]:
-    """Source mode: every install that was at ``before`` is now at HEAD, which only adds the pushed commit."""
-    head = gitops.head(repo)
-    ws = Workspace(home)
-    for t in target.installs(home):
-        obj = (ws.read_json(t.record) or {}).get(t.edition.name)
-        if isinstance(obj, dict) and obj.get("lastUpdateHead") == before:
-            ws.record(t.record, [((t.edition.name, "lastUpdateHead"), head)])
-    ws.apply()
-    return ws.changes
-
-
 def submit_report(
     names: list[str],
     title: str | None,
@@ -205,15 +192,14 @@ def submit_report(
     # Held for the whole run, so no update changes the clone between what the question shows and the commit.
     with write_lock(home):
         if push_only:
-            _push_source(home, repo, base, report)
+            _push_source(repo, base, report)
             return report
-        _submit(repo, home, mode, base, names, title, body_file, answers, report)
+        _submit(repo, mode, base, names, title, body_file, answers, report)
     return report
 
 
 def _submit(
     repo: Path,
-    home: Path,
     mode: str,
     base: str,
     names: list[str],
@@ -276,7 +262,7 @@ def _submit(
         except gitops.GitError as error:
             msg = f"git commit failed: {error}; the changes stay in the clone, uncommitted"
             raise Refused(msg) from error
-        _push_source(home, repo, base, report)
+        _push_source(repo, base, report)
 
 
 def _fingerprint(repo: Path, paths: list[str]) -> str:
@@ -358,8 +344,8 @@ def _submit_fork(
     report.data["notes"] = [f"Opened {url} from {user}:{branch}."]
 
 
-def _push_source(home: Path, repo: Path, base: str, report: Report) -> None:
-    """Rebase on origin's base; push only when that brought nothing new, then advance the installs."""
+def _push_source(repo: Path, base: str, report: Report) -> None:
+    """Rebase on origin's base; push only when that brought nothing new. The installs keep their ref."""
     if remotes.current_branch(repo) != base:
         msg = f"{repo} is not on {base}; switch to it first"
         raise Refused(msg)
@@ -396,15 +382,14 @@ def _push_source(home: Path, repo: Path, base: str, report: Report) -> None:
         )
         report.data["notes"] = [held]
         return
-    before = gitops.head(repo, remote)
     try:
         gitops.push(repo, "origin", f"{base}:{base}")
     except gitops.GitError as error:
         msg = f"pushing {base} failed: {error}; " + retry.format(base=base)
         raise Refused(msg) from error
-    report.changes.extend(_advance(home, repo, before))
     report.data.update(pushed=gitops.head(repo), base=base)
-    report.data["notes"] = [f"Pushed {gitops.head(repo)[:12]} to origin's {base}."]
+    note = f"Pushed {gitops.head(repo)[:12]} to origin's {base}. The installs keep their ref until the next update."
+    report.data["notes"] = [note]
 
 
 @contribute_app.command("submit")

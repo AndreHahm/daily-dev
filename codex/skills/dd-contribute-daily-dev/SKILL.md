@@ -20,7 +20,7 @@ At the start, use `update_plan` to track each step:
 7. Run `$dd-commit-rules` skill
 8. Create branch and commit
 9. Push
-10. Update config
+10. Report completion
 
 Some steps end the workflow early (for example, clone mode in Step 1). When that happens, call `update_plan` with a shortened step list that omits the remaining steps.
 
@@ -276,18 +276,10 @@ git -C ~/.daily-dev/repo push origin <base>
 
 Report the pushed commit hash.
 
-## Step 10: Update Config
+## Step 10: Report Completion
 
-With the CLI, skip this step: in source mode `contribute submit` already moved every install that was at the old head to the new one. Report that the contribution is complete.
-
-Without the CLI, in source mode, update `<cfg>` (Step 2) so the next `$dd-update-daily-dev` does not re-surface the just-pushed changes:
-
-1. Read `<cfg>`
-2. Set `codex.lastUpdateHead` (creating the `codex` object or key if missing) to the current HEAD: `git -C ~/.daily-dev/repo rev-parse HEAD`
-3. Write the updated config back
+Leave `<cfg>` (Step 2) as it is, with or without the CLI. In source mode the installs stay at their recorded `codex.ref` after the push, and the pushed change reaches them with the next `$dd-update-daily-dev`, which finds the installed copies already current. In fork mode the upstream has not changed until the PR is merged.
 
 Report that the contribution is complete.
-
-Skip this step in fork mode (the upstream has not changed until the PR is merged).
 
 Then update or check the active plan and proceed to any remaining task.

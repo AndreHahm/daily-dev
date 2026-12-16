@@ -141,7 +141,11 @@ def write_install(home, path, data):
 
 
 def test_installs_lists_user_then_repository_installs(home, tmp_path):
-    write_install(home, home / ".daily-dev" / "config.json", {"claude": {"lastUpdateHead": "abc"}, "codex": {}})
+    write_install(
+        home,
+        home / ".daily-dev" / "config.json",
+        {"claude": {"ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, "codex": {}},
+    )
     write_install(home, home / ".daily-dev" / "projects" / "r.json", {"codex": {"root": "/r", "instructions": "X.md"}})
     found = [(t.edition.name, str(t.scope), t.root) for t in target.installs(home)]
     assert found == [("claude", "user", None), ("codex", "repository", target.Path("/r"))]
@@ -151,7 +155,9 @@ def test_active_finds_the_main_checkouts_install_from_a_linked_worktree(home, tm
     root = make_repo(tmp_path / "main")
     git(root, "worktree", "add", "-q", str(tmp_path / "linked"), "-b", "side")
     write_install(home, home / ".daily-dev" / "projects" / "m.json", {"claude": {"root": str(root)}})
-    write_install(home, home / ".daily-dev" / "config.json", {"claude": {"lastUpdateHead": "abc"}})
+    write_install(
+        home, home / ".daily-dev" / "config.json", {"claude": {"ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
+    )
     found = target.active(editions.CLAUDE, tmp_path / "linked", home=home)
     assert found is not None
     assert found.root == root
@@ -168,7 +174,9 @@ def test_scope_conflicts(home, tmp_path):
         "holds Daily-Dev skills (dd-alpha)"
         in target.scope_conflicts(editions.CLAUDE, Scope.repository, {"dd-alpha"}, home=home)[0]
     )
-    write_install(home, home / ".daily-dev" / "config.json", {"claude": {"lastUpdateHead": "abc"}})
+    write_install(
+        home, home / ".daily-dev" / "config.json", {"claude": {"ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
+    )
     assert (
         "User-scope Claude Code install"
         in target.scope_conflicts(editions.CLAUDE, Scope.repository, set(), home=home)[0]

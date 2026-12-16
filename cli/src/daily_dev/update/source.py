@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from daily_dev.core import gitops
+from daily_dev.core.releases import remote_for
 from daily_dev.core.result import Refused
 
 
@@ -14,11 +15,6 @@ class Pinned:
     remote: str
     branch: str
     head: str
-
-
-def remote_for(mode: str) -> str:
-    """A fork updates from the upstream repository; a clone or a source checkout from its origin."""
-    return "upstream" if mode == "fork" else "origin"
 
 
 def _remembered_default(clone: Path, remote: str) -> str | None:

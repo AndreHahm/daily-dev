@@ -153,8 +153,24 @@
               "serena"
             ]
           },
-          "configVersion": 11,
-          "lastUpdateHead": "<HEAD>"
+          "configVersion": 12,
+          "ref": "<HEAD>",
+          "installed": {
+            "skills": [
+              "dd-config",
+              "dd-help"
+            ],
+            "sections": [
+              {
+                "file": "<ROOT>/CLAUDE.local.md",
+                "title": "Skill Loading"
+              },
+              {
+                "file": "<ROOT>/CLAUDE.local.md",
+                "title": "User Input Gates"
+              }
+            ]
+          }
         },
         "codex": {
           "excludeSkills": [
@@ -180,8 +196,28 @@
               "serena"
             ]
           },
-          "configVersion": 7,
-          "lastUpdateHead": "<HEAD>"
+          "configVersion": 8,
+          "ref": "<HEAD>",
+          "installed": {
+            "skills": [
+              "dd-config",
+              "dd-help"
+            ],
+            "sections": [
+              {
+                "file": "<ROOT>/AGENTS.md",
+                "title": "Skill Loading"
+              },
+              {
+                "file": "<ROOT>/AGENTS.md",
+                "title": "User Input Gates"
+              },
+              {
+                "file": "<ROOT>/AGENTS.md",
+                "title": "Credentialed CLI Sandbox"
+              }
+            ]
+          }
         }
       }
   
@@ -811,8 +847,24 @@
               "linear"
             ]
           },
-          "configVersion": 11,
-          "lastUpdateHead": "<HEAD>"
+          "configVersion": 12,
+          "ref": "<HEAD>",
+          "installed": {
+            "skills": [
+              "dd-config",
+              "dd-help"
+            ],
+            "sections": [
+              {
+                "file": "<HOME>/.claude/CLAUDE.md",
+                "title": "Skill Loading"
+              },
+              {
+                "file": "<HOME>/.claude/CLAUDE.md",
+                "title": "User Input Gates"
+              }
+            ]
+          }
         },
         "codex": {
           "excludeSkills": [
@@ -836,8 +888,28 @@
               "linear"
             ]
           },
-          "configVersion": 7,
-          "lastUpdateHead": "<HEAD>"
+          "configVersion": 8,
+          "ref": "<HEAD>",
+          "installed": {
+            "skills": [
+              "dd-config",
+              "dd-help"
+            ],
+            "sections": [
+              {
+                "file": "<HOME>/.codex/AGENTS.md",
+                "title": "Skill Loading"
+              },
+              {
+                "file": "<HOME>/.codex/AGENTS.md",
+                "title": "User Input Gates"
+              },
+              {
+                "file": "<HOME>/.codex/AGENTS.md",
+                "title": "Credentialed CLI Sandbox"
+              }
+            ]
+          }
         }
       }
   

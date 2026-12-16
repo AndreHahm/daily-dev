@@ -5,14 +5,17 @@ and unknown keys, and creates only the objects an edit names. Each patch re-read
 back an earlier read, and it never touches ``settings``, which the settings resolver owns.
 """
 
+import os
+import re
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from daily_dev.core.files import read_json, write_json
 from daily_dev.core.result import Action, Change
+from daily_dev.core.validate import SKILL_NAME
 from daily_dev.core.values import same
 
 
@@ -44,11 +47,57 @@ class McpServers(Model):
     managed: list[str] | None = None
 
 
+class Section(Model):
+    """An instruction section install wrote: the file it is in and its heading."""
+
+    file: str
+    title: str
+
+    @field_validator("file")
+    @classmethod
+    def _absolute(cls, value: str) -> str:
+        if not value.startswith("/") or "\0" in value:
+            msg = f"{value!r} is not an absolute path"
+            raise ValueError(msg)
+        if ".." in value.split("/") or os.path.normpath(value) != value:
+            msg = f"{value!r} is not a normalized path"
+            raise ValueError(msg)
+        return value
+
+    @field_validator("title")
+    @classmethod
+    def _one_line(cls, value: str) -> str:
+        if not value.strip() or "\n" in value or "\r" in value:
+            msg = f"{value!r} is not a section heading"
+            raise ValueError(msg)
+        return value
+
+
+class Installed(Model):
+    """What an install put in place, so it can be removed without the clone."""
+
+    skills: list[str] = []
+    sections: list[Section] = []
+
+    @field_validator("skills")
+    @classmethod
+    def _skill_names(cls, value: list[str]) -> list[str]:
+        bad = [name for name in value if not SKILL_NAME.fullmatch(name)]
+        if bad:
+            msg = f"{', '.join(map(repr, bad))} {'is' if len(bad) == 1 else 'are'} not a Daily-Dev skill name"
+            raise ValueError(msg)
+        return value
+
+
+COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+
 class EditionRecord(Model):
     excludeSkills: list[str] | None = None
     autoMode: str | None = None  # Claude: "auto" or "add", the answer to the auto mode question
     linkSkills: bool | None = None
-    lastUpdateHead: str | None = None
+    ref: str | None = None  # the commit the install is at, set once it completed
+    installed: Installed | None = None
     configVersion: int | None = None
     root: str | None = None
     skillsTracked: bool | None = None
@@ -61,6 +110,14 @@ class EditionRecord(Model):
     permissionPresets: PermissionPresets | None = None
     mcpServers: McpServers | None = None
     pendingMerges: dict[str, Any] | None = None  # skill to its merge folder and the head it merges to
+
+    @field_validator("ref")
+    @classmethod
+    def _commit(cls, value: str | None) -> str | None:
+        if value is not None and not COMMIT.fullmatch(value):
+            msg = f"{value!r} is not a full commit id"
+            raise ValueError(msg)
+        return value
 
 
 class Oracle(Model):
@@ -102,6 +159,14 @@ REMOVE: Any = _Remove()
 """An edit value that removes the key."""
 
 Edit = tuple[Sequence[str], Any]
+
+
+def completed_ref(obj: object) -> str | None:
+    """The commit a completed install is at: ``ref``, or ``lastUpdateHead`` for a record not yet migrated."""
+    if not isinstance(obj, dict):
+        return None
+    value = obj.get("ref") or obj.get("lastUpdateHead")
+    return value if isinstance(value, str) and value else None
 
 
 def model_for(path: Path) -> RecordModel:

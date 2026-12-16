@@ -175,6 +175,23 @@ def removable(ctx: Context) -> list[tuple[Path, Path | None, list[Section], list
     return out
 
 
+def present(ctx: Context) -> list[tuple[Path, str]]:
+    """The sections of the source's ADDITIONS.md that the install's instructions files hold, by file and title.
+
+    The files are the edition's own and those install recorded besides it, the ones uninstall looks in.
+    """
+    source = ctx.source("ADDITIONS.md")
+    if not source.is_file():
+        return []
+    titles = {s.title for s in additions(source)}
+    target = ctx.target.instructions
+    out = []
+    for path in dict.fromkeys([target, *(Path(p) for p in recorded(ctx))]):
+        found = dict.fromkeys(title for title, _ in _existing(ctx, path) if title in titles)
+        out += [(path, title) for title in found]
+    return out
+
+
 def remove(ctx: Context) -> None:
     """Remove the sections whose headings match ADDITIONS.md (D6), once the user agreed after seeing them."""
     found = removable(ctx)

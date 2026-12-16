@@ -74,7 +74,7 @@ STEPS: tuple[Callable[[Context], None], ...] = (
     presets.plan,
     prereqs.companion,
     mcp.plan,
-    record.finish,  # last: lastUpdateHead marks the install as complete
+    record.finish,  # last: ref marks the install as complete
 )
 
 

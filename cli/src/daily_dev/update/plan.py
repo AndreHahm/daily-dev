@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from daily_dev.core import gitops, target
+from daily_dev.core import gitops, records, target
 from daily_dev.core.answers import Question
 from daily_dev.core.editions import EDITIONS, Edition, Scope
 from daily_dev.core.files import read_json
@@ -50,9 +50,8 @@ def _read(path: Path) -> dict[str, Any]:
 def _legacy(home: Path, edition: Edition) -> bool:
     """An install from before the edition's keys moved into its object, recorded only at the top level."""
     raw = _read(target.daily_dev_home(home) / "config.json")
-    obj = raw.get(edition.name)
-    nested = isinstance(obj, dict) and obj.get("lastUpdateHead")
-    return edition.legacy_top_level and not nested and isinstance(raw.get("lastUpdateHead"), str)
+    nested = records.completed_ref(raw.get(edition.name)) is not None
+    return edition.legacy_top_level and not nested and records.completed_ref(raw) is not None
 
 
 @dataclass
@@ -92,6 +91,15 @@ def recorded(ctx: Context, key: str) -> Any:
     if value is None and ctx.edition.legacy_top_level and ctx.target.record == ctx.shared_config:
         value = raw.get(key)
     return value
+
+
+def recorded_ref(ctx: Context) -> str | None:
+    """The commit the install is at, from a migrated record or one the migrations have not reached yet."""
+    raw = ctx.ws.read_json(ctx.target.record) or {}
+    found = records.completed_ref(raw.get(ctx.edition.name))
+    if found is None and ctx.edition.legacy_top_level and ctx.target.record == ctx.shared_config:
+        found = records.completed_ref(raw)
+    return found
 
 
 def recorded_version(ctx: Context) -> int:

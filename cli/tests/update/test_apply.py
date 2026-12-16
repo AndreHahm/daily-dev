@@ -44,8 +44,8 @@ def test_an_update_brings_every_install_to_the_head(home, upstream, install, upd
     assert (skills / "dd-new").is_dir() and (skills / "dd-settings").is_dir()
     assert not (skills / "dd-config").exists() and not (skills / "dd-consult-oracle").exists()
     c = load(config(home))
-    assert c["claude"]["lastUpdateHead"] == head and c["codex"]["lastUpdateHead"] == head
-    assert c["claude"]["configVersion"] == 11 and c["codex"]["configVersion"] == 7
+    assert c["claude"]["ref"] == head and c["codex"]["ref"] == head
+    assert c["claude"]["configVersion"] == 12 and c["codex"]["configVersion"] == 8
     allow = load(home / SETTINGS)["permissions"]["allow"]
     assert "Skill(dd-new)" in allow and "Skill(dd-settings *)" in allow  # Converge: the new skills' rules
     assert not (home / STATE).exists()
@@ -56,7 +56,7 @@ def test_an_update_brings_every_install_to_the_head(home, upstream, install, upd
 
 
 def test_a_customized_skill_gets_a_merge_and_the_install_keeps_its_head(home, upstream, install, update, push):
-    before = installed(install, home)["claude"]["lastUpdateHead"]
+    before = installed(install, home)["claude"]["ref"]
     mine = home / ".claude/skills/dd-help/SKILL.md"
     mine.write_text(mine.read_text(encoding="utf-8") + "\nMy own rule.\n", encoding="utf-8")
     push(release, "release")
@@ -65,7 +65,7 @@ def test_a_customized_skill_gets_a_merge_and_the_install_keeps_its_head(home, up
     assert "My own rule." in mine.read_text(encoding="utf-8")
     assert "A new paragraph." not in mine.read_text(encoding="utf-8")
     assert (home / ".claude/skills/dd-new").is_dir()  # the clean changes still apply
-    assert load(config(home))["claude"]["lastUpdateHead"] == before
+    assert load(config(home))["claude"]["ref"] == before
     assert out["waiting"]["claude:config"] == ["dd-help"]
     assert any("dd-help" in w and "wait for their merge" in w for w in out["warnings"])
     assert [m["skill"] for m in out["merges"]] == ["dd-help"]
@@ -110,7 +110,7 @@ def test_presets_that_dropped_and_gained_rules_reconcile_only_managed_ones(
 def test_a_preset_a_migration_recorded_is_installed_by_the_update(home, upstream, update, clone):
     head = git(clone, "rev-parse", "HEAD")
     rec = {
-        "lastUpdateHead": head,
+        "ref": head,
         "configVersion": 6,
         "excludeSkills": [],
         "autoMode": "add",
@@ -127,7 +127,7 @@ def test_a_preset_a_migration_recorded_is_installed_by_the_update(home, upstream
     hooks = [h["command"] for group in s["hooks"]["PreToolUse"] for h in group["hooks"]]
     assert any(cmd.endswith("dd-secret-guard.sh") for cmd in hooks)
     assert (home / ".daily-dev/hooks/claude/dd-secret-guard.sh").is_file()
-    assert c["configVersion"] == 11 and c["settingsAdded"] == ["env.CLAUDE_CODE_ENABLE_TODO_TOOLS"]
+    assert c["configVersion"] == 12 and c["settingsAdded"] == ["env.CLAUDE_CODE_ENABLE_TODO_TOOLS"]
 
 
 def test_an_interrupted_apply_resumes_at_the_step_that_failed(home, upstream, install, update, push, monkeypatch):
@@ -153,7 +153,7 @@ def test_an_interrupted_apply_resumes_at_the_step_that_failed(home, upstream, in
     code, out = update()  # no answers: the stored ones carry the resumed run
     assert code == 0, out
     c = load(config(home))
-    assert c["claude"]["lastUpdateHead"] == head != newer  # the pinned head, not the newer one
+    assert c["claude"]["ref"] == head != newer  # the pinned head, not the newer one
     assert not (home / STATE).exists()
 
 
@@ -180,12 +180,12 @@ def test_a_self_update_reinstalls_once_and_hands_over(home, upstream, install, u
     assert saved["phase"] == "applying" and saved["completed"] == ["clone", "selfUpdate"]
     c = load(config(home))
     assert c["cli"]["buildTree"] == git(home / ".daily-dev/repo", "rev-parse", f"{head}:cli")
-    assert c["claude"]["lastUpdateHead"] == before["claude"]["lastUpdateHead"]  # no install changed yet
+    assert c["claude"]["ref"] == before["claude"]["ref"]  # no install changed yet
     installs = [line for line in tools.read_text(encoding="utf-8").splitlines() if " tool install " in line]
     assert len(installs) == 1 and "--reinstall" in installs[0]
     code, out = update("--continue")
     assert code == 0, out
-    assert load(config(home))["claude"]["lastUpdateHead"] == head
+    assert load(config(home))["claude"]["ref"] == head
     installs = [line for line in tools.read_text(encoding="utf-8").splitlines() if " tool install " in line]
     assert len(installs) == 1  # the run that continues never reinstalls again
 
@@ -232,7 +232,7 @@ def test_yes_alone_does_not_approve_a_self_update(home, upstream, install, updat
     code, out = update("--yes")
     assert code == 0, out
     assert " tool install " not in tools.read_text(encoding="utf-8")
-    assert load(config(home))["claude"]["lastUpdateHead"] == head
+    assert load(config(home))["claude"]["ref"] == head
 
 
 def test_a_failed_reinstall_stops_before_any_install_changes(home, upstream, install, update, push, tmp_path):
@@ -264,7 +264,7 @@ def test_a_gone_repository_record_is_dropped(home, upstream, install, update, cl
     installed(install, home)
     head = git(clone, "rev-parse", "HEAD")
     record = home / ".daily-dev/projects/gone.json"
-    save(record, {"claude": {"root": str(home / "gone-repo"), "lastUpdateHead": head, "configVersion": 11}})
+    save(record, {"claude": {"root": str(home / "gone-repo"), "ref": head, "configVersion": 12}})
     code, out = update("--yes", answers={"dropRecord.gone": "drop"})
     assert code == 0, out
     assert not record.exists()
@@ -272,7 +272,7 @@ def test_a_gone_repository_record_is_dropped(home, upstream, install, update, cl
 
 def test_link_mode_links_new_skills_and_drops_dead_links(home, upstream, update, push, clone):
     head = git(clone, "rev-parse", "HEAD")
-    rec: dict = {"lastUpdateHead": head, "configVersion": 11, "autoMode": "auto", "excludeSkills": []}
+    rec: dict = {"ref": head, "configVersion": 12, "autoMode": "auto", "excludeSkills": []}
     rec |= {"linkSkills": True, "secretProtection": {"enabled": False}, "taskContinuation": {"enabled": False}}
     rec |= {"permissionPresets": {"presets": [], "managed": {"allow": [], "ask": [], "deny": []}}}
     save(config(home), {"repoMode": "source", "claude": rec})
@@ -287,7 +287,7 @@ def test_link_mode_links_new_skills_and_drops_dead_links(home, upstream, update,
     assert (skills / "dd-new").is_symlink() and (skills / "dd-settings").is_symlink()
     assert not (skills / "dd-consult-oracle").is_symlink()  # its target is gone upstream
     assert (skills / "dd-config").is_dir() and not (skills / "dd-config").is_symlink()
-    assert load(config(home))["claude"]["lastUpdateHead"] == new
+    assert load(config(home))["claude"]["ref"] == new
 
 
 @pytest.mark.parametrize("edition", ["claude", "codex"])
@@ -298,7 +298,7 @@ def test_a_second_repository_install_asks_under_its_own_prefix(home, upstream, u
     save(config(home), {"repoMode": "clone"})
     for name in ("one", "two"):
         root = make_repo(tmp_path / name)
-        rec = {"root": str(root), "lastUpdateHead": head, "configVersion": 1}
+        rec = {"root": str(root), "ref": head, "configVersion": 1}
         save(home / f".daily-dev/projects/{name}.json", {edition: rec})
     code, out = update()
     assert code == 4
@@ -325,7 +325,7 @@ def test_a_repository_install_updates_inside_its_repository(
     assert (skills / "dd-new").is_dir() and not (skills / "dd-config").exists()
     assert str(skills / "dd-new") in " ".join(out["commit"])  # tracked skills, left for the user to commit
     (record,) = (home / ".daily-dev/projects").glob("*.json")
-    assert load(record)["claude"]["lastUpdateHead"] == head
+    assert load(record)["claude"]["ref"] == head
 
 
 @pytest.mark.parametrize("edition", ["claude", "codex"])
@@ -338,11 +338,11 @@ def test_an_update_saves_the_head_in_the_repository_record_only(
     code, out = install("--edition", edition, "--scope", "repository", "--root", str(root), "--yes", answers=FULL)
     assert code == 0, out
     (record,) = (home / ".daily-dev/projects").glob("*.json")
-    before = load(record)[edition]["lastUpdateHead"]
+    before = load(record)[edition]["ref"]
     head = push(release, "release")
     code, out = update("--yes")
     assert code == 0, out
-    assert before != head and load(record)[edition]["lastUpdateHead"] == head
+    assert before != head and load(record)[edition]["ref"] == head
     assert set(load(config(home))) == {"repoMode"}, "no User-scope record appears"
 
 
@@ -390,7 +390,7 @@ def test_a_skill_whose_copy_failed_is_finished_by_the_resumed_run(home, upstream
     code, out = update()
     assert code == 0, out
     assert "A new paragraph." in (home / ".claude/skills/dd-help/SKILL.md").read_text(encoding="utf-8")
-    assert load(config(home))["claude"]["lastUpdateHead"] == head
+    assert load(config(home))["claude"]["ref"] == head
 
 
 @pytest.mark.parametrize("recorded_choice", [True, False], ids=["recorded", "older-record"])
@@ -436,7 +436,7 @@ def test_a_rename_onto_a_folder_of_the_users_own_waits(home, upstream, install, 
 def test_a_last_update_head_the_clone_lacks_still_updates(home, upstream, install, update, push):
     installed(install, home)
     c = load(config(home))
-    c["claude"]["lastUpdateHead"] = "1" * 40
+    c["claude"]["ref"] = "1" * 40
     save(config(home), c)
     push(release, "release")
     code, out = update("--yes")
@@ -457,7 +457,7 @@ def test_a_resumed_run_with_a_dirty_clone_finishes(home, upstream, install, upda
     (clone / "scratch.txt").write_text("x\n", encoding="utf-8")
     code, out = update("--yes")
     assert code == 0, out
-    assert load(config(home))["claude"]["lastUpdateHead"] == head
+    assert load(config(home))["claude"]["ref"] == head
     assert not (home / STATE).exists()
 
 
@@ -487,12 +487,12 @@ def test_approving_a_self_update_without_a_cli_change_does_not_hand_over(
     monkeypatch.setattr(apply, "reexec", lambda as_json: pytest.fail("no reinstall, so no hand-over"))
     code, out = update("--yes", "--allow-self-update")
     assert code == 0, out
-    assert load(config(home))["claude"]["lastUpdateHead"] == head
+    assert load(config(home))["claude"]["ref"] == head
 
 
 def test_link_mode_drops_a_link_to_a_folder_left_only_for_ignored_files(home, upstream, update, push, clone):
     head = git(clone, "rev-parse", "HEAD")
-    rec: dict = {"lastUpdateHead": head, "configVersion": 11, "autoMode": "auto", "excludeSkills": []}
+    rec: dict = {"ref": head, "configVersion": 12, "autoMode": "auto", "excludeSkills": []}
     rec |= {"linkSkills": True, "secretProtection": {"enabled": False}, "taskContinuation": {"enabled": False}}
     rec |= {"permissionPresets": {"presets": [], "managed": {"allow": [], "ask": [], "deny": []}}}
     save(config(home), {"repoMode": "source", "claude": rec})
