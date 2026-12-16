@@ -7,6 +7,7 @@ import typer
 from typer.core import TyperGroup
 
 from daily_dev.commands.config import config_app
+from daily_dev.commands.contribute import contribute_app
 from daily_dev.commands.doctor import doctor
 from daily_dev.commands.help import help_command
 from daily_dev.commands.init import init
@@ -14,6 +15,7 @@ from daily_dev.commands.install import install
 from daily_dev.commands.repair import repair
 from daily_dev.commands.uninstall import uninstall
 from daily_dev.commands.update import update
+from daily_dev.commands.upstream import upstream_app
 from daily_dev.commands.version import cli_version, version
 from daily_dev.core.result import emit, envelope, scrub
 
@@ -106,6 +108,8 @@ app.command("update")(update)
 app.command("doctor")(doctor)
 app.command("repair")(repair)
 app.add_typer(config_app, name="config")
+app.add_typer(upstream_app, name="upstream")
+app.add_typer(contribute_app, name="contribute")
 app.command("help")(help_command)
 app.command("version")(version)
 

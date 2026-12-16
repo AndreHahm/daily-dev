@@ -30,22 +30,26 @@
   │ --help                        <bool>  Show this message and exit.            │
   ╰──────────────────────────────────────────────────────────────────────────────╯
   ╭─ Commands ───────────────────────────────────────────────────────────────────╮
-  │ install    Install Daily-Dev for one or both editions, in User or Repository │
-  │            scope.                                                            │
-  │ init       Prepare a repository's settings: the resolver's project copy and  │
-  │            the example settings file.                                        │
-  │ uninstall  Uninstall one install of Daily-Dev, moving what it added to the   │
-  │            trash; --self also removes the CLI.                               │
-  │ update     Update every Daily-Dev install: migrations, skills, settings,     │
-  │            hooks, and the CLI itself.                                        │
-  │ doctor     Check Daily-Dev's installs here and report every problem; exit 1  │
-  │            when there is one.                                                │
-  │ repair     Fix the problems doctor finds: put back what install writes, and  │
-  │            ask before untracking or trashing.                                │
-  │ help       Show the help of daily-dev or of one of its commands.             │
-  │ version    Show the version of daily-dev.                                    │
-  │ config     Read and change Daily-Dev settings in their local, team, and user │
-  │            layers.                                                           │
+  │ install     Install Daily-Dev for one or both editions, in User or           │
+  │             Repository scope.                                                │
+  │ init        Prepare a repository's settings: the resolver's project copy and │
+  │             the example settings file.                                       │
+  │ uninstall   Uninstall one install of Daily-Dev, moving what it added to the  │
+  │             trash; --self also removes the CLI.                              │
+  │ update      Update every Daily-Dev install: migrations, skills, settings,    │
+  │             hooks, and the CLI itself.                                       │
+  │ doctor      Check Daily-Dev's installs here and report every problem; exit 1 │
+  │             when there is one.                                               │
+  │ repair      Fix the problems doctor finds: put back what install writes, and │
+  │             ask before untracking or trashing.                               │
+  │ help        Show the help of daily-dev or of one of its commands.            │
+  │ version     Show the version of daily-dev.                                   │
+  │ config      Read and change Daily-Dev settings in their local, team, and     │
+  │             user layers.                                                     │
+  │ upstream    Show the repo mode and remotes, switch between clone, fork, and  │
+  │             source, and sync a fork.                                         │
+  │ contribute  List installed-skill changes and submit the clone's skill fixes  │
+  │             upstream.                                                        │
   ╰──────────────────────────────────────────────────────────────────────────────╯
   
   '''
@@ -67,22 +71,26 @@
   │ --help                        <bool>  Show this message and exit.            │
   ╰──────────────────────────────────────────────────────────────────────────────╯
   ╭─ Commands ───────────────────────────────────────────────────────────────────╮
-  │ install    Install Daily-Dev for one or both editions, in User or Repository │
-  │            scope.                                                            │
-  │ init       Prepare a repository's settings: the resolver's project copy and  │
-  │            the example settings file.                                        │
-  │ uninstall  Uninstall one install of Daily-Dev, moving what it added to the   │
-  │            trash; --self also removes the CLI.                               │
-  │ update     Update every Daily-Dev install: migrations, skills, settings,     │
-  │            hooks, and the CLI itself.                                        │
-  │ doctor     Check Daily-Dev's installs here and report every problem; exit 1  │
-  │            when there is one.                                                │
-  │ repair     Fix the problems doctor finds: put back what install writes, and  │
-  │            ask before untracking or trashing.                                │
-  │ help       Show the help of daily-dev or of one of its commands.             │
-  │ version    Show the version of daily-dev.                                    │
-  │ config     Read and change Daily-Dev settings in their local, team, and user │
-  │            layers.                                                           │
+  │ install     Install Daily-Dev for one or both editions, in User or           │
+  │             Repository scope.                                                │
+  │ init        Prepare a repository's settings: the resolver's project copy and │
+  │             the example settings file.                                       │
+  │ uninstall   Uninstall one install of Daily-Dev, moving what it added to the  │
+  │             trash; --self also removes the CLI.                              │
+  │ update      Update every Daily-Dev install: migrations, skills, settings,    │
+  │             hooks, and the CLI itself.                                       │
+  │ doctor      Check Daily-Dev's installs here and report every problem; exit 1 │
+  │             when there is one.                                               │
+  │ repair      Fix the problems doctor finds: put back what install writes, and │
+  │             ask before untracking or trashing.                               │
+  │ help        Show the help of daily-dev or of one of its commands.            │
+  │ version     Show the version of daily-dev.                                   │
+  │ config      Read and change Daily-Dev settings in their local, team, and     │
+  │             user layers.                                                     │
+  │ upstream    Show the repo mode and remotes, switch between clone, fork, and  │
+  │             source, and sync a fork.                                         │
+  │ contribute  List installed-skill changes and submit the clone's skill fixes  │
+  │             upstream.                                                        │
   ╰──────────────────────────────────────────────────────────────────────────────╯
   
   '''

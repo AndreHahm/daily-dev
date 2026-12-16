@@ -15,11 +15,12 @@ def _env() -> dict[str, str]:
     return {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
 
 
-def git(args: Sequence[str], cwd: Path) -> str:
+def git(args: Sequence[str], cwd: Path, *, stdin: str | None = None) -> str:
     """Run git in ``cwd`` and return its output without the trailing newline; raise GitError on failure."""
     result = subprocess.run(  # noqa: S603 - list arguments, never a shell
         ["git", *args],  # noqa: S607 - git from PATH
         cwd=cwd,
+        input=stdin,
         capture_output=True,
         text=True,
         env=_env(),
@@ -60,6 +61,17 @@ def exclude_file(root: Path) -> Path:
 def ls_files(root: Path, *paths: str) -> list[str]:
     """The tracked paths, NUL-separated so git never C-quotes a name (``core.quotePath``)."""
     return [p for p in git(["ls-files", "-z", "--", *paths], root).split("\0") if p]
+
+
+def ls_files_args(root: Path, flags: Sequence[str], paths: Sequence[str]) -> list[str]:
+    """``git ls-files`` with ``flags`` for ``paths``, NUL-separated."""
+    return [p for p in git(["ls-files", "-z", *flags, "--", *paths], root).split("\0") if p]
+
+
+def status_paths(repo: Path, *paths: str) -> list[str]:
+    """The changes under ``paths``, one ``XY path`` entry each, with every untracked file listed."""
+    out = git(["status", "--porcelain", "-z", "--untracked-files=all", "--", *paths], repo)
+    return [e for e in out.split("\0") if e and len(e) > 3]
 
 
 def tracked_resolver(root: Path) -> list[str]:
