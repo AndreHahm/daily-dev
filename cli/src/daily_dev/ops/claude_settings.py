@@ -11,7 +11,8 @@ STATUS_LINE = {
 }
 
 
-def plan(ctx: Context) -> None:
+def plan(ctx: Context, *, status_line: bool = True) -> None:
+    """The task tools, the skill permissions outside auto mode, and the status line (left out by an update)."""
     ws, t = ctx.ws, ctx.target
     s, sl = t.settings("s"), t.settings("sl")
     shared = ws.read_json(s) or {}
@@ -32,6 +33,8 @@ def plan(ctx: Context) -> None:
                     ws.change(sl, "permissions.allow", Action.added, rule)
                     changed = True
     current = personal.get("statusLine")
+    if not status_line:
+        current = STATUS_LINE  # an update leaves the status line as it is
     if current is None:
         ctx.claim_settings(["statusLine"])
         personal["statusLine"] = STATUS_LINE

@@ -26,6 +26,16 @@ from daily_dev.update.migrations.claude import LEGACY_KEYS
 OBJECT_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
 
+def folder_name(t: InstallTarget) -> str:
+    """A name for the install that is safe as one path component: its edition and record."""
+    return f"{t.edition.name}-{t.record.stem}"
+
+
+def prefix(t: InstallTarget) -> str | None:
+    """The question prefix of an install: the edition for the User one, the edition and record for a repository's."""
+    return None if t.root is None else f"{t.edition.name}@{t.record.stem}"
+
+
 def _key(t: InstallTarget) -> str:
     return f"{t.edition.name}:{t.scope}:{t.root or ''}"
 
@@ -100,10 +110,11 @@ class Migrated:
     blocked: str | None = None
 
 
-def migrate(ctx: Context, head: str) -> Migrated:
+def migrate(ctx: Context, head: str, *, stage_version: bool = True) -> Migrated:
     """Stage each pending migration in order; one that waits for an answer is left out of what follows.
 
     A Repository install starts at the current version, since every migration so far edits user-level files.
+    The apply pass writes the version last, so it leaves it out here.
     """
     step = Step(ctx, head)
     out = Migrated(recorded_version(ctx))
@@ -129,7 +140,7 @@ def migrate(ctx: Context, head: str) -> Migrated:
         out.steps.append({**entry, "status": "run"})
         if m.note:
             out.notes.append(m.note)
-    if out.version < ctx.edition.config_version:
+    if stage_version and out.version < ctx.edition.config_version:
         ctx.ws.record(ctx.target.record, [ctx.edit(("configVersion",), ctx.edition.config_version)])
         ctx.ws.apply()
     return out

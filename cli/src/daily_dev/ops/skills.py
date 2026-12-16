@@ -13,7 +13,7 @@ def names(ctx: Context) -> list[str]:
     """The skills this install puts in place: every skill in the clone minus the excluded ones."""
     skipped = set(record.excluded(ctx))
     folder = ctx.source("skills")
-    return sorted(p.name for p in folder.iterdir() if p.is_dir() and p.name not in skipped)
+    return sorted(p.name for p in folder.iterdir() if (p / "SKILL.md").is_file() and p.name not in skipped)
 
 
 def customized(ctx: Context) -> list[str]:

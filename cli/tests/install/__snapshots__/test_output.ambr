@@ -21,6 +21,7 @@
             "dd-consult-oracle",
             "dd-contribute-daily-dev"
           ],
+          "autoMode": "add",
           "root": "<ROOT>",
           "skillsTracked": false,
           "instructions": "CLAUDE.local.md",
@@ -681,6 +682,7 @@
             "dd-consult-oracle",
             "dd-contribute-daily-dev"
           ],
+          "autoMode": "add",
           "settingsAdded": [
             "env.CLAUDE_CODE_ENABLE_TODO_TOOLS",
             "statusLine"
@@ -817,6 +819,7 @@
             "dd-consult-oracle",
             "dd-contribute-daily-dev"
           ],
+          "instructionsTarget": "user",
           "settingsAdded": [
             "agents.max_threads",
             "features.default_mode_request_user_input",

@@ -79,7 +79,7 @@ def _recorded(ctx: Context) -> dict[str, Any]:
 
 
 def _q(ctx: Context, qid: str, text: str, options: tuple[Option, ...], **kw: Any) -> Question:
-    return Question(f"{ctx.edition.name}.{qid}", text, options, **kw)
+    return Question(f"{ctx.prefix}.{qid}", text, options, **kw)
 
 
 def _was(value: object, options: tuple[Option, ...]) -> Answer | None:
@@ -176,17 +176,7 @@ def for_edition(ctx: Context) -> list[Question]:
         )
         out.append(_q(ctx, "instructionsTarget", "Where should the instruction additions go?", opts))
     if not ctx.repository or a("instructions") is not None:
-        current = _with_instructions(ctx)
-        for path, section, diff in instructions.differing(current):
-            opts = (O("replace", "Replace it with Daily-Dev's"), O("keep", "Keep yours"))
-            out.append(
-                _q(
-                    ctx,
-                    f"replaceSection.{instructions.slug(section.title)}",
-                    f'The section "{section.title}" in {path} differs from Daily-Dev\'s:\n{diff}',
-                    opts,
-                )
-            )
+        out += replace_sections(_with_instructions(ctx))
     out += secret_protection(ctx)
     out.append(task_continuation(ctx))
     if ed.presets is not None:
@@ -197,12 +187,28 @@ def for_edition(ctx: Context) -> list[Question]:
     return out
 
 
+def replace_sections(ctx: Context, source: Path | None = None, *, keep_on_yes: bool = False) -> list[Question]:
+    """One question per instruction section whose text differs from Daily-Dev's (from ``source``, if given).
+
+    ``keep_on_yes`` makes ``--yes`` keep the user's text, as an update does for a section they edited.
+    """
+    out = []
+    for path, section, diff in instructions.differing(ctx, source):
+        opts = (O("replace", "Replace it with Daily-Dev's"), O("keep", "Keep yours"))
+        text = f'The section "{section.title}" in {path} differs from Daily-Dev\'s:\n{diff}'
+        qid = f"replaceSection.{instructions.slug(section.title)}"
+        out.append(_q(ctx, qid, text, opts, yes="keep" if keep_on_yes else None))
+    return out
+
+
 def auto_mode(ctx: Context) -> Question:
     opts = (
         O("add", "No, add skill permissions", "Claude Code asks before each skill's first use otherwise"),
         O("auto", "Yes, auto mode"),
     )
-    return _q(ctx, "autoMode", "Do you run Claude Code in auto mode?", opts)
+    return _q(
+        ctx, "autoMode", "Do you run Claude Code in auto mode?", opts, yes=_was(_recorded(ctx).get("autoMode"), opts)
+    )
 
 
 def secret_protection(ctx: Context) -> list[Question]:

@@ -17,6 +17,8 @@ from daily_dev.core.result import Action, UsageProblem
 from daily_dev.ops.base import Context
 
 FENCE = re.compile(r"^\s*(```|~~~)")
+# The instructionsTarget answers an update gives: the recorded files, with or without the edition's own one.
+RECORDED, RECORDED_ONLY = "recorded", "recorded-only"
 
 
 @dataclass(frozen=True)
@@ -58,11 +60,15 @@ def slug(title: str) -> str:
 def files(ctx: Context) -> list[tuple[Path, Path | None]]:
     """The instructions files to write, each with the repository root it stays inside (None outside one).
 
-    Codex in User scope may add the current repository's own file.
+    Codex in User scope may add the current repository's own file; an update uses the files install recorded.
     """
     target = ctx.target.instructions
     own = (target, ctx.root_for(target))
     choice = ctx.answer("instructionsTarget")
+    if choice in (RECORDED, RECORDED_ONLY):
+        others = [Path(p) for p in recorded(ctx) if Path(p) != target and Path(p).parent.is_dir()]
+        found = [(p, gitops.toplevel(p.parent)) for p in others]
+        return [own, *found] if choice == RECORDED else found
     if choice in (None, "user"):
         return [own]
     top = gitops.toplevel(Path.cwd())
@@ -73,12 +79,15 @@ def files(ctx: Context) -> list[tuple[Path, Path | None]]:
     return [project] if choice == "project" else [own, project]
 
 
-def differing(ctx: Context) -> list[tuple[Path, Section, str]]:
-    """The sections present in an instructions file whose text differs, with a diff of each."""
+def differing(ctx: Context, source: Path | None = None) -> list[tuple[Path, Section, str]]:
+    """The sections present in an instructions file whose text differs, with a diff of each.
+
+    ``source`` is the ADDITIONS.md to compare with, by default the clone's.
+    """
     out = []
     for path, _ in files(ctx):
         existing = dict(_existing(ctx, path))
-        for section in additions(ctx.source("ADDITIONS.md")):
+        for section in additions(source or ctx.source("ADDITIONS.md")):
             have = existing.get(section.title)
             if have is not None and have.strip() != section.body.strip():
                 diff = "".join(
