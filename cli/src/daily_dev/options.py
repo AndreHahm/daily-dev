@@ -41,3 +41,6 @@ DryRun = Annotated[bool, typer.Option("--dry-run", help="Report the changes with
 Self = Annotated[
     bool, typer.Option("--self", help="Also uninstall the daily-dev command itself (uv tool uninstall daily-dev).")
 ]
+Restart = Annotated[
+    bool, typer.Option("--restart", help="Drop the update planned before and plan it again from a fresh fetch.")
+]

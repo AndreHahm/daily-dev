@@ -1,7 +1,5 @@
 """The install record (I7, I14): written first, and marked complete (``lastUpdateHead``) last."""
 
-import re
-
 from daily_dev.core import gitops
 from daily_dev.core.records import REMOVE
 from daily_dev.core.result import Action
@@ -49,11 +47,6 @@ def _current(ctx: Context) -> dict:
     return obj if isinstance(obj, dict) else {}
 
 
-def config_version(ctx: Context) -> int:
-    text = ctx.source("MIGRATION.md").read_text(encoding="utf-8")
-    return max((int(n) for n in re.findall(r"^## Version (\d+):", text, re.MULTILINE)), default=0)
-
-
 def finish(ctx: Context) -> None:
     """Mark the install as existing, only after every other step succeeded."""
     link = ctx.answer("skillMode") == "link"
@@ -61,7 +54,7 @@ def finish(ctx: Context) -> None:
         ctx.target.record,
         [
             ctx.edit(("linkSkills",), True if link else REMOVE),
-            ctx.edit(("configVersion",), config_version(ctx)),
+            ctx.edit(("configVersion",), ctx.edition.config_version),
             ctx.edit(("lastUpdateHead",), gitops.head(ctx.clone)),
         ],
     )

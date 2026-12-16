@@ -147,3 +147,35 @@ def test_link_mode_refuses_a_linked_skills_folder(home, clone, install, tmp_path
     code, out = install("--edition", "claude", "--scope", "repository", "--root", str(root), "--yes", answers=answers)
     assert code == 3 and "symbolic link" in out["problems"][0]["message"]
     assert list(outside.iterdir()) == []
+
+
+def test_install_records_no_shared_setting_the_user_already_had(home, install):
+    import json
+
+    settings = home / ".claude/settings.json"
+    settings.parent.mkdir(parents=True)
+    own = {"type": "command", "command": "my-status-line"}
+    settings.write_text(
+        json.dumps({"env": {"CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"}, "statusLine": own}), encoding="utf-8"
+    )
+    code, out = install("--edition", "claude", "--scope", "user", "--yes")
+    assert code == 0, out
+    rec = json.loads((home / ".daily-dev/config.json").read_text(encoding="utf-8"))["claude"]
+    assert rec["settingsAdded"] == []
+
+
+def test_reinstalling_an_install_from_before_the_record_keeps_its_ownership(home, install, clone):
+    import json
+
+    from tests.fixtures import git
+
+    settings = home / ".claude/settings.json"
+    settings.parent.mkdir(parents=True)
+    settings.write_text(json.dumps({"env": {"CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"}}), encoding="utf-8")
+    head = git(clone, "rev-parse", "HEAD")
+    record = {"repoMode": "clone", "claude": {"lastUpdateHead": head, "configVersion": 9, "excludeSkills": []}}
+    (home / ".daily-dev/config.json").write_text(json.dumps(record), encoding="utf-8")
+    code, out = install("--edition", "claude", "--scope", "user", "--yes")
+    assert code == 0, out
+    rec = json.loads((home / ".daily-dev/config.json").read_text(encoding="utf-8"))["claude"]
+    assert rec["settingsAdded"] == ["env.CLAUDE_CODE_ENABLE_TODO_TOOLS", "statusLine"]
