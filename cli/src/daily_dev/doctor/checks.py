@@ -465,20 +465,7 @@ class Doctor:
             )
 
     def _context(self, ws: Workspace, t: InstallTarget, mode: str) -> Context:
-        """The install's context, answering install's questions with what the record holds.
-
-        The optional Codex features are left as they are (reported as notes), and an unrecorded auto-mode answer
-        skips the skill permissions, which update asks about instead.
-        """
-        ctx = Context(ws, t, self.repo, {}, mode, plan.prefix(t))
-        answers = recorded.answers(ctx)
-        p = ctx.prefix
-        if "sl" in t.edition.settings and f"{p}.autoMode" not in answers:
-            answers[f"{p}.autoMode"] = "auto"
-        for key in ("userInput", "maxThreads"):
-            if f"{p}.{key}" in answers:
-                answers[f"{p}.{key}"] = "skip"
-        return dataclasses.replace(ctx, answers=answers)
+        return recorded_context(ws, t, self.repo, mode)
 
     def _install(self, t: InstallTarget, mode: str) -> None:
         label = uninstall.label(t)
@@ -508,8 +495,8 @@ class Doctor:
             return self._context(ws, t, mode)
 
         steps: list[tuple[str, str, Callable[[Context], None]]] = [
-            ("skills.missing", "skills are missing", _skills_step),
-            ("settings.missing", "settings Daily-Dev needs are missing", _settings_step),
+            ("skills.missing", "skills are missing", skills_step),
+            ("settings.missing", "settings Daily-Dev needs are missing", settings_step),
             ("gitignore.missing", "ignore rules are missing", _ignore_step),
             ("additions.missing", "sections of the instruction additions are missing", instructions.plan),
             ("hooks.missing", "hook scripts or registrations are missing or changed", hooks.plan),
@@ -826,13 +813,37 @@ class Doctor:
 # The steps a check reruns, as install runs them; each reads the install's recorded answers from its context.
 
 
-def _skills_step(ctx: Context) -> None:
-    """Only the missing skills, or in link mode the missing and dead links; a copy that differs stays."""
-    if ctx.answer("skillMode") == "link":
+def recorded_context(ws: Workspace, t: InstallTarget, repo: Path, mode: str) -> Context:
+    """The install's context, answering install's questions with what the record holds.
+
+    The optional Codex features are left as they are (doctor reports them as notes), and an unrecorded auto-mode
+    answer skips the skill permissions, which update asks about instead.
+    """
+    ctx = Context(ws, t, repo, {}, mode, plan.prefix(t))
+    answers = recorded.answers(ctx)
+    p = ctx.prefix
+    if "sl" in t.edition.settings and f"{p}.autoMode" not in answers:
+        answers[f"{p}.autoMode"] = "auto"
+    for key in ("userInput", "maxThreads"):
+        if f"{p}.{key}" in answers:
+            answers[f"{p}.{key}"] = "skip"
+    return dataclasses.replace(ctx, answers=answers)
+
+
+def skills_step(ctx: Context, only: str | None = None) -> None:
+    """Only the missing skills (or just ``only``), or in link mode the missing and dead links; a copy that differs
+    stays."""
+    if ctx.answer("skillMode") == "link" and only is None:
         apply.link_refresh(ctx)
         return
     root = ctx.root_for(ctx.target.skills)
-    for name in skills.names(ctx):
+    for name in [only] if only is not None else skills.names(ctx):
+        if ctx.answer("skillMode") == "link":
+            dest = ctx.target.skills / name
+            if not dest.exists() and not dest.is_symlink():
+                ctx.ws.change(dest, "", Action.added, str(ctx.source("skills", name)))
+                ctx.ws.act(apply._link(ctx.source("skills", name), dest))
+            continue
         dest = ctx.target.skills / name
         if (
             not dest.exists()
@@ -842,7 +853,7 @@ def _skills_step(ctx: Context) -> None:
             ctx.ws.change(dest, "", Action.added)
 
 
-def _settings_step(ctx: Context) -> None:
+def settings_step(ctx: Context) -> None:
     if "s" in ctx.edition.settings:
         claude_settings.plan(ctx, status_line=False)
     if "toml" in ctx.edition.settings:
