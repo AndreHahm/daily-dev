@@ -26,7 +26,25 @@ A request such as "turn off peer review" or "use sonnet for subagents" is a `set
 
 ## Step 1: Find the Resolver
 
-Run `.daily-dev/bin/dd-config --help` from the repository root. Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again. If the user copy is missing too, settings are not installed yet. The "Install the Settings Resolver" block in Step 1 of `~/.daily-dev/repo/claude/SETUP.md` installs them. Offer to run that block. If the user declines, go to Step 8. Outside a git repository there is no project copy, and the user copy never answers in its place: say that settings need a repository, and go to Step 8.
+Look for the `daily-dev` command-line tool first: `command -v daily-dev`, then `"$(uv tool dir --bin)/daily-dev"` when that file is executable. Below, `daily-dev` means the one found.
+
+**Outside a git repository** there is no project copy, and the user copy never answers in its place. Without the tool, say that settings need a repository, and go to Step 8. With it, `daily-dev config` reads and writes the user layer: for the `show`, `explain`, `set`, and `unset` actions, run each `dd-config` command of Steps 2 to 4 as `daily-dev config <same command> --json`, and say that only the user layer applies outside a repository. Its exit codes and output differ from the resolver's:
+
+- Exit 0 is success. `example` prints the settings under `example`.
+- Exit 1 lists the resolver's errors under `problems`. Steps 2 and 4 read them where they name `errors` or exit 2.
+- Exit 2 is a usage error, such as an unknown key or a layer the key does not allow, quoted from `problems`. Step 4 reads it where it names exit 1.
+- Exit 3 is a refusal: quote it and go to Step 8.
+
+Step 4 then skips the layer question and writes with `--layer user`. A key the user layer cannot hold, such as `artifactRoot`, a layer the user named other than the user layer, `init`, and `sync` all need a repository: say so and go to Step 8. Otherwise go to the step for the action.
+
+**Inside a repository**, run `.daily-dev/bin/dd-config --help` from the repository root. Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again.
+
+If the user copy is missing too, settings are not installed yet. Offer to put the user copy back, and if the user declines, go to Step 8:
+
+- With the tool, run `daily-dev repair --json`. Say first that repair also puts back anything else install wrote that is missing, such as hooks or settings. When it exits 4, its `questions` are fixes only the user may agree to: ask each with `AskUserQuestion`, labeling the option the question marks `recommended` as "(Recommended)", write the answers as one JSON object of question `id` to option `value` to a file made with `mktemp "${TMPDIR:-/tmp}/daily-dev-answers.XXXXXX"`, and run it again with `--answers <file> --confirm-user-answers`. Pass that flag only when the user picked every answer in the file; never answer a question yourself.
+- Without the tool, offer to run the "Install the Settings Resolver" block in Step 1 of `~/.daily-dev/repo/claude/SETUP.md`, which installs the user copy.
+
+Once the user copy is back, restore the project copy with `~/.daily-dev/bin/dd-config bin sync` and run `.daily-dev/bin/dd-config --help` again.
 
 The resolver exits 0 on success and 1 on a usage error, with the message on stderr. It exits 2 on an error, listed under `errors`: the resolver crashed or lost its schema, a copy failed its checksums, or `artifactRoot` is unusable, which includes a team file or repository it cannot read. Quote every entry of `warnings` and `errors` as printed, since each names the file to fix. Then go to the step for the action.
 
@@ -66,7 +84,7 @@ Go to Step 8.
 
 ## Step 5: Init
 
-`init` prepares the current repository:
+`init` prepares the current repository. With the `daily-dev` tool that Step 1 found, run `daily-dev init --json`: it does items 1 to 3 below, and reports each path git does not ignore under `problems`, which you report as item 3 says. It refuses a resolver git tracks; quote that and ask the user to untrack it first (`git rm --cached`). Then go to item 4. Without the tool:
 
 1. **Install the project copy.** Run `~/.daily-dev/bin/dd-config bin sync`. It copies the user copy's resolver, schema, and `SHA256SUMS` into `.daily-dev/bin/` of the main checkout, after checking them against their checksums. It refuses to write over files git tracks: anyone who can push could change a tracked resolver, so ask the user to untrack them first (`git rm --cached`). Report its `warnings`.
 2. **Write the reference file.** Write `dd-config example` to `.daily-dev/config.example.json`. That file lists every key with its default and description.
@@ -79,7 +97,7 @@ Go to Step 8.
 
 Run `dd-config bin status`. It prints both copies with each file's SHA-256, whether the files match the copy's `SHA256SUMS`, whether the copies match each other (`inSync`), and, for the project copy, which files git tracks or does not ignore. It exits 1 when it lists `problems`.
 
-Report the problems. A copy that fails its checksums was changed after it was installed: reinstall the user copy with the "Install the Settings Resolver" block in Step 1 of `~/.daily-dev/repo/claude/SETUP.md`, then sync. When the copies differ, use `AskUserQuestion` to pick the direction:
+Report the problems. A copy that fails its checksums was changed after it was installed: reinstall the user copy with `daily-dev repair --json` when Step 1 found the `daily-dev` tool, answering its questions as Step 1 says, and otherwise with the "Install the Settings Resolver" block in Step 1 of `~/.daily-dev/repo/claude/SETUP.md`, then sync. When the copies differ, use `AskUserQuestion` to pick the direction:
 
 - **Restore the project copy from the user copy** (Recommended): `~/.daily-dev/bin/dd-config bin sync`. The user copy is the one Daily-Dev's updates refresh.
 - **Restore the user copy from the project copy**: `.daily-dev/bin/dd-config bin sync`, for a machine whose user copy is missing or broken. It works only while the project copy matches `~/.daily-dev/repo/config/SHA256SUMS`, because a project copy vouches only for itself; otherwise reinstall the user copy from the repository.

@@ -203,9 +203,14 @@ def _run(opts: Options, p: Plan, saved: state.RunState | None, digest: str) -> R
         known.setdefault("selfUpdate", "install")
     try:
         answers = opts.answers.resolve_all(build, known)
-    except InputNeeded:
+    except InputNeeded as needed:
         if saved is None and not opts.dry_run:
             state.save(home, state.RunState.new(pinned, digest))
+        # The plan as far as the answers given reach, so whoever answers sees what the questions decide.
+        partial = _plan_report(opts, p, needed.answered, digest, saved, cli, dirty)
+        needed.data = partial.data
+        needed.problems = partial.problems
+        needed.warnings.extend(w for w in partial.warnings if w not in needed.warnings)
         raise
 
     report = _plan_report(opts, p, answers, digest, saved, cli, dirty)
@@ -293,7 +298,7 @@ def _apply(opts: Options, p: Plan, answers: dict[str, Answer], run_state: state.
     run_state.phase, run_state.answers = "applying", answers
     state.save(home, run_state)
     ws = Workspace(home)
-    out = Report(changes=ws.changes, warnings=ws.warnings, data=report.data)
+    out = Report(changes=ws.changes, warnings=ws.warnings, data=report.data, problems=list(report.problems))
     ws.warnings.extend(w for w in [*run_state.warnings, *report.warnings] if w not in ws.warnings)
     a = apply.Apply(ws, p.repo, p.pinned, answers, run_state, p.trees, continuing=opts.continue_)
     if not a.done("clone"):
@@ -455,7 +460,18 @@ def execute(opts: Options, home: Path | None = None) -> Report:
             report = Report(dry_run=opts.dry_run)
             report.problem("step-failed", f"{error}; run update again to resume")
             return report
-    apply.reexec(opts.as_json)  # outside the lock, which the new process takes again
+    try:
+        apply.reexec(opts.as_json)  # outside the lock, which the new process takes again
+    except StepFailed as error:
+        report = Report(dry_run=opts.dry_run)
+        report.problem("step-failed", str(error))
+        return report
+    except OSError as error:
+        report = Report(dry_run=opts.dry_run)
+        report.problem(
+            "step-failed", f"starting the reinstalled daily-dev failed: {error}; run daily-dev update --continue"
+        )
+        return report
     msg = "unreachable: the reinstalled daily-dev replaces this process"
     raise AssertionError(msg)
 

@@ -174,7 +174,7 @@ class Answers:
                 else:
                     answers[question.id] = value
         if missing:
-            raise InputNeeded(list(missing.values()), self.warnings)
+            raise InputNeeded(list(missing.values()), self.warnings, answered=answers)
         return answers
 
     def resolve(self, questions: Sequence[Question]) -> dict[str, Answer]:

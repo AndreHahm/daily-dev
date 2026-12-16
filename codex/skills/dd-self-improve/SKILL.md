@@ -32,9 +32,11 @@ Discover the project AGENTS.md files (the root file and any nested ones in subdi
 
 ### Daily-Dev Skill Detection
 
-Read `~/.daily-dev/config.json` for `repoMode`. If `repoMode` is `"fork"` or `"source"`, daily-dev skill improvements can be contributed upstream.
+Look for the `daily-dev` command-line tool: `command -v daily-dev`, then `"$(uv tool dir --bin)/daily-dev"` when that file is executable. Below, `daily-dev` means the one found. With it, run `daily-dev version --json`: `clone.repoMode` is the repo mode, and `installs.codex.skills` is the installed skills folder `<skills>`. When `installs.codex` is null and the output has no `warnings`, Daily-Dev is not installed for Codex here: no installed skill counts as a daily-dev skill, so skip the identification below and route no lesson to **Existing daily-dev skill**; the **Exception** for the daily-dev repo itself still applies. When the tool is missing, the command fails, or its `warnings` say it could not read an install, read `~/.daily-dev/config.json` for `repoMode`, and take `<skills>` from the next paragraph.
 
-The installed skills folder `<skills>` is `<root>/.agents/skills` when the current repository has a Repository install of Daily-Dev (a file in `~/.daily-dev/projects/` whose `codex.root` is the repository's top level (`git rev-parse --show-toplevel`) or, in a linked worktree, its main checkout (the parent of `git rev-parse --path-format=absolute --git-common-dir`)), and `~/.agents/skills` otherwise.
+In either case, if `repoMode` is `"fork"` or `"source"`, daily-dev skill improvements can be contributed upstream.
+
+On that path, the installed skills folder `<skills>` is `<root>/.agents/skills` when the current repository has a Repository install of Daily-Dev (a file in `~/.daily-dev/projects/` whose `codex.root` is the repository's top level (`git rev-parse --show-toplevel`) or, in a linked worktree, its main checkout (the parent of `git rev-parse --path-format=absolute --git-common-dir`)), and `~/.agents/skills` otherwise.
 
 If `~/.daily-dev/repo/` exists, identify which installed skills are daily-dev skills:
 

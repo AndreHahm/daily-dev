@@ -46,12 +46,24 @@ class UsageProblem(ValueError):
 
 
 class InputNeeded(Exception):
-    """Questions have no answer and no terminal can ask them; the command exits 4."""
+    """Questions have no answer and no terminal can ask them; the command exits 4.
 
-    def __init__(self, questions: Sequence["Question"], warnings: Sequence[str] = ()) -> None:
+    ``answered`` holds the answers taken before the open questions; a command may add ``data`` and ``problems``, such
+    as the plan the questions are about, for the report the exit carries.
+    """
+
+    def __init__(
+        self,
+        questions: Sequence["Question"],
+        warnings: Sequence[str] = (),
+        answered: dict[str, Any] | None = None,
+    ) -> None:
         super().__init__(", ".join(q.id for q in questions))
         self.questions = list(questions)
         self.warnings = list(warnings)
+        self.answered = dict(answered or {})
+        self.data: dict[str, Any] = {}
+        self.problems: list[dict[str, str]] = []
 
 
 def scrub(text: str) -> str:
@@ -188,7 +200,9 @@ def run(operation: Callable[[], Report], *, as_json: bool, dry_run: bool = False
     try:
         report = operation()
     except InputNeeded as needed:
-        report = Report(questions=needed.questions, warnings=needed.warnings)
+        report = Report(
+            questions=needed.questions, warnings=needed.warnings, data=needed.data, problems=needed.problems
+        )
     except Refused as refused:
         report = Report(exit=Exit.refused)
         report.problem(refused.code, str(refused))
