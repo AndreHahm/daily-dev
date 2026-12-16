@@ -4,11 +4,23 @@
 Usage: scripts/test-dd-setup-blocks.py   (from anywhere; needs bash, jq, and git)
 Prints one line per failure and exits non-zero when any check fails.
 
+The daily-dev CLI is the source of truth for setup and update. The manual path keeps
+tested blocks only for Install Target, the settings resolver, hook registration and
+removal, managed-rule add and reconcile, and MCP install and removal; copying skills,
+initializing the record, the global gitignore line, and saving lastUpdateHead are prose,
+and the tests below do those steps in Python where they need them as setup.
+
 Each block is taken from the shipped doc, found by a marker that must match exactly
 one fenced bash block, and run as written by bash under a scratch HOME. The sample
 settings already hold the user's own hooks and rules, so the checks cover both that
 Daily-Dev's entries arrive once and that the user's entries survive install, a repeat
-install, an update whose presets changed, and uninstall.
+install, an update whose presets changed, and uninstall. A final check fails when a
+block that writes settings or config is run by no test.
+
+When a daily-dev executable is on PATH, the script also compares the kept blocks with
+`daily-dev install` in two scratch HOMEs seeded alike: the hook registrations, the
+permission rules, and the record entries the blocks own must match. Without one it
+prints a notice and skips that comparison.
 """
 
 import json
@@ -113,22 +125,53 @@ def check_reg(hooks, event, cmd, tools, label):
     check(ok, f"{label}: {event} should register {os.path.basename(cmd)} once as a command hook with timeout 10 matching {tools}")
 
 
-def make_home(tmp):
-    """Scratch HOME with a stand-in ~/.daily-dev/repo that carries copies of the presets."""
+GIT_ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}  # ignore the maintainer's own git config
+
+
+def make_home(tmp, clone=False):
+    """Scratch HOME with a stand-in ~/.daily-dev/repo that carries copies of the presets.
+
+    clone=True makes ~/.daily-dev/repo a git clone of this checkout instead, as the CLI
+    needs, with the working tree's presets, hooks, and resolver copied over it, so that
+    both sides of the comparison read the same files even before they are committed."""
     home = tempfile.mkdtemp(dir=tmp)
     repo = os.path.join(home, ".daily-dev/repo")
+    env = {**os.environ, **GIT_ENV}
+    if clone:
+        subprocess.run(["git", "clone", "-q", ROOT, repo], check=True, env=env)
     for ed in ("claude", "codex"):
-        if os.path.isdir(os.path.join(ROOT, ed, "presets")):
-            shutil.copytree(os.path.join(ROOT, ed, "presets"), os.path.join(repo, ed, "presets"))
-    shutil.copytree(os.path.join(ROOT, "config"), os.path.join(repo, "config"))
+        for d in ("presets",) + (("hooks",) if clone else ()):
+            if os.path.isdir(os.path.join(ROOT, ed, d)):
+                shutil.copytree(os.path.join(ROOT, ed, d), os.path.join(repo, ed, d), dirs_exist_ok=True)
+    shutil.copytree(os.path.join(ROOT, "config"), os.path.join(repo, "config"), dirs_exist_ok=True)
     # Each tool creates its own home folder before setup runs; the blocks rely on it.
     for d in (".claude", ".codex"):
         os.makedirs(os.path.join(home, d), exist_ok=True)
-    git = ["git", "-C", repo, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
-    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}  # ignore the maintainer's own git config
-    subprocess.run(git[:3] + ["init", "-q"], check=True, env=env)
-    subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "init"], check=True, env=env)
+    if not clone:
+        git = ["git", "-C", repo, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+        subprocess.run(git[:3] + ["init", "-q"], check=True, env=env)
+        subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "init"], check=True, env=env)
     return home
+
+
+def copy_skills(home, edition, skills):
+    """Copy the stand-in repo's skills to the install's skills folder, minus excludeSkills, as SETUP.md's skills step says."""
+    cfg = subprocess.run(["bash", "-c", f'. "{home}/.daily-dev/target-{edition}.sh" && printf %s "$cfg"'],
+                         check=True, capture_output=True, text=True).stdout
+    exclude = set(load(cfg).get(edition, {}).get("excludeSkills", []))
+    src = os.path.join(home, ".daily-dev/repo", edition, "skills")
+    for name in sorted(os.listdir(src)):
+        if name not in exclude:
+            shutil.copytree(os.path.join(src, name), os.path.join(skills, name), dirs_exist_ok=True)
+
+
+def save_head(home, c_path, edition):
+    """Write the clone's HEAD to <edition>.lastUpdateHead, as UPDATE.md's Save State step says."""
+    head = subprocess.run(["git", "-C", os.path.join(home, ".daily-dev/repo"), "rev-parse", "HEAD"], check=True,
+                          capture_output=True, text=True, env={**os.environ, **GIT_ENV}).stdout.strip()
+    rec = load(c_path)
+    rec.setdefault(edition, {})["lastUpdateHead"] = head
+    save(c_path, rec)
 
 
 CLAUDE_INSTALL = [
@@ -202,7 +245,7 @@ def test_claude(tmp):
     save(os.path.join(home, ".daily-dev/repo/claude/presets/dd-readonly.json"), ro)
     run("claude/UPDATE.md", "secretProtection.managedDeny[] | select", home)
     run("claude/UPDATE.md", "permissionPresets.managed[$k] // [])[] | select", home)
-    run("claude/UPDATE.md", "lastUpdateHead = $head", home)
+    save_head(home, c_path, "claude")
 
     s, c = load(s_path), load(c_path)
     deny, allow, ask = (s["permissions"].get(k, []) for k in ("deny", "allow", "ask"))
@@ -213,7 +256,6 @@ def test_claude(tmp):
     check("Bash(new-ask-tool *)" in ask and "Bash(new-ask-tool *)" in pp["managed"]["ask"], "claude update: a new preset ask rule should be added and managed")
     check("Bash(new-deny-tool *)" in deny and "Bash(new-deny-tool *)" in pp["managed"]["deny"], "claude update: a new permission-preset deny rule should be added and managed")
     check(set(user_deny) <= set(deny) and set(user_allow) <= set(allow), "claude update: the user's own rules should survive, even ones a preset dropped")
-    check(re.fullmatch(r"[0-9a-f]{40}", c["claude"].get("lastUpdateHead", "")) is not None, "claude update: lastUpdateHead should be a commit hash")
 
     run("claude/SETUP.md", "startswith($p) | not", home)
     run("claude/SETUP.md", "def drop(k; managed)", home)
@@ -276,6 +318,7 @@ def test_claude_repo(tmp):
     shutil.copytree(os.path.join(ROOT, "claude/hooks"), os.path.join(repo, "hooks"))
     for name in ("dd-help", "dd-config"):
         shutil.copytree(os.path.join(ROOT, "claude/skills", name), os.path.join(repo, "skills", name))
+    skills = os.path.join(root, ".claude/skills")
     user_s = os.path.join(home, ".claude/settings.json")
     save(user_s, {"model": "opus"})
     c_path = os.path.join(home, ".daily-dev/projects", rid + ".json")
@@ -285,12 +328,10 @@ def test_claude_repo(tmp):
         check(f"cfg={os.path.join(home, '.daily-dev/projects', rid + '.json')}".replace(" ", "\\ ") in f.read(), "claude repo target: the target file should name the install record")
 
     for _ in range(2):
-        run("claude/SETUP.md", "for skill in ~/.daily-dev/repo/claude/skills/*", home, subst)
+        copy_skills(home, "claude", skills)
         run("claude/SETUP.md", 'cp ~/.daily-dev/repo/claude/hooks/dd-*.sh "$hooks/"', home, subst)
         for marker in CLAUDE_INSTALL:
             run("claude/SETUP.md", marker, home, subst)
-    check(os.path.isdir(os.path.join(root, ".claude/skills/dd-help")) and not os.path.exists(os.path.join(root, ".claude/skills/dd-config")),
-          "claude repo install: skills should land in the repository, minus excludeSkills")
     check(not os.path.exists(os.path.join(home, ".claude/skills")), "claude repo install: no user-level skills folder should appear")
     check(os.access(os.path.join(root, ".claude/hooks/dd-secret-guard.sh"), os.X_OK), "claude repo install: hook scripts should be copied into the repository")
     check(load(user_s) == {"model": "opus"}, "claude repo install: the user's settings.json should be untouched")
@@ -310,8 +351,7 @@ def test_claude_repo(tmp):
     check(r.returncode == 0 and not r.stderr.strip(), f"claude repo install: the guard command should exit quietly where the script is missing, got {r.returncode} {r.stderr.strip()}")
 
     run("claude/UPDATE.md", "secretProtection.managedDeny[] | select", home, subst)
-    run("claude/UPDATE.md", "lastUpdateHead = $head", home, subst)
-    check(re.fullmatch(r"[0-9a-f]{40}", load(c_path)["claude"].get("lastUpdateHead", "")) is not None, "claude repo update: lastUpdateHead should land in the install record")
+    save_head(home, c_path, "claude")
     check(not os.path.exists(os.path.join(home, ".daily-dev/config.json")), "claude repo update: no user-scope record should appear")
 
     run("claude/SETUP.md", "startswith($p) | not", home, subst)
@@ -342,7 +382,7 @@ def test_codex(tmp):
     for _ in range(2):
         for marker in CODEX_INSTALL:
             run("codex/SETUP.md", marker, home)
-    run("codex/UPDATE.md", "lastUpdateHead = $head", home)
+    save_head(home, c_path, "codex")
 
     h, c = load(h_path).get("hooks", {}), load(c_path)
     hooks_dir = f"{home}/.daily-dev/hooks/codex/"
@@ -353,7 +393,6 @@ def test_codex(tmp):
     check_reg(h, "SessionStart", hooks_dir + "dd-compact-reminder.sh", ["compact"], "codex install")
     check(c["codex"].get("secretProtection") == {"enabled": True} and c["codex"].get("taskContinuation") == {"enabled": True}, "codex install: features should be marked enabled")
     check(all(c.get(k) == v for k, v in other.items()), "codex install: the other edition's config and shared keys should survive")
-    check(re.fullmatch(r"[0-9a-f]{40}", c["codex"].get("lastUpdateHead", "")) is not None, "codex update: lastUpdateHead should be a commit hash")
 
     run("codex/SETUP.md", "startswith($p) | not", home)
     check(load(h_path).get("hooks") == {"PreToolUse": [user_group]}, "codex uninstall: only the user hook should remain")
@@ -388,6 +427,7 @@ def test_codex_repo(tmp):
     shutil.copytree(os.path.join(ROOT, "codex/hooks"), os.path.join(repo, "hooks"))
     for name in ("dd-help", "dd-config"):
         shutil.copytree(os.path.join(ROOT, "codex/skills", name), os.path.join(repo, "skills", name))
+    skills = os.path.join(root, ".agents/skills")
     user_group = {"matcher": "^Bash$", "hooks": [{"type": "command", "command": USER_HOOK}]}
     save(os.path.join(home, ".codex/hooks.json"), {"hooks": {"PreToolUse": [user_group]}})
     with open(os.path.join(home, ".codex/config.toml"), "w", encoding="utf-8") as f:
@@ -402,12 +442,10 @@ def test_codex_repo(tmp):
           "codex repo target: the target file should name the install record and the repository's AGENTS.md")
 
     for _ in range(2):  # the second pass proves the install is idempotent
-        run("codex/SETUP.md", "for skill in ~/.daily-dev/repo/codex/skills/*", home, subst)
+        copy_skills(home, "codex", skills)
         run("codex/SETUP.md", 'cp ~/.daily-dev/repo/codex/hooks/dd-*.sh "$hooks/"', home, subst)
         for marker in CODEX_INSTALL:
             run("codex/SETUP.md", marker, home, subst)
-    check(os.path.isdir(os.path.join(root, ".agents/skills/dd-help")) and not os.path.exists(os.path.join(root, ".agents/skills/dd-config")),
-          "codex repo install: skills should land in the repository, minus excludeSkills")
     check(os.access(os.path.join(root, ".codex/hooks/dd-secret-guard.sh"), os.X_OK), "codex repo install: hook scripts should be copied into the repository")
     prefix, tail = 'f="$(git rev-parse --show-toplevel 2>/dev/null)"/.codex/hooks/', '; [ ! -x "$f" ] || exec "$f"'
     h, c = load(os.path.join(root, ".codex/hooks.json")).get("hooks", {}), load(c_path)
@@ -432,8 +470,7 @@ def test_codex_repo(tmp):
     r = subprocess.run(["bash", "-lc", guard], input='{"tool_input": {"command": "env"}}', cwd=clone, capture_output=True, text=True, env=genv)
     check(r.returncode == 0 and not r.stderr.strip(), f"codex repo install: the guard command should exit quietly where the script is missing, got {r.returncode} {r.stderr.strip()}")
 
-    run("codex/UPDATE.md", "lastUpdateHead = $head", home, subst)
-    check(re.fullmatch(r"[0-9a-f]{40}", load(c_path)["codex"].get("lastUpdateHead", "")) is not None, "codex repo update: lastUpdateHead should land in the install record")
+    save_head(home, c_path, "codex")
     check(not os.path.exists(os.path.join(home, ".daily-dev/config.json")), "codex repo update: no user-scope record should appear")
 
     run("codex/SETUP.md", "startswith($p) | not", home, subst)
@@ -639,6 +676,119 @@ def test_mcp(tmp):
     check(rec["codex"].get("mcpServers") == {"managed": ["linear", "serena"]}, "codex mcp: the record block should store the servers written")
 
 
+# The kept install blocks and the CLI's answers that choose the same features, per edition.
+# Question ids come from cli/src/daily_dev/ops/questions.py (<edition>.<id>).
+COMPARE = {
+    "claude": {
+        "settings": ".claude/settings.json",
+        "blocks": [('cp ~/.daily-dev/repo/claude/hooks/dd-*.sh "$hooks/"', None)] + [(m, None) for m in CLAUDE_INSTALL] + [
+            (CLAUDE_INSTALL[2], {"dd-security-baseline.json": "dd-security-tripwires.json"}),
+            (CLAUDE_INSTALL[6], {"dd-readonly.json": "dd-dev-tools.json"}),
+        ],
+        # autoMode "auto" keeps the CLI from adding Skill(...) allow rules, which no kept block writes.
+        "answers": {"excludeSkills": [], "autoMode": "auto", "secretProtection": "hooks-baseline", "tripwires": "yes",
+                    "taskContinuation": "enable", "permissionPresets": "readonly-dev", "agentBrowser": "skip"},
+        "record": ("secretProtection", "taskContinuation", "permissionPresets"),
+    },
+    "codex": {
+        "settings": ".codex/hooks.json",
+        "blocks": [('cp ~/.daily-dev/repo/codex/hooks/dd-*.sh "$hooks/"', None)] + [(m, None) for m in CODEX_INSTALL],
+        "answers": {"excludeSkills": [], "userInput": "skip", "maxThreads": "skip", "instructionsTarget": "user",
+                    "secretProtection": "enable", "taskContinuation": "enable"},
+        "record": ("secretProtection", "taskContinuation"),
+    },
+}
+
+
+def seed(home, edition):
+    """The user's own hooks and rules, the same in both HOMEs; one rule is also a preset rule."""
+    group = {"matcher": "Bash" if edition == "claude" else "^Bash$", "hooks": [{"type": "command", "command": USER_HOOK}]}
+    doc = {"hooks": {"PreToolUse": [group]}}
+    if edition == "claude":
+        base, ro = preset(home, "dd-security-baseline"), preset(home, "dd-readonly")
+        doc["permissions"] = {"deny": [base["deny"][0], "Read(./my-secrets/**)"], "allow": [ro["allow"][0], "Bash(make *)"]}
+    save(os.path.join(home, COMPARE[edition]["settings"]), doc)
+    return doc
+
+
+def normal(value, home):
+    """A value with the HOME prefix replaced and lists of plain values sorted, so that order and HOME do not count."""
+    if isinstance(value, dict):
+        return {k: normal(v, home) for k, v in value.items()}
+    if isinstance(value, list):
+        items = [normal(v, home) for v in value]
+        return sorted(items) if all(isinstance(v, str) for v in items) else sorted(items, key=json.dumps)
+    return value.replace(home, "<HOME>") if isinstance(value, str) else value
+
+
+def dd_hooks(settings, home, edition):
+    """Every hook group that runs a Daily-Dev hook script, per event, normalized."""
+    prefix = f"{home}/.daily-dev/hooks/{edition}/"
+    out = {}
+    for event, groups in settings.get("hooks", {}).items():
+        mine = [g for g in groups if any(str(h.get("command", "")).startswith(prefix) for h in g.get("hooks", []))]
+        if mine:
+            out[event] = normal(mine, home)
+    return out
+
+
+def test_blocks_match_cli(tmp):
+    """The kept blocks and daily-dev install leave the same hooks, rules, and record entries in a seeded HOME."""
+    # Opt in, so an older daily-dev installed on this machine does not fail the run; CI sets it after installing
+    # the tool from this checkout.
+    cli = shutil.which("daily-dev") if os.environ.get("DD_COMPARE_CLI") == "1" else None
+    if cli is None:
+        print("notice: DD_COMPARE_CLI=1 and daily-dev on PATH are needed; skipping the comparison of the setup blocks with daily-dev install")
+        return
+    for edition, spec in COMPARE.items():
+        bhome, chome = make_home(tmp), make_home(tmp, clone=True)
+        shutil.copytree(os.path.join(ROOT, edition, "hooks"), os.path.join(bhome, ".daily-dev/repo", edition, "hooks"))
+        user = seed(bhome, edition)
+        seed(chome, edition)
+        save(os.path.join(bhome, ".daily-dev/config.json"), {"repoMode": "clone", edition: {}})
+        target(bhome, edition)
+        run(f"{edition}/SETUP.md", "~/.daily-dev/repo/config/dd-config", bhome)
+        for marker, subst in spec["blocks"]:
+            run(f"{edition}/SETUP.md", marker, bhome, subst)
+
+        answers = os.path.join(chome, "answers.json")
+        save(answers, {"repoMode": "clone", "mcp": "keep", **{f"{edition}.{k}": v for k, v in spec["answers"].items()}})
+        env = {"HOME": chome, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C", **GIT_ENV}
+        if os.environ.get("TMPDIR"):
+            env["TMPDIR"] = os.environ["TMPDIR"]
+        r = subprocess.run([cli, "install", "--edition", edition, "--scope", "user", "--yes", "--json", "--answers", answers],
+                           cwd=chome, env=env, capture_output=True, text=True)
+        if r.returncode != 0:
+            fail(f"{edition} daily-dev install exited {r.returncode}: {r.stdout.strip()[-2000:]} {r.stderr.strip()[-2000:]}")
+            continue
+
+        label = f"{edition} blocks vs CLI"
+        bs, cs = load(os.path.join(bhome, spec["settings"])), load(os.path.join(chome, spec["settings"]))
+        bh, ch = dd_hooks(bs, bhome, edition), dd_hooks(cs, chome, edition)
+        # Both sides empty would compare equal, so the blocks must have registered the guard at least.
+        check("PreToolUse" in bh and "PreToolUse" in ch, f"{label}: both should register Daily-Dev PreToolUse hooks, blocks {sorted(bh)}, CLI {sorted(ch)}")
+        for event in sorted(set(bh) | set(ch)):
+            check(bh.get(event) == ch.get(event), f"{label}: hooks.{event} differs: blocks {bh.get(event)}, CLI {ch.get(event)}")
+        for name, s_doc in (("blocks", bs), ("CLI", cs)):
+            check(user["hooks"]["PreToolUse"][0] in s_doc.get("hooks", {}).get("PreToolUse", []), f"{label}: the user's own hook should survive the {name} install")
+        if "permissions" in user:
+            for kind in ("allow", "ask", "deny"):
+                b, c = set(bs.get("permissions", {}).get(kind, [])), set(cs.get("permissions", {}).get(kind, []))
+                check(b == c, f"{label}: permissions.{kind} differs: only blocks {sorted(b - c)}, only CLI {sorted(c - b)}")
+                for name, have in (("blocks", b), ("CLI", c)):
+                    check(set(user["permissions"].get(kind, [])) <= have, f"{label}: the user's own permissions.{kind} rules should survive the {name} install")
+
+        # The CLI records more than the blocks (settingsAdded, autoMode, and the other steps' choices),
+        # so compare each entry the blocks write, and within it the keys the blocks write.
+        brec = load(os.path.join(bhome, ".daily-dev/config.json")).get(edition, {})
+        crec = load(os.path.join(chome, ".daily-dev/config.json")).get(edition, {})
+        for key in spec["record"]:
+            b, c = brec.get(key), crec.get(key)
+            if isinstance(b, dict) and isinstance(c, dict):
+                c = {k: v for k, v in c.items() if k in b}
+            check(b is not None and normal(b, bhome) == normal(c, chome), f"{label}: {edition}.{key} differs: blocks {b}, CLI {c}")
+
+
 def main():
     for tool in ("bash", "jq", "git"):
         if shutil.which(tool) is None:
@@ -652,6 +802,7 @@ def main():
         test_resolver(tmp)
         test_mcp(tmp)
         test_mcp_refuses_a_tracked_resolver(tmp)
+        test_blocks_match_cli(tmp)
     for doc in DOCS:
         for b in blocks(doc):
             if WRITES.search(b) and (doc, b) not in PICKED:

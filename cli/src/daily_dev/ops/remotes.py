@@ -9,9 +9,11 @@ import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from daily_dev.core import gitops
-from daily_dev.core.result import Refused, Report
+from daily_dev.core.result import Action, Refused, Report
+from daily_dev.ops.base import Workspace
 from daily_dev.update.source import remote_for
 
 MODES = ("clone", "fork", "source")
@@ -152,6 +154,59 @@ def gh_pr_create(repo: Path, upstream_repo: str, base: str, head: str, title: st
         msg = f"gh pr create failed: {result.stderr.strip() or result.stdout.strip()}"
         raise Refused(msg)
     return result.stdout.strip().splitlines()[-1] if result.stdout.strip() else ""
+
+
+def rewrite(ws: Workspace, repo: Path, old: str, new: str, fork: str | None) -> dict[str, Any]:
+    """Stage the remote changes of one switch; returns the remotes before and after."""
+    before = urls(repo)
+    after = dict(before)
+    # Each git command with the one that undoes it, so a failure partway leaves the remotes as they were.
+    commands: list[tuple[list[str], list[str]]] = []
+    if new == "fork" and old != "fork":
+        upstream_url = before.get("origin")
+        if upstream_url is None:
+            msg = f"{repo} has no origin remote to keep as upstream"
+            raise Refused(msg)
+        if "upstream" in before:
+            msg = f"{repo} already has a remote named upstream; remove or rename it first"
+            raise Refused(msg)
+        commands += [
+            (["remote", "rename", "origin", "upstream"], ["remote", "rename", "upstream", "origin"]),
+            (["remote", "add", "origin", str(fork)], ["remote", "remove", "origin"]),
+        ]
+        after = {**{k: v for k, v in before.items() if k != "origin"}, "upstream": upstream_url, "origin": str(fork)}
+    elif old == "fork" and new != "fork":
+        upstream_url = before.get("upstream")
+        if upstream_url is None:
+            msg = f"{repo} has no upstream remote, so it cannot tell which repository the fork came from"
+            raise Refused(msg)
+        # Renaming keeps upstream's remote-tracking refs and the branches' tracking, so the clone stays usable.
+        fork_url = before.get("origin")
+        undo_remove = ["remote", "add", "origin", fork_url] if fork_url else ["remote", "-v"]
+        commands += [
+            (["remote", "remove", "origin"], undo_remove),
+            (["remote", "rename", "upstream", "origin"], ["remote", "rename", "origin", "upstream"]),
+        ]
+        after = {k: v for k, v in before.items() if k != "upstream"}
+        after["origin"] = upstream_url
+    for args, _ in commands:
+        ws.change(repo, "remote " + " ".join(args[1:]), Action.changed)
+
+    def rewrite() -> None:
+        done: list[list[str]] = []
+        for args, undo in commands:
+            try:
+                gitops.git(args, repo)
+            except gitops.GitError as error:
+                for back in reversed(done):
+                    gitops.try_git(back, repo)
+                msg = f"git {' '.join(args)} failed: {error}; the remotes are as they were, and nothing else changed"
+                raise Refused(msg) from error
+            done.append(undo)
+
+    if commands:
+        ws.act(rewrite)
+    return {"before": before, "after": after}
 
 
 def refusing_git(operation: Callable[[], Report]) -> Callable[[], Report]:

@@ -7,7 +7,7 @@ install: a clone leaves it out, a fork or a source checkout installs it, so each
 import dataclasses
 from contextlib import nullcontext
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated
 
 import typer
 
@@ -172,59 +172,6 @@ def _remove_contribute(ctx: Context) -> None:
             ws.write_json(sl, personal, root=ctx.root_for(sl))
 
 
-def _rewrite(ws: Workspace, repo: Path, old: str, new: str, fork: str | None) -> dict[str, Any]:
-    """Stage the remote changes of one switch; returns the remotes before and after."""
-    before = remotes.urls(repo)
-    after = dict(before)
-    # Each git command with the one that undoes it, so a failure partway leaves the remotes as they were.
-    commands: list[tuple[list[str], list[str]]] = []
-    if new == "fork" and old != "fork":
-        upstream_url = before.get("origin")
-        if upstream_url is None:
-            msg = f"{repo} has no origin remote to keep as upstream"
-            raise Refused(msg)
-        if "upstream" in before:
-            msg = f"{repo} already has a remote named upstream; remove or rename it first"
-            raise Refused(msg)
-        commands += [
-            (["remote", "rename", "origin", "upstream"], ["remote", "rename", "upstream", "origin"]),
-            (["remote", "add", "origin", str(fork)], ["remote", "remove", "origin"]),
-        ]
-        after = {**{k: v for k, v in before.items() if k != "origin"}, "upstream": upstream_url, "origin": str(fork)}
-    elif old == "fork" and new != "fork":
-        upstream_url = before.get("upstream")
-        if upstream_url is None:
-            msg = f"{repo} has no upstream remote, so it cannot tell which repository the fork came from"
-            raise Refused(msg)
-        # Renaming keeps upstream's remote-tracking refs and the branches' tracking, so the clone stays usable.
-        fork_url = before.get("origin")
-        undo_remove = ["remote", "add", "origin", fork_url] if fork_url else ["remote", "-v"]
-        commands += [
-            (["remote", "remove", "origin"], undo_remove),
-            (["remote", "rename", "upstream", "origin"], ["remote", "rename", "origin", "upstream"]),
-        ]
-        after = {k: v for k, v in before.items() if k != "upstream"}
-        after["origin"] = upstream_url
-    for args, _ in commands:
-        ws.change(repo, "remote " + " ".join(args[1:]), Action.changed)
-
-    def rewrite() -> None:
-        done: list[list[str]] = []
-        for args, undo in commands:
-            try:
-                gitops.git(args, repo)
-            except gitops.GitError as error:
-                for back in reversed(done):
-                    gitops.try_git(back, repo)
-                msg = f"git {' '.join(args)} failed: {error}; the remotes are as they were, and nothing else changed"
-                raise Refused(msg) from error
-            done.append(undo)
-
-    if commands:
-        ws.act(rewrite)
-    return {"before": before, "after": after}
-
-
 def mode_report(new: str, fork: str | None, answers: Answers, *, dry_run: bool, home: Path | None = None) -> Report:
     home = home or Path.home()
     if new not in remotes.MODES:
@@ -250,7 +197,7 @@ def mode_report(new: str, fork: str | None, answers: Answers, *, dry_run: bool, 
         raise Refused(msg)
     report.warn(*answers.warnings)
     with nullcontext() if dry_run else write_lock(home):
-        report.data["remotes"] = _rewrite(ws, repo, old, new, url)
+        report.data["remotes"] = remotes.rewrite(ws, repo, old, new, url)
         ws.record(home / ".daily-dev" / "config.json", [(("repoMode",), new)])
         ws.apply()
         try:
