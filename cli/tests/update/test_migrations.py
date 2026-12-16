@@ -223,3 +223,19 @@ def test_a_rule_that_is_not_a_string_stays_and_breaks_nothing(home, clone):
     save(home / SETTINGS, {"permissions": {"allow": [odd, "Skill(dd-help)"]}})
     migrate(home, clone, "claude", {"claude.autoMode": "auto"} | _offers_declined())
     assert load(home / SETTINGS)["permissions"]["allow"] == [odd]
+
+
+@pytest.mark.parametrize("edition", list(EDITIONS.values()), ids=lambda e: e.name)
+def test_migration_md_lists_every_version_the_cli_runs(edition):
+    import re
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[3] / edition.source / "MIGRATION.md").read_text(encoding="utf-8")
+    versions = [int(n) for n in re.findall(r"^## Version (\d+):", text, re.MULTILINE)]
+    assert versions == list(range(1, edition.config_version + 1))
+    titles = re.findall(
+        r"^\*\*Current version: (\d+)\*\*",
+        (Path(__file__).resolve().parents[3] / edition.source / "UPDATE.md").read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    assert titles == [str(edition.config_version)]

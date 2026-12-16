@@ -50,6 +50,12 @@ Continue = Annotated[
         "--continue", help="Resume the update a reinstalled daily-dev handed over; it never reinstalls again."
     ),
 ]
+FinishMerges = Annotated[
+    bool,
+    typer.Option(
+        "--finish-merges", help="Install the merged skills the update prepared, once their results are ready."
+    ),
+]
 AllowSelfUpdate = Annotated[
     bool,
     typer.Option(

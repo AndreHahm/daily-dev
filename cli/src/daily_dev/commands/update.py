@@ -17,14 +17,15 @@ from daily_dev.core import files, gitops
 from daily_dev.core.answers import Answer, Answers, Option, Question
 from daily_dev.core.editions import Scope
 from daily_dev.core.lock import write_lock
+from daily_dev.core.records import REMOVE
 from daily_dev.core.resolver import ResolverError
-from daily_dev.core.result import InputNeeded, Refused, Report, run
+from daily_dev.core.result import Action, InputNeeded, Refused, Report, run
 from daily_dev.core.target import InstallTarget
 from daily_dev.ops import clone, gitignore, questions, resolver_install, self_install
-from daily_dev.ops.base import Context, StepFailed, Workspace, commit_list
-from daily_dev.options import AllowSelfUpdate, ConfirmUserAnswers, Continue, DryRun, Json, Restart, Yes
+from daily_dev.ops.base import Context, StepFailed, Workspace, commit_list, copy_tree
+from daily_dev.options import AllowSelfUpdate, ConfirmUserAnswers, Continue, DryRun, FinishMerges, Json, Restart, Yes
 from daily_dev.options import Answers as AnswersOption
-from daily_dev.update import apply, changelog, matrix, plan, recorded, state
+from daily_dev.update import apply, changelog, matrix, merge, plan, recorded, state
 from daily_dev.update.source import Pinned, pin
 
 O = Option
@@ -55,6 +56,7 @@ class Options:
     continue_: bool = False
     allow_self_update: bool = False
     as_json: bool = False
+    finish_merges: bool = False
 
 
 def _label(t: InstallTarget) -> str:
@@ -107,6 +109,20 @@ class Plan:
         if not isinstance(last, str) or not gitops.has_commit(self.repo, last):
             return True
         return changelog.additions(self.repo, ctx.edition.source, last, self.pinned.head) is not None
+
+    def entries(self, ctx: Context) -> list[matrix.Entry]:
+        """The audit matrix of one install, from trees extracted once per run."""
+        last = plan.recorded(ctx, "lastUpdateHead")
+        old_ref = last if isinstance(last, str) and gitops.has_commit(ctx.clone, last) else None
+        trees = self.trees / "plan" / plan.folder_name(ctx.target)
+        if not trees.exists():
+            matrix.extract(ctx.clone, old_ref, f"{ctx.edition.source}/skills", trees / "old")
+            matrix.extract(ctx.clone, self.pinned.head, f"{ctx.edition.source}/skills", trees / "new")
+        return matrix.build(ctx, old_ref, self.pinned.head, trees)
+
+    def copies(self, ctx: Context) -> bool:
+        """Whether the install copies its skills, so the matrix applies (links follow the clone)."""
+        return recorded.answers(ctx).get(f"{ctx.prefix}.skillMode") != "link"
 
     def outstanding(self, cli_changed: bool) -> bool:
         """Whether there is anything to apply: a stale install, a gone one, or a new CLI."""
@@ -178,6 +194,8 @@ def _run(opts: Options, p: Plan, saved: state.RunState | None, digest: str) -> R
                 asked.append(questions.auto_mode(ctx))
             if p.additions_changed(ctx):
                 asked += questions.replace_sections(full, p.additions(ctx), keep_on_yes=True)
+            if p.copies(ctx) and plan.recorded(ctx, "lastUpdateHead") != pinned.head:
+                asked += [q for e in p.entries(ctx) if (q := e.question(ctx)) is not None]
         return list({q.id: q for q in asked}.values())
 
     known: dict[str, Answer] = dict(saved.answers) if resuming and saved else {}
@@ -261,11 +279,12 @@ def _target(ctx: Context, p: Plan, report: Report) -> dict[str, Any]:
         )
     if old_ref is not None and old_ref != head:
         out["changelog"] = changelog.build(ctx.clone, ctx.edition.source, old_ref, head)
-    if not current and recorded.answers(ctx).get(f"{ctx.prefix}.skillMode") != "link":
-        trees = p.trees / "plan" / plan.folder_name(ctx.target)
-        matrix.extract(ctx.clone, old_ref, f"{ctx.edition.source}/skills", trees / "old")
-        matrix.extract(ctx.clone, head, f"{ctx.edition.source}/skills", trees / "new")
-        out["matrix"] = [e.to_json() for e in matrix.build(ctx, old_ref, head, trees)]
+    if not current and p.copies(ctx):
+        out["matrix"] = [
+            {**e.to_json(), "choice": ctx.answers.get(f"{ctx.prefix}.skill.{e.name}")} for e in p.entries(ctx)
+        ]
+    pending = plan.recorded(ctx, "pendingMerges")
+    out["pendingMerges"] = pending if isinstance(pending, dict) else {}
     return out
 
 
@@ -298,7 +317,13 @@ def _apply(opts: Options, p: Plan, answers: dict[str, Answer], run_state: state.
         additions = p.additions_changed(ctx)
         apply.install_steps(a, ctx, key, additions)
     roots = {t.root for t in p.found.live if t.root is not None}
-    out.data = {**report.data, "commit": commit_list(ws, roots), "waiting": run_state.waiting}
+    merges = _pending(ws, p.found, p.repo, p.mode)
+    out.data = {**report.data, "commit": commit_list(ws, roots), "waiting": run_state.waiting, "merges": merges}
+    if merges:
+        ws.warnings.append(
+            f"{len(merges)} merge{'s' if len(merges) != 1 else ''} wait in ~/.daily-dev/merges: review each result "
+            "folder (or let /dd-update-daily-dev do it), then run daily-dev update --finish-merges"
+        )
     notes = list(report.data.get("notes", []))
     if out.data["commit"]:
         notes.append("Commit these tracked files yourself: " + ", ".join(out.data["commit"]))
@@ -306,6 +331,88 @@ def _apply(opts: Options, p: Plan, answers: dict[str, Answer], run_state: state.
     out.data["notes"] = notes
     state.clear(home)
     return out
+
+
+def _pending(ws: Workspace, found: plan.Targets, repo: Path, mode: str) -> list[dict[str, Any]]:
+    """Every prepared merge that waits, with its manifest."""
+    out = []
+    for t in found.live:
+        ctx = Context(ws, t, repo, {}, mode, plan.prefix(t))
+        pending = plan.recorded(ctx, "pendingMerges")
+        for name, entry in (pending if isinstance(pending, dict) else {}).items():
+            folder = Path(str(entry.get("folder"))) if isinstance(entry, dict) else None
+            manifest = merge.load(folder) if folder is not None and (folder / "manifest.json").is_file() else {}
+            out.append({"install": t.to_json(), "skill": name, "folder": str(folder), **manifest})
+    return out
+
+
+def _plain_name(value: object) -> bool:
+    return isinstance(value, str) and value not in ("", ".", "..") and "/" not in value and "\\" not in value
+
+
+def finish_report(home: Path, *, dry_run: bool = False) -> Report:
+    """Install the result of every prepared merge, once each one is ready.
+
+    The record names the skill and, for a rename, its old name; the folders replaced come from those names, never
+    from the manifest, which the user and the update skill edit. A merge whose folder is gone was abandoned and is
+    forgotten. ``lastUpdateHead`` moves to the merge's head once no merge of the install is left, never backwards.
+    """
+    config = home / ".daily-dev" / "config.json"
+    repo = clone.path(home)
+    ws = Workspace(home, dry_run=dry_run)
+    report = Report(changes=ws.changes, warnings=ws.warnings, dry_run=dry_run)
+    mode = str((ws.read_json(config) or {}).get("repoMode") or "clone")
+    work, found_problems = [], []
+    for t in plan.targets(home).live:
+        ctx = Context(ws, t, repo, {}, mode, plan.prefix(t))
+        pending = plan.recorded(ctx, "pendingMerges")
+        for name, entry in (pending if isinstance(pending, dict) else {}).items():
+            entry = entry if isinstance(entry, dict) else {}
+            folder, old = Path(str(entry.get("folder"))), entry.get("from")
+            if not _plain_name(name) or (old is not None and not _plain_name(old)) or not merge.inside(home, folder):
+                found_problems.append(f"the pending merge of {name!r} in {t.record} is not one daily-dev prepared")
+                continue
+            if not (folder / "manifest.json").is_file():
+                ws.warnings.append(f"the merge folder of {name} is gone, so that merge was dropped: {folder}")
+                merge.forget(ctx, name)
+                ws.apply()
+                continue
+            manifest = merge.load(folder)
+            found_problems += merge.problems(folder, manifest)
+            gone = t.skills / old if isinstance(old, str) else None
+            if not matrix.same_tree(folder / "ours", gone or t.skills / name):
+                found_problems.append(
+                    f"{gone or t.skills / name} changed since its merge was prepared; run daily-dev update to "
+                    "prepare it again from the copy installed now"
+                )
+            work.append((ctx, name, folder, t.skills / name, gone, entry.get("head")))
+    if found_problems:
+        msg = "the merges are not ready to install:\n" + "\n".join(f"  {p}" for p in found_problems)
+        raise Refused(msg)
+    if not work:
+        report.warn("no merge waits to be finished")
+        return report
+    for ctx, name, folder, dest, gone, head in work:
+        root = ctx.root_for(dest)
+        for old_folder in (gone, dest):
+            if old_folder is not None and (old_folder.exists() or old_folder.is_symlink()):
+                ws.remove(old_folder, root=root)
+                ws.change(old_folder, "", Action.removed)
+        ws.apply()
+        copy_tree(ws, folder / "result", dest, root=root)
+        ws.change(dest, "", Action.changed)
+        ws.apply()
+        rest = {k: v for k, v in (plan.recorded(ctx, "pendingMerges") or {}).items() if k != name}
+        edits = [ctx.edit(("pendingMerges",), rest or REMOVE)]
+        last = plan.recorded(ctx, "lastUpdateHead")
+        newer = isinstance(head, str) and (not isinstance(last, str) or gitops.is_ancestor(repo, last, head))
+        if not rest and newer:
+            edits.append(ctx.edit(("lastUpdateHead",), head))
+        ws.record(ctx.target.record, edits)
+        ws.remove(folder)  # the merge is done; its folder goes to the trash
+        ws.apply()
+    report.data = {"finished": [str(dest) for _, _, _, dest, _, _ in work]}
+    return report
 
 
 def _notes(data: dict[str, Any]) -> list[str]:
@@ -324,9 +431,11 @@ def _notes(data: dict[str, Any]) -> list[str]:
                 lines.append(f"    {entry['status']}: {entry['name']}{moved}")
             if log["additions"]:
                 lines.append(f"    instruction additions {log['additions']['status']}")
-        waiting = [s["name"] for s in t.get("matrix", []) if s["action"] == "pending"]
+        waiting = [s["name"] for s in t.get("matrix", []) if s["action"] == "pending" and not s.get("choice")]
         if waiting:
-            lines.append(f"    waiting for a later daily-dev ({WAITING}): {', '.join(waiting)}")
+            lines.append(f"    waiting for a choice ({WAITING}): {', '.join(waiting)}")
+        for name, entry in (t.get("pendingMerges") or {}).items():
+            lines.append(f"    merge waiting to be finished: {name} in {entry.get('folder')}")
     if data["cli"]["changed"]:
         lines.append("  daily-dev itself changed at this head")
     return lines
@@ -337,6 +446,8 @@ def execute(opts: Options, home: Path | None = None) -> Report:
     lock = nullcontext() if opts.dry_run else write_lock(home)
     with lock:
         try:
+            if opts.finish_merges:
+                return finish_report(home, dry_run=opts.dry_run)
             return update_report(opts, home)
         except apply.Reexec:
             pass
@@ -356,6 +467,7 @@ def update(
     restart: Restart = False,
     continue_: Continue = False,
     allow_self_update: AllowSelfUpdate = False,
+    finish_merges: FinishMerges = False,
     json: Json = False,
     dry_run: DryRun = False,
 ) -> None:
@@ -363,6 +475,6 @@ def update(
 
     def operation() -> Report:
         given = Answers(answers, yes=yes, confirm_user_answers=confirm_user_answers, json_output=json)
-        return execute(Options(given, dry_run, restart, continue_, allow_self_update, json))
+        return execute(Options(given, dry_run, restart, continue_, allow_self_update, json, finish_merges))
 
     run(operation, as_json=json, dry_run=dry_run)

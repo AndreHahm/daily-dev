@@ -15,10 +15,11 @@ from pathlib import Path
 from typing import Any
 
 from daily_dev.core import gitops
+from daily_dev.core.answers import Option, Question
 from daily_dev.core.result import Action
 from daily_dev.ops import record
 from daily_dev.ops.base import Context, copy_tree
-from daily_dev.update import changelog
+from daily_dev.update import changelog, merge
 
 # The categories, and the action each takes without a user's choice.
 ACTIONS = {
@@ -40,6 +41,53 @@ ACTIONS = {
 }
 
 
+O = Option
+# The choices of each category that needs one, the safe answer --yes takes first. Each maps to an action.
+CHOICES: dict[str, tuple[tuple[Option, str], ...]] = {
+    "modified, customized": (
+        (
+            O(
+                "merge",
+                "Merge",
+                "Prepare a merge of upstream's changes into yours, which /dd-update-daily-dev completes",
+            ),
+            "merge",
+        ),
+        (O("overwrite", "Overwrite", "Replace yours with upstream's; your copy goes to the trash"), "replace"),
+        (O("skip", "Skip", "Keep yours unchanged this time"), "none"),
+        (O("exclude", "Exclude", "Keep yours and leave it out of future updates"), "exclude"),
+    ),
+    "renamed, customized": (
+        (
+            O(
+                "migrate",
+                "Migrate",
+                "Prepare a merge of yours into the renamed skill, which /dd-update-daily-dev completes",
+            ),
+            "merge",
+        ),
+        (O("skip", "Skip", "Keep yours under the old name, without the renamed one"), "none"),
+        (O("exclude", "Exclude", "Skip, and leave both names out of future updates"), "exclude"),
+    ),
+    "removed upstream, customized": (
+        (O("keep", "Keep", "Leave your copy installed; later updates leave it alone as your own skill"), "none"),
+        (O("remove", "Remove", "Move your customized copy to the trash"), "remove"),
+        (O("exclude", "Exclude", "Leave it installed and out of future updates"), "exclude"),
+    ),
+    "collision": (
+        (O("keep", "Keep", "Keep yours and skip the upstream skill of the same name"), "none"),
+        (O("overwrite", "Overwrite", "Replace yours with the upstream skill; yours goes to the trash"), "replace"),
+        (O("exclude", "Exclude", "Keep yours and leave this name out of future updates"), "exclude"),
+    ),
+}
+TEXT = {
+    "modified, customized": "{name} changed upstream, and you customized your copy.",
+    "renamed, customized": "{old} was renamed upstream to {name}, and you customized your copy.",
+    "removed upstream, customized": "{name} was removed upstream, and you customized your copy.",
+    "collision": "{name} is installed, and upstream now has a different skill of the same name.",
+}
+
+
 @dataclass(frozen=True)
 class Entry:
     name: str
@@ -53,6 +101,20 @@ class Entry:
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> "Entry":
         return cls(str(data["name"]), str(data["category"]), data.get("from"))
+
+    def question(self, ctx: Context) -> Question | None:
+        choices = CHOICES.get(self.category)
+        if choices is None:
+            return None
+        text = TEXT[self.category].format(name=self.name, old=self.renamed_from)
+        return Question(f"{ctx.prefix}.skill.{self.name}", text, tuple(o for o, _ in choices))
+
+    def resolved(self, answer: Any) -> str:
+        """The action once the user chose: a choice's action, or pending without one."""
+        for option, action in CHOICES.get(self.category, ()):
+            if option.value == answer:
+                return action
+        return self.action
 
     def to_json(self) -> dict[str, Any]:
         out = {"name": self.name, "category": self.category, "action": self.action}
@@ -163,35 +225,106 @@ def _category(
     return "already gone"
 
 
-def apply(ctx: Context, entries: list[Entry], new_skills: Path) -> list[str]:
-    """Stage the actions that need no choice, from the new tree; return the skills still waiting for one.
+def _pending(ctx: Context) -> dict[str, dict[str, Any]]:
+    obj = (ctx.ws.read_json(ctx.target.record) or {}).get(ctx.edition.name)
+    value = obj.get("pendingMerges") if isinstance(obj, dict) else None
+    return {k: v for k, v in value.items() if isinstance(v, dict)} if isinstance(value, dict) else {}
+
+
+def _reusable(earlier: dict[str, Any] | None, merges: "Merges", installed: Path) -> bool:
+    """A merge prepared for this same head from the copy still installed, which may hold the user's edits."""
+    if earlier is None or earlier.get("head") != merges.head:
+        return False
+    prepared = Path(str(earlier.get("folder")))
+    return (prepared / "manifest.json").is_file() and same_tree(prepared / "ours", installed)
+
+
+def _drop_merge(ctx: Context, name: str, entry: dict[str, Any]) -> None:
+    """Forget a pending merge the user no longer wants; its folder goes to the trash."""
+    folder = Path(str(entry.get("folder")))
+    if merge.inside(ctx.home, folder) and folder.exists():
+        ctx.ws.remove(folder)
+        ctx.ws.change(folder, "", Action.removed)
+    merge.forget(ctx, name)
+    ctx.ws.apply()
+
+
+@dataclass(frozen=True)
+class Merges:
+    """Where the merges of one install go, and the trees they are made from."""
+
+    run_id: str
+    install: str
+    old: Path
+    new: Path
+    head: str
+    base_ref: str | None
+
+
+def apply(ctx: Context, entries: list[Entry], new_skills: Path, merges: Merges | None = None) -> list[str]:
+    """Stage each skill's action, the user's choice included; return the skills that keep the install waiting.
 
     Each action is safe to repeat: a run that resumes the same entries finishes a skill whose old folder went to
-    the trash before its new one was copied, instead of seeing it as uninstalled.
+    the trash before its new one was copied, instead of seeing it as uninstalled. A merge leaves the installed
+    copy as it is and waits until ``update --finish-merges`` installs its result.
     """
     ws, folder = ctx.ws, ctx.target.skills
     root = ctx.root_for(folder)
-    waiting = []
+    waiting, excluded = [], []
+    pending = _pending(ctx)
     for entry in entries:
+        action = entry.resolved(ctx.answer(f"skill.{entry.name}"))
         dest, source = folder / entry.name, new_skills / entry.name
-        if entry.action == "pending":
+        if action == "pending":
             waiting.append(entry.name)
             continue
-        if entry.action not in ("replace", "rename", "remove", "copy"):
+        if action != "merge" and entry.name in pending:
+            _drop_merge(ctx, entry.name, pending[entry.name])  # the user chose otherwise this time
+        if action == "exclude":
+            excluded += [n for n in (entry.name, entry.renamed_from) if n]
             continue
-        if entry.action != "remove" and dest.is_dir() and not dest.is_symlink() and same_tree(source, dest):
-            gone = folder / entry.renamed_from if entry.action == "rename" and entry.renamed_from else None
+        if action == "merge":
+            earlier = pending.get(entry.name)
+            old_name = entry.renamed_from or entry.name
+            if merges is not None and not _reusable(earlier, merges, folder / old_name):
+                if earlier is not None:
+                    ws.warnings.append(
+                        f"the merge of {entry.name} prepared before stays in {earlier.get('folder')}; a new one "
+                        "is prepared from the copy installed now"
+                    )
+                trees = (merges.old / old_name, folder / old_name, merges.new / entry.name)
+                merge.hand_off(
+                    ctx,
+                    merges.run_id,
+                    merges.install,
+                    entry.name,
+                    trees,
+                    merges.head,
+                    base_ref=merges.base_ref,
+                    renamed_from=entry.renamed_from,
+                )
+                ws.apply()
+            waiting.append(entry.name)
+            continue
+        if action not in ("replace", "rename", "remove", "copy"):
+            continue
+        if action != "remove" and dest.is_dir() and not dest.is_symlink() and same_tree(source, dest):
+            gone = folder / entry.renamed_from if action == "rename" and entry.renamed_from else None
             if gone is None or not gone.exists():
                 continue  # done by a run before this one
-        gone = folder / entry.renamed_from if entry.action == "rename" and entry.renamed_from else dest
-        if entry.action != "copy" and (gone.exists() or gone.is_symlink()):
+        gone = folder / entry.renamed_from if action == "rename" and entry.renamed_from else dest
+        if action != "copy" and (gone.exists() or gone.is_symlink()):
             ws.remove(gone, root=root)
             ws.change(gone, "", Action.removed)
-            if entry.action == "remove":
+            if entry.category == "removed upstream, clean":
                 ws.warnings.append(f"{entry.name} was removed upstream, so it was moved to the trash: {gone}")
             ws.apply()
-        if entry.action != "remove":
+        if action != "remove":
             copy_tree(ws, source, dest, root=root)
-            ws.change(dest, "", Action.changed if entry.action == "replace" else Action.added)
+            ws.change(dest, "", Action.changed if action == "replace" else Action.added)
             ws.apply()
+    if excluded:
+        names = list(dict.fromkeys([*record.excluded(ctx), *excluded]))
+        ws.record(ctx.target.record, [ctx.edit(("excludeSkills",), names)])
+        ws.apply()
     return waiting

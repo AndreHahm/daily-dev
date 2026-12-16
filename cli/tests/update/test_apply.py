@@ -55,7 +55,7 @@ def test_an_update_brings_every_install_to_the_head(home, upstream, install, upd
     assert code == 0 and out["changes"] == [] and [t["status"] for t in out["targets"]] == ["current", "current"]
 
 
-def test_a_customized_skill_waits_and_the_install_keeps_its_head(home, upstream, install, update, push):
+def test_a_customized_skill_gets_a_merge_and_the_install_keeps_its_head(home, upstream, install, update, push):
     before = installed(install, home)["claude"]["lastUpdateHead"]
     mine = home / ".claude/skills/dd-help/SKILL.md"
     mine.write_text(mine.read_text(encoding="utf-8") + "\nMy own rule.\n", encoding="utf-8")
@@ -67,7 +67,8 @@ def test_a_customized_skill_waits_and_the_install_keeps_its_head(home, upstream,
     assert (home / ".claude/skills/dd-new").is_dir()  # the clean changes still apply
     assert load(config(home))["claude"]["lastUpdateHead"] == before
     assert out["waiting"]["claude:config"] == ["dd-help"]
-    assert any("dd-help" in w and "need a choice" in w for w in out["warnings"])
+    assert any("dd-help" in w and "wait for their merge" in w for w in out["warnings"])
+    assert [m["skill"] for m in out["merges"]] == ["dd-help"]
 
 
 def test_presets_that_dropped_and_gained_rules_reconcile_only_managed_ones(
@@ -375,7 +376,7 @@ def test_a_rename_onto_a_folder_of_the_users_own_waits(home, upstream, install, 
     code, out = update("--yes")
     assert code == 0, out
     assert "description: mine" in (mine / "SKILL.md").read_text(encoding="utf-8")
-    assert "dd-settings" in out["waiting"]["claude:config"]
+    assert out["waiting"]["claude:config"] == []  # --yes keeps the user's folder, a choice, so nothing waits
 
 
 def test_a_last_update_head_the_clone_lacks_still_updates(home, upstream, install, update, push):
@@ -387,7 +388,9 @@ def test_a_last_update_head_the_clone_lacks_still_updates(home, upstream, instal
     code, out = update("--yes")
     assert code == 0, out
     assert (home / ".claude/skills/dd-new").is_dir()
-    assert load(config(home))["claude"]["lastUpdateHead"] == "1" * 40  # its installed skills wait as collisions
+    # Every installed skill counts as a collision, which --yes keeps; the install then moves to the head.
+    claude = next(t for t in out["targets"] if t["edition"] == "claude")
+    assert {e["category"] for e in claude["matrix"] if e["name"] == "dd-help"} == {"collision"}
 
 
 def test_a_resumed_run_with_a_dirty_clone_finishes(home, upstream, install, update, push, clone, monkeypatch):

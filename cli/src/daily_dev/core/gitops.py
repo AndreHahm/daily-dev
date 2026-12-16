@@ -130,3 +130,15 @@ def status(repo: Path) -> list[str]:
     """Local changes in the working tree, one ``git status --porcelain`` line each."""
     out = git(["status", "--porcelain", "--untracked-files=normal"], repo)
     return out.splitlines() if out else []
+
+
+def is_ancestor(repo: Path, ancestor: str, descendant: str) -> bool:
+    """Whether ``ancestor`` is ``descendant`` or comes before it; False when either commit is unknown."""
+    result = subprocess.run(  # noqa: S603 - list arguments, never a shell
+        ["git", "merge-base", "--is-ancestor", "--end-of-options", ancestor, descendant],  # noqa: S607
+        cwd=repo,
+        capture_output=True,
+        env=_env(),
+        check=False,
+    )
+    return result.returncode == 0
