@@ -1,0 +1,44 @@
+name: Release Please
+
+# After each push to main, release-please opens or updates the release PR: it bumps cli/pyproject.toml and
+# cli/uv.lock and writes CHANGELOG.md from the conventional-commit subjects. Merging that PR tags vX.Y.Z and
+# publishes the GitHub release. See CONTRIBUTING.md, "Releases".
+#
+# The uv.lock extra-file filters on `@.name.value`, not `@.name`: release-please's TOML parser wraps every value in
+# {start, end, value}, so a plain `@.name == ...` filter matches nothing (googleapis/release-please#2455). If the
+# cli job's `uv sync --locked` fails on a release PR, check that filter first.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    # Forks inherit this workflow; only the upstream repository releases.
+    if: github.repository == 'AndreHahm/daily-dev'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # A GitHub App token, not GITHUB_TOKEN: events created with GITHUB_TOKEN start no workflows, so CI would
+      # never run on the release PR. The token is limited to this repository and these permissions (release-please labels and comments
+      # on the release PR through the Issues API).
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

@@ -50,7 +50,10 @@ jobs:
     # Install the tool the way users get it, then install Daily-Dev from this checkout twice in a scratch home.
     runs-on: ubuntu-latest
     steps:
+      # Full history with tags, so the scratch clone below has the release tags a real clone has.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           working-directory: cli
