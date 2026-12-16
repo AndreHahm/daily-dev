@@ -4,6 +4,8 @@ The Daily-Dev repo has been split into per-edition trees. Skills now live under 
 
 If you reached this file via an installed Claude Code `update-daily-dev` skill (named without the `dd-` prefix) that points at `~/.daily-dev/repo/UPDATE.md`, your installed skill is the legacy pre-split version. Migrate it before resuming the normal update flow. (The Codex edition was added after the split, so Codex installs go straight to [`codex/UPDATE.md`](codex/UPDATE.md) and never reach this file.)
 
+The `daily-dev` command-line tool ([`cli/README.md`](cli/README.md)) is the automated path: `daily-dev update` updates every install, and the edition guides, [`claude/UPDATE.md`](claude/UPDATE.md) and [`codex/UPDATE.md`](codex/UPDATE.md), hold the manual path.
+
 ## Migration Steps (Claude Code Only)
 
 1. Bring the local repo up to date, so the `claude/` tree exists. Read `repoMode` from `~/.daily-dev/config.json`:

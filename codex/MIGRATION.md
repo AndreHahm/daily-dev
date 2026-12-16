@@ -2,11 +2,11 @@
 
 Versioned breaking change migrations for the Codex edition of Daily-Dev.
 
-Migrations run in ascending order during the Codex `$dd-update-daily-dev` flow, for each install target whose `codex.configVersion` is below the migration's version number. After all applicable migrations complete, that target's `codex.configVersion` is set to the highest migration version.
+Migrations run in ascending order during an update (`daily-dev update`, or the Codex `$dd-update-daily-dev` flow), for each install target whose `codex.configVersion` is below the migration's version number. After all applicable migrations complete, that target's `codex.configVersion` is set to the highest migration version.
 
 Each install target (see [SETUP.md](SETUP.md) Step 1, "Install Scope") keeps its own `codex.configVersion`: the User install in `~/.daily-dev/config.json`, a Repository install in its file in `~/.daily-dev/projects/`. A migration applies to User scope only unless it says otherwise, since Versions 1 to 5 edit user-level files and predate Repository scope; a Repository install starts at the current version. A new migration names the scopes it applies to and, for Repository scope, uses the files from SETUP.md's "Install Target" table.
 
-The daily-dev CLI runs every migration as code. Versions 1 to 6 keep runnable **Steps** for installs that update without it; from Version 7 on, an entry states its condition and effect, and only the CLI runs it.
+The daily-dev CLI runs every migration as code. Versions 1 to 6 keep runnable **Steps** for installs that update without it; from Version 7 on, an entry states its condition and effect, links the module that implements it, and only the CLI runs it, as part of `daily-dev update` (see [`cli/README.md`](../cli/README.md)).
 
 ## Version 1: Initial Codex Edition
 
@@ -109,7 +109,7 @@ Daily-Dev now ships a command-line tool, `daily-dev`, that updates every install
 
 ## Version 7: Record the Shared Settings Daily-Dev Added
 
-Needs the daily-dev CLI, which runs it as part of `daily-dev update`.
+Needs the daily-dev CLI, which runs it as part of `daily-dev update`. Implemented by `backfill(7, codex_settings.matching)` in [`codex.py`](../cli/src/daily_dev/update/migrations/codex.py), with `backfill` in [`base.py`](../cli/src/daily_dev/update/migrations/base.py) and the settings it looks for in [`codex_settings.py`](../cli/src/daily_dev/ops/codex_settings.py).
 
 **Condition:** `codex.settingsAdded` is missing.
 

@@ -2,6 +2,43 @@
 
 Walk the user through setting up the Codex edition of Daily-Dev step by step. Ask before changing user-level configuration.
 
+## Automated or Manual
+
+Before tracking any phase, ask the user how to set up. Use `request_user_input` when it is available:
+
+- **Automated** (Recommended): the `daily-dev` command-line tool runs this guide's steps and asks the same questions.
+- **Manual**: follow the steps below one by one.
+
+### Automated
+
+Install [uv](https://docs.astral.sh/uv/) first. Then ask how the user relates to Daily-Dev, as [Clone, Fork, or Source](#clone-fork-or-source) describes, with `request_user_input` when it is available: **Consume only (clone)** (Recommended), **Contribute (fork)**, or **Maintain (source)**. Clone the repo to match, so that it has the remotes the mode needs: the clone below for clone or source, or the commands under [Fork](#fork) for a fork. Skip the clone when `~/.daily-dev/repo` already exists; a clone whose remotes do not match the mode switches later with `daily-dev upstream mode`. Then install the tool and run it, and answer its `repoMode` question with the same mode (`clone`, `fork`, or `source`). `uv tool install` ignores `uv.lock`, so `constraints.txt` pins the dependencies:
+
+```bash
+git clone https://github.com/AndreHahm/daily-dev.git ~/.daily-dev/repo
+uv tool install --constraints ~/.daily-dev/repo/cli/constraints.txt ~/.daily-dev/repo/cli
+daily-dev install --edition codex
+```
+
+If the shell does not find `daily-dev`, run `uv tool update-shell` and open a new shell, or run it as `"$(uv tool dir --bin)/daily-dev"`.
+
+`daily-dev install` asks the questions this guide asks, then installs one or both editions. `--edition codex` installs this guide's edition (`--edition all` installs both, when the user wants Claude Code too); `--scope user|repository` picks the [Install Scope](#install-scope), and `--root` the repository of a Repository install. It is safe to repeat: a second run reports no changes, and a run that stopped partway resumes. It warns about missing prerequisites but does not install them. On the first run it also asks whether to reinstall daily-dev from the clone: **Reinstall it** records which build is installed, so later updates know when the tool changed; **Skip** leaves that unrecorded.
+
+The shell tool has no terminal, so run it as `daily-dev install --edition codex --json`. A question with no answer ends the run with exit 4 and lists every open question under `questions`, each with its `id`, `text`, `options` (one marked `recommended`), `multiple`, `userOnly`, and, for a free-text question, `pattern` and `default`:
+
+- Ask each as a structured question (`request_user_input` when it is available, otherwise in text), labeling the recommended option "(Recommended)".
+- A question with `multiple` takes a list. `request_user_input` has no multi-select: list the options as text and take the user's list.
+- A question with a `pattern` takes free text that must match it; offer its `default` when it has one.
+- Write the answers to a file made with `mktemp "${TMPDIR:-/tmp}/daily-dev-answers.XXXXXX"`, as one JSON object of question `id` to answer, and run `daily-dev install --edition codex --json --answers <file>` again. Follow-up questions appear once the answers they depend on are known, so keep every earlier answer in the file and repeat until the exit code is not 4.
+- Questions with `userOnly: true`, such as project trust or the reinstall above, need `--confirm-user-answers`; pass it only when the user gave every such answer in the file.
+
+When install exits 1 or 3, show its `problems` to the user and stop. Otherwise run `daily-dev doctor`: it changes nothing and names the fix for each finding. When it exits 1, offer `daily-dev repair`, which puts back what install writes and asks before anything riskier.
+
+When the user chose **Automated**, run these commands and stop following the manual steps: skip Task Tracking and Steps 1 to 10, except that for each prerequisite `daily-dev install` warns is missing, follow its subsection in [Step 3](#step-3-install-prerequisites). End with [Step 11](#step-11-quick-onboarding), which changes nothing.
+
+### Manual
+
+Follow Task Tracking and the steps below, and run each block as written. [`cli/src/daily_dev/commands/install.py`](../cli/src/daily_dev/commands/install.py) runs the same steps, in a different order (the oracle and the global gitignore come first), and [`cli/src/daily_dev/ops/questions.py`](../cli/src/daily_dev/ops/questions.py) holds each question with its options and recommended answer. Each step links the module that implements it, as the reference for what the step's prose describes without a block. When a block and its module differ, run the block and report the difference instead of improvising.
+
 ## Task Tracking
 
 Track these setup phases with `update_plan`:
@@ -51,6 +88,8 @@ git clone https://github.com/AndreHahm/daily-dev.git ~/.daily-dev/repo
 
 Same as clone, but the user has push access to origin.
 
+The clone at `~/.daily-dev/repo` is the source every later step copies from, and the remotes decide where updates come from and where fixes go. CLI: [`cli/src/daily_dev/ops/clone.py`](../cli/src/daily_dev/ops/clone.py).
+
 ### Install Scope
 
 Ask the user where Daily-Dev's skills should load, explaining that the choice holds for this machine and, for Repository, for one repository. Use `request_user_input` when it is available:
@@ -66,6 +105,8 @@ For **Repository**, ask which repository (default: the one holding the current d
 - For User scope, a repository install exists for each file in `~/.daily-dev/projects/` that has a `codex` object.
 
 If one exists, say which and why it conflicts, then ask with **Uninstall it first** (Recommended), which follows [Uninstall](#uninstall) for that install and then continues, and **Stop**.
+
+CLI: [`cli/src/daily_dev/ops/scope.py`](../cli/src/daily_dev/ops/scope.py) runs this check, with the recorded installs from [`cli/src/daily_dev/core/target.py`](../cli/src/daily_dev/core/target.py).
 
 ### Install Target
 
@@ -105,13 +146,17 @@ The file sets these variables, which the later steps name. A command written inl
 | `instr` | Instructions for the additions | `~/.codex/AGENTS.md` (Step 6 may also use the project `AGENTS.md`) | `<root>/AGENTS.md` or `~/.codex/AGENTS.md`, from `codex.instructions` (default `AGENTS.md`) |
 | `ex` | The repository's exclude file | none | `.git/info/exclude`, as `git rev-parse --git-path` names it |
 
-A registered hook command is `$hookcmd/<script>$hooktail`. In User scope that is the script's absolute path, `/home/<user>/.daily-dev/hooks/codex/<script>`. In Repository scope it is `f="$(git rev-parse --show-toplevel 2>/dev/null)"/.codex/hooks/<script>; [ ! -x "$f" ] || exec "$f"`, so the registration in a tracked `hooks.json` works for every teammate, and it exits quietly where the script is missing, as in a teammate's clone or a linked worktree whose scripts are kept out of git. Codex runs a hook command through the user's shell (`$SHELL -lc`, or `/bin/sh` when `SHELL` is unset) in the session's working directory, which may be a subdirectory of the repository, so the command finds the repository root with `git rev-parse --show-toplevel`, as Codex's hook docs recommend. This is checked against the source (openai/codex `codex-rs/hooks/src/engine/command_runner.rs` at `rust-v0.173.0`, checked 2026-12-15), not in a live Codex session. Codex reads a folder's hooks from `hooks.json` or from a `[hooks]` table in that folder's `config.toml`, not both: if `<root>/.codex/config.toml` already has a `[hooks]` table, say so and ask the user to move those hooks into `<root>/.codex/hooks.json` before Steps 7 and 8, or skip those steps.
+A registered hook command is `$hookcmd/<script>$hooktail`. In User scope that is the script's absolute path, `/home/<user>/.daily-dev/hooks/codex/<script>`. In Repository scope it is `f="$(git rev-parse --show-toplevel 2>/dev/null)"/.codex/hooks/<script>; [ ! -x "$f" ] || exec "$f"`, so the registration in a tracked `hooks.json` works for every teammate, and it exits quietly where the script is missing, as in a teammate's clone or a linked worktree whose scripts are kept out of git. Codex runs a hook command through the user's shell (`$SHELL -lc`, or `/bin/sh` when `SHELL` is unset) in the session's working directory, which may be a subdirectory of the repository, so the command finds the repository root with `git rev-parse --show-toplevel`, as Codex's hook docs recommend. This is checked against the source (openai/codex `codex-rs/hooks/src/engine/command_runner.rs` at `rust-v0.173.0`, checked 2026-12-15), not in a live Codex session. Codex reads a folder's hooks from `hooks.json` or from a `[hooks]` table in that folder's `config.toml`, not both: if `<root>/.codex/config.toml` already has a `[hooks]` table, say so and ask the user to move those hooks into `<root>/.codex/hooks.json` before Steps 7 and 8, or skip those steps. CLI: [`cli/src/daily_dev/ops/scope.py`](../cli/src/daily_dev/ops/scope.py) checks for that table.
 
 `<id>` is the root path with every character other than a letter or digit replaced by `-`. The install record has the same `codex` object as `~/.daily-dev/config.json`, plus `codex.root`, `codex.skillsTracked`, and `codex.instructions`. It shares the file with a `claude` object when the Claude edition is installed in the same repository. The shared values (`repoMode`, `oracle`, `settings`) stay in `~/.daily-dev/config.json`.
+
+CLI: [`cli/src/daily_dev/core/target.py`](../cli/src/daily_dev/core/target.py) resolves the same paths for each edition and scope.
 
 **Repository scope and git.** Daily-Dev is MIT-licensed, so the user may commit it with the repository. Ask whether to commit the installed skills and hook scripts, with **Keep them out of git** (Recommended) and **Commit them with the repository**. Record the answer as `codex.skillsTracked` (`false` or `true`) in `$cfg`. To keep them out, append `/.agents/skills/dd-*/` and `/.codex/hooks/dd-*.sh` to `$ex`, skipping lines already present, with `mkdir -p "$(dirname "$ex")"` first. Excluded files exist only in the checkout that has them: the exclude file is shared by every worktree of the repository, but a linked worktree or a teammate's clone has no copies, so its skills are missing and its hooks do nothing until setup runs there too.
 
 `<root>/.codex/config.toml` and `<root>/.codex/hooks.json` hold the shared settings and are committed like any other project file. A teammate's Codex skips them until that teammate trusts the project and each hook (see "Trust the Project" below). Setup and updates leave every change to a tracked file uncommitted (`.codex/config.toml`, `.codex/hooks.json`, a tracked `AGENTS.md`, the `.gitignore`, and committed skills and scripts), and tell the user to commit them.
+
+CLI: [`cli/src/daily_dev/ops/gitignore.py`](../cli/src/daily_dev/ops/gitignore.py) writes the exclude lines (`exclude_lines`).
 
 ### Excluded Skills
 
@@ -126,6 +171,8 @@ Read `$cfg` and check for a `codex.excludeSkills` array. If it exists, those ski
 ```
 
 For clone mode, add `dd-contribute-daily-dev` to `codex.excludeSkills` in `$cfg` since it requires a fork or source access.
+
+CLI: [`cli/src/daily_dev/ops/record.py`](../cli/src/daily_dev/ops/record.py) writes the list first and leaves out `dd-contribute-daily-dev` in clone mode.
 
 ### Install Skills
 
@@ -153,6 +200,8 @@ Many skills depend on each other, so installing only a subset can leave gaps in 
 
 Verify installation by confirming the skill directories exist in `$skills`.
 
+CLI: [`cli/src/daily_dev/ops/skills.py`](../cli/src/daily_dev/ops/skills.py) copies or links the skills, skipping excluded ones and links it did not make.
+
 ### Enable the Plan Tool
 
 Daily-Dev workflow skills track their steps with `update_plan`. Since Codex 0.152.0 the tool is off by default, so without this setting the skills lose the task tracking that keeps nested pipelines on course. Enable it in `$toml`, creating the file and its folder if missing. If the setting already exists, either in a `[tools.update_plan]` table or as `update_plan` under `[tools]`, set `enabled = true` there; otherwise append the table at the end of the file. Keep every other setting unchanged:
@@ -163,6 +212,8 @@ enabled = true
 ```
 
 The setting takes effect in new sessions. In Repository scope it reaches every teammate, and only once the project is trusted (next section).
+
+CLI: [`cli/src/daily_dev/ops/codex_settings.py`](../cli/src/daily_dev/ops/codex_settings.py) writes the setting and adds it to the install's `settingsAdded` record, which [`cli/src/daily_dev/ops/shared_settings.py`](../cli/src/daily_dev/ops/shared_settings.py) starts, so that uninstall removes only the settings the install added. Only the CLI keeps that record; the manual path does not write it.
 
 ### Trust the Project
 
@@ -176,6 +227,8 @@ trust_level = "trusted"
 ```
 
 Each hook from Steps 7 and 8 also needs its own trust in `/hooks`, which those steps cover.
+
+CLI: [`cli/src/daily_dev/ops/codex_settings.py`](../cli/src/daily_dev/ops/codex_settings.py) (`trust`).
 
 ### Initialize Config
 
@@ -195,6 +248,8 @@ Set `repoMode` in `~/.daily-dev/config.json`, and the `codex` values in `$cfg`:
 - In Repository scope, also `codex.root` to `<root>` and `codex.skillsTracked` to the answer from Install Target. Step 6 adds `codex.instructions`.
 
 Preserve any existing config values (`repoMode`, `oracle`, `claude` if the Claude edition is also installed).
+
+The record tells updates, `$dd-check-daily-dev`, and uninstall what this install chose and added. CLI: [`cli/src/daily_dev/ops/record.py`](../cli/src/daily_dev/ops/record.py) writes the choices first and `lastUpdateHead` last, so a record without it marks an install that did not finish.
 
 Example shape:
 
@@ -234,7 +289,7 @@ cp ~/.daily-dev/repo/config/dd-config ~/.daily-dev/repo/config/config.schema.jso
 chmod +x ~/.daily-dev/bin/dd-config
 ```
 
-The project copy must stay out of git, since anyone who can push could change a tracked one. The global gitignore entry in Step 2 covers it; a repository that tracks `.daily-dev/` ignores `.daily-dev/bin/` itself. `~/.daily-dev/bin/dd-config bin status`, run in a repository, checks both copies.
+The project copy must stay out of git, since anyone who can push could change a tracked one. The global gitignore entry in Step 2 covers it; a repository that tracks `.daily-dev/` ignores `.daily-dev/bin/` itself. `~/.daily-dev/bin/dd-config bin status`, run in a repository, checks both copies. CLI: [`cli/src/daily_dev/ops/resolver_install.py`](../cli/src/daily_dev/ops/resolver_install.py) (`user_copy`).
 
 Settings are optional, and with none every skill keeps its built-in behavior. Personal defaults go in the `settings` object of `~/.daily-dev/config.json`, a team's in `.daily-dev.json` at a repository's root, and personal overrides for one repository in `.daily-dev/config.local.json`. The `$dd-config` skill shows, explains, and changes them.
 
@@ -258,6 +313,8 @@ grep -qxF '.daily-dev/' ~/.config/git/ignore 2>/dev/null || echo '.daily-dev/' >
 
 Do not set `core.excludesfile` — the XDG path works automatically without it.
 
+CLI: [`cli/src/daily_dev/ops/gitignore.py`](../cli/src/daily_dev/ops/gitignore.py) (`user_scope` here, `daily_dev_folder` for Repository scope below).
+
 **Repository scope:** leave the global gitignore alone. If git already tracks files under `<root>/.daily-dev/` (`git -C "$root" ls-files .daily-dev` prints a path), the team's `.gitignore` decides what stays out, and `$dd-check-daily-dev` checks that it ignores what must: say so and leave it. Otherwise, when `codex.skillsTracked` is `true`, append `/.daily-dev/` to `<root>/.gitignore`, so that teammates who get the committed install ignore it too (their handoffs and retro ledger can hold personal data); when it is `false`, append it to `$ex`.
 
 ### Initialize the Repository's Settings
@@ -266,7 +323,11 @@ Repository scope only. After the ignore step above, invoke `$dd-config init` fro
 
 In User scope, tell the user that `$dd-config init` prepares a repository the same way, and that skills restore the project copy on their own when it is missing.
 
+CLI: [`cli/src/daily_dev/ops/resolver_install.py`](../cli/src/daily_dev/ops/resolver_install.py) (`init`); [`cli/src/daily_dev/commands/init.py`](../cli/src/daily_dev/commands/init.py) runs it as `daily-dev init`.
+
 ## Step 3: Install Prerequisites
+
+Skills and setup call these tools; without them, parts of Daily-Dev fail or fall back. CLI: [`cli/src/daily_dev/ops/prereqs.py`](../cli/src/daily_dev/ops/prereqs.py) reports a missing `jq` or `gh`.
 
 ### jq (Required)
 
@@ -310,6 +371,8 @@ Ask the user whether to enable it. If yes, add `default_mode_request_user_input 
 
 The flag is experimental upstream and off by default. Revisit this step if Codex stabilizes, renames, or default-enables it.
 
+CLI: [`cli/src/daily_dev/ops/codex_settings.py`](../cli/src/daily_dev/ops/codex_settings.py).
+
 ## Step 5: Raise Concurrent Subagent Limit
 
 Codex caps concurrent subagents at `agents.max_threads`, which defaults to 6. Several Daily-Dev skills fan out into more parallel agents than that, and Codex errors with `AgentLimitReached` when the cap is hit — slow and noisy under the default.
@@ -325,6 +388,8 @@ The Codex hard ceiling is 64. Per OpenAI ([issue #11965](https://github.com/open
 
 This setting cannot be combined with `[features.multi_agent_v2]` — Codex rejects the config at startup if both are present.
 
+CLI: [`cli/src/daily_dev/ops/codex_settings.py`](../cli/src/daily_dev/ops/codex_settings.py).
+
 ## Step 6: Add AGENTS.md Additions
 
 Read [`ADDITIONS.md`](ADDITIONS.md) from `~/.daily-dev/repo/codex/` and add the sections to the user's Codex instructions, the file or files `instr` names.
@@ -339,6 +404,8 @@ In Repository scope, ask where the additions go, with **The repository's `AGENTS
 Codex caps the combined instruction set at `project_doc_max_bytes` (32 KiB by default), so keep the additions focused. `AGENTS.override.md` at any level *replaces* the `AGENTS.md` at that level — do not introduce one as a workaround for merge friction.
 
 Do not overwrite existing user instructions. Merge by section heading.
+
+The additions are the rules that make the agent load and follow Daily-Dev's skills. CLI: [`cli/src/daily_dev/ops/instructions.py`](../cli/src/daily_dev/ops/instructions.py).
 
 ## Step 7: Secret Protection
 
@@ -378,6 +445,8 @@ Ask the user whether to enable the hooks, with **Enable** (Recommended) and **Sk
 
 4. Tell the user that Codex skips new hooks until they are trusted: in the next Codex session, open `/hooks` and trust `dd-secret-guard.sh` and `dd-secret-scrub.sh`. Until then they do nothing. In Repository scope, `/hooks` lists them only once the project is trusted (Step 1, "Trust the Project"), and each teammate trusts them in their own Codex. `$dd-update-daily-dev` keeps them current.
 
+CLI: [`cli/src/daily_dev/ops/hooks.py`](../cli/src/daily_dev/ops/hooks.py) installs and registers the hooks.
+
 ## Step 8: Task Continuation
 
 An optional hook that keeps multi-step workflows going after Codex compacts the conversation. `dd-compact-reminder.sh` runs as a `SessionStart` hook with the matcher `compact`, right after a compaction, and adds a reminder to the agent's context: if it was working through a multi-step workflow, restore the remaining steps with `update_plan` from the summary and continue. Codex keeps no plan state a hook can read, so the reminder is the same after every compaction.
@@ -402,6 +471,8 @@ Ask the user whether to enable it, with **Enable** (Recommended) and **Skip** as
 
 4. Tell the user that Codex skips new hooks until they are trusted: in the next Codex session, open `/hooks` and trust `dd-compact-reminder.sh`, in Repository scope once the project is trusted. `$dd-update-daily-dev` keeps it current.
 
+CLI: [`cli/src/daily_dev/ops/hooks.py`](../cli/src/daily_dev/ops/hooks.py).
+
 ## Step 9: Oracle Setup
 
 Ask the user whether they want to set up the oracle. Explain that `$dd-consult-oracle` consults ChatGPT when completely stuck on a problem, but everything works without it. If the user declines, skip this step.
@@ -423,6 +494,8 @@ It requires:
 ```
 
 Merge these values into the existing `~/.daily-dev/config.json`. The `oracle` object lives at the top level (shared across editions). See the [dd-consult-oracle skill](skills/dd-consult-oracle/SKILL.md) for details.
+
+CLI: [`cli/src/daily_dev/ops/oracle.py`](../cli/src/daily_dev/ops/oracle.py).
 
 ## Step 10: MCP Servers
 
@@ -479,6 +552,8 @@ Tell the user:
 - **Commit:** in Repository scope, `.daily-dev.json` and `.codex/config.toml` are tracked files left uncommitted; the user commits them.
 - **Changes later:** change a setting, then run `$dd-update-daily-dev`, which runs this step again. `$dd-config` changes the team layer from inside the repository; it works only inside a repository, so in User scope run `~/.daily-dev/bin/dd-config set mcpServers.<name>.enabled true --layer user` from `~` instead.
 
+CLI: [`cli/src/daily_dev/ops/mcp.py`](../cli/src/daily_dev/ops/mcp.py) (`table` translates `mcp.json`).
+
 ## Step 11: Quick Onboarding
 
 Present the user with a summary of how to get started:
@@ -495,7 +570,11 @@ Present the user with a summary of how to get started:
 
 ## Uninstall
 
-Remove the Codex edition of Daily-Dev when the user asks for it. This is not part of setup's plan. Confirm the plan with the user before removing anything, and prefer the system trash (`gio trash` on Linux, `trash` on macOS where installed) over `rm -rf` so mistakes can be undone. Never touch the `.daily-dev/` folders inside the user's projects; they hold the user's plans and notes.
+Remove the Codex edition of Daily-Dev when the user asks for it. This is not part of setup's plan.
+
+`daily-dev uninstall` does this when the tool is installed. It removes only what Daily-Dev added, moves it to the trash, and confirms the full removal list first. With several installs it asks which one, or `--edition`, `--scope`, and `--root` name it. It keeps a skill the user customized and the shared settings unless the user agrees. `--self` also runs `uv tool uninstall daily-dev`. Without a terminal it stops for answers as `daily-dev install` does (see [Automated](#automated)). CLI: [`cli/src/daily_dev/commands/uninstall.py`](../cli/src/daily_dev/commands/uninstall.py) runs the steps below; each step's `remove` lives in the module of the matching setup step ([`skills.py`](../cli/src/daily_dev/ops/skills.py), [`hooks.py`](../cli/src/daily_dev/ops/hooks.py), [`instructions.py`](../cli/src/daily_dev/ops/instructions.py), [`codex_settings.py`](../cli/src/daily_dev/ops/codex_settings.py), [`mcp.py`](../cli/src/daily_dev/ops/mcp.py), [`record.py`](../cli/src/daily_dev/ops/record.py), [`gitignore.py`](../cli/src/daily_dev/ops/gitignore.py), and [`self_install.py`](../cli/src/daily_dev/ops/self_install.py) for `--self`).
+
+To uninstall manually, confirm the plan with the user before removing anything, and prefer the system trash (`gio trash` on Linux, `trash` on macOS where installed) over `rm -rf` so mistakes can be undone. Never touch the `.daily-dev/` folders inside the user's projects; they hold the user's plans and notes.
 
 Uninstall removes one install at a time. The User install is recorded in `~/.daily-dev/config.json`, and each Repository install in a file in `~/.daily-dev/projects/` that has a `codex` object. Ask which to remove when there are several, and run the [Install Target](#install-target) block for it. Removals from tracked files (`.codex/config.toml`, `.codex/hooks.json`, a tracked `AGENTS.md`, committed skills and scripts) show up as changes in the repository: leave them uncommitted and tell the user to commit them.
 

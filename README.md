@@ -16,13 +16,25 @@ This loop is the core. Two more pipelines run alongside it for work that does no
 
 ### Prerequisites
 
-Pick your edition: [`claude/SETUP.md`](claude/SETUP.md) for Claude Code, [`codex/SETUP.md`](codex/SETUP.md) for Codex. Both editions work best with their respective Max-tier plans (pipeline workflows are context-heavy). Additional tools are installed during setup.
+Daily-Dev has an edition for Claude Code ([`claude/SETUP.md`](claude/SETUP.md)) and one for Codex ([`codex/SETUP.md`](codex/SETUP.md)); you can install either or both. Both editions work best with their respective Max-tier plans (pipeline workflows are context-heavy). The command-line installer needs [uv](https://docs.astral.sh/uv/); other tools are installed during setup.
 
 **External services:** The Claude edition benefits from ChatGPT Plus or higher for Codex peer review. The Codex edition benefits from Claude Code access for Claude peer review. ChatGPT Pro or Business is useful for [`/dd-consult-oracle`](claude/skills/dd-consult-oracle/SKILL.md), where Pro models are the only ones that reliably solve very hard problems. [`/dd-peer-review`](claude/skills/dd-peer-review/SKILL.md) and [`/dd-consult-oracle`](claude/skills/dd-consult-oracle/SKILL.md) are designed as swappable puzzle pieces, so if you don't have access, replace them with alternatives that work for you.
 
-### Automatic Setup (Recommended)
+### Install with the CLI (Recommended)
 
-In Claude Code or Codex, prompt:
+The [`daily-dev`](cli/README.md) command-line tool installs, updates, checks, and uninstalls both editions:
+
+```sh
+git clone https://github.com/AndreHahm/daily-dev.git ~/.daily-dev/repo
+uv tool install --constraints ~/.daily-dev/repo/cli/constraints.txt ~/.daily-dev/repo/cli
+daily-dev install
+```
+
+`daily-dev install` asks the questions setup asks, then installs one or both editions (`--edition claude|codex|all`). It is safe to repeat: a second run reports no changes, and a run that stopped partway resumes. See [`cli/README.md`](cli/README.md) for every command and its flags.
+
+### Manual Setup
+
+Without the CLI, an agent can walk you through the same steps. In Claude Code or Codex, prompt:
 
 ```
 Walk me through the Daily-Dev setup. Read SETUP.md from the AndreHahm/daily-dev repo and follow the guide for your edition.
@@ -30,15 +42,17 @@ Walk me through the Daily-Dev setup. Read SETUP.md from the AndreHahm/daily-dev 
 
 The agent reads the root [`SETUP.md`](SETUP.md), picks the file that matches its harness ([`claude/SETUP.md`](claude/SETUP.md) or [`codex/SETUP.md`](codex/SETUP.md)), clones the repo, installs skills, configures the environment, and walks you through each step interactively.
 
-Setup first asks where Daily-Dev should live. **User** scope installs it for every repository. **Repository** scope installs it for one git repository only: skills, hooks, and settings go into that repository's `.claude/` (or `.agents/` and `.codex/` for Codex), which keeps Daily-Dev out of other projects when you use another skill collection at user level. You choose whether a Repository install is committed or kept out of git. Each edition has one scope per repository, because a user-level skill would shadow the repository's copy. Updates, the health check, and uninstall handle both scopes.
+### Install Scope
+
+Setup first asks where Daily-Dev should live (`daily-dev install --scope`, with `--root` naming the repository). **User** scope installs it for every repository. **Repository** scope installs it for one git repository only: skills, hooks, and settings go into that repository's `.claude/` (or `.agents/` and `.codex/` for Codex), which keeps Daily-Dev out of other projects when you use another skill collection at user level. You choose whether a Repository install is committed or kept out of git. Each edition has one scope per repository, because a user-level skill would shadow the repository's copy. Updates, the health check, and uninstall handle both scopes.
 
 ### Updating
 
-Run [`/dd-update-daily-dev`](claude/skills/dd-update-daily-dev/SKILL.md) (Claude Code) or [`$dd-update-daily-dev`](codex/skills/dd-update-daily-dev/SKILL.md) (Codex) to update all skills. It fetches the latest update instructions from GitHub, builds a changelog, handles conflict detection for customized skills, and manages exclusions.
+Run `daily-dev update`. The [`/dd-update-daily-dev`](claude/skills/dd-update-daily-dev/SKILL.md) (Claude Code) and [`$dd-update-daily-dev`](codex/skills/dd-update-daily-dev/SKILL.md) (Codex) skills do the same: they use the CLI when it is installed and otherwise follow the edition's `UPDATE.md`. An update covers every install from one commit: it shows the changelog and each skill's fate first, asks how to handle skills you customized (merge, overwrite, skip, or exclude), and runs pending migrations.
 
-If something seems off, run [`/dd-check-daily-dev`](claude/skills/dd-check-daily-dev/SKILL.md) (Claude Code) or [`$dd-check-daily-dev`](codex/skills/dd-check-daily-dev/SKILL.md) (Codex). It checks prerequisites, the local repo, pending migrations, installed skills, settings, and optional hooks, reports what is wrong, and offers to fix it.
+If something seems off, run `daily-dev doctor`, which checks prerequisites, the local repo, pending migrations, installed skills, settings, hooks, and MCP servers, and changes nothing; `daily-dev repair` then fixes what it safely can. [`/dd-check-daily-dev`](claude/skills/dd-check-daily-dev/SKILL.md) (Claude Code) or [`$dd-check-daily-dev`](codex/skills/dd-check-daily-dev/SKILL.md) (Codex) does the same from inside the agent.
 
-To remove Daily-Dev, ask the agent to follow the Uninstall section of [`claude/SETUP.md`](claude/SETUP.md#uninstall) or [`codex/SETUP.md`](codex/SETUP.md#uninstall). It removes only what Daily-Dev installed and leaves your own settings and project `.daily-dev/` folders alone. Maintainers working in `~/.daily-dev/repo` can link the skills instead of copying them during setup, so their edits take effect without an update.
+To remove Daily-Dev, run `daily-dev uninstall` (`--self` also removes the tool), or ask the agent to follow the Uninstall section of [`claude/SETUP.md`](claude/SETUP.md#uninstall) or [`codex/SETUP.md`](codex/SETUP.md#uninstall). Either removes only what Daily-Dev installed and leaves your own settings and project `.daily-dev/` folders alone. Maintainers working in `~/.daily-dev/repo` can link the skills instead of copying them during setup, so their edits take effect without an update.
 
 ## Editions
 
@@ -59,7 +73,7 @@ Daily-Dev covers the full dev lifecycle. Five ideas shape its design:
 4. **Works out of the box.** Install the skills and the full workflow is ready. Dependencies are standard dev tooling (GitHub CLI, `jq`, and Codex or Claude Code for peer review) that most teams already have.
 5. **Just skills.** No framework, no custom runtime, no new memory system. Skills are plain markdown that use the harness's native primitives (git, filesystem, built-in tools). Remove an independent skill and the rest still work.
 
-The one thing beyond skills is each edition's `ADDITIONS.md` (e.g. [`claude/ADDITIONS.md`](claude/ADDITIONS.md)), a small set of behavioral rules added to your harness's instruction file during setup. The most important one is **Skill Loading**: without it, the agent tends to skip reloading skills it has already seen in a session, which causes it to silently drop steps in nested pipelines like [`/dd-finalize`](claude/skills/dd-finalize/SKILL.md). The additions are kept in sync by [`/dd-update-daily-dev`](claude/skills/dd-update-daily-dev/SKILL.md). See [claude/docs/skill-loading-reasoning.md](claude/docs/skill-loading-reasoning.md) for the full rationale (Claude-specific failure modes and mitigations; the Codex edition adapts the same rules in [`codex/ADDITIONS.md`](codex/ADDITIONS.md)).
+The one thing beyond skills is each edition's `ADDITIONS.md` (e.g. [`claude/ADDITIONS.md`](claude/ADDITIONS.md)), a small set of behavioral rules added to your harness's instruction file during setup. The most important one is **Skill Loading**: without it, the agent tends to skip reloading skills it has already seen in a session, which causes it to silently drop steps in nested pipelines like [`/dd-finalize`](claude/skills/dd-finalize/SKILL.md). The additions are kept in sync by `daily-dev update` or [`/dd-update-daily-dev`](claude/skills/dd-update-daily-dev/SKILL.md). See [claude/docs/skill-loading-reasoning.md](claude/docs/skill-loading-reasoning.md) for the full rationale (Claude-specific failure modes and mitigations; the Codex edition adapts the same rules in [`codex/ADDITIONS.md`](codex/ADDITIONS.md)).
 
 The other core piece is [`/dd-self-improve`](claude/skills/dd-self-improve/SKILL.md), which makes the whole system compound: it routes each session's lessons back into your project's instructions, memory, and skills. See [Self-Improvement](#self-improvement) below.
 
@@ -191,7 +205,7 @@ Daily-Dev works with no configuration. When you want to change its defaults, set
 
 A team can move Daily-Dev's durable files (plans, specs, shells, the improvements backlog, the threat model, and reports) out of `.daily-dev/` by setting `artifactRoot` in `.daily-dev.json`, for example to a tracked `docs/daily-dev`. Only the team file can set it, and an unusable value stops the skill rather than falling back. Transient files such as watch state and drafts stay in `.daily-dev/`, and so do handoffs and the retro ledger, which can hold personal data or secrets.
 
-Setup and update can also install optional MCP servers (documentation lookup, code navigation, Linear, Notion, browser devtools) for both editions. Each one is off until `mcpServers.<name>.enabled` turns it on, in `.daily-dev.json` for a repository install or in your user settings for a user install. The hosted ones sign in with OAuth, so no key or token is written to any file. See [MCP Servers](claude/docs/mcp-servers.md).
+`daily-dev install` and `daily-dev update` (or the manual setup and update) can also install optional MCP servers (documentation lookup, code navigation, Linear, Notion, browser devtools) for both editions. Each one is off until `mcpServers.<name>.enabled` turns it on, in `.daily-dev.json` for a repository install or in your user settings for a user install. The hosted ones sign in with OAuth, so no key or token is written to any file. See [MCP Servers](claude/docs/mcp-servers.md).
 
 ## Prompt Examples
 

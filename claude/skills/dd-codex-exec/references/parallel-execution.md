@@ -36,6 +36,6 @@ Key elements:
 
 ## Limitations
 
-- **Thread limits**: `agents.max_threads` in codex config caps concurrent sub-agents (Codex default 6; Daily-Dev's `codex/SETUP.md` recommends raising it to 16). The hard ceiling enforced by Codex is 64.
+- **Thread limits**: `agents.max_threads` in codex config caps concurrent sub-agents (Codex default 6; Daily-Dev's `codex/SETUP.md` Step 5 recommends raising it to 16, and `daily-dev install` offers to). The hard ceiling enforced by Codex is 64.
 - **Depth limits**: `agents.max_depth` (default 1) prevents unbounded recursion — a sub-agent cannot itself spawn sub-agents under the default config
 - **No structured output**: Sub-agents return text via `wait_agent` / `resume_agent` results; there is no schema-typed channel

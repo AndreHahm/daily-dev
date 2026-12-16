@@ -14,6 +14,6 @@ Use Codex vocabulary in `codex/skills/`: `update_plan` instead of `TaskCreate`, 
 
 ## Cross-Edition Sync
 
-When changing a skill, the skill index, a convention, an addition, or a setup/update/migration file here, check whether the parallel file in [`../claude/`](../claude/) needs the same change. The two editions track each other behaviorally; vocabulary differs but principles stay aligned. Drift between editions is the most common failure mode.
+When changing a skill, the skill index, a convention, an addition, or a setup/update/migration file here, check whether the parallel file in [`../claude/`](../claude/) needs the same change. The two editions track each other behaviorally; vocabulary differs but principles stay aligned. Drift between editions is the most common failure mode. Setup and update behavior lives in the `daily-dev` CLI in [`../cli/`](../cli/), shared by both editions: change it there, then bring the setup/update/migration files of both editions in line, starting with the `SETUP.md` step that links the changed `ops/` module.
 
 This edition has no `docs/` folder. When changing [`ADDITIONS.md`](ADDITIONS.md), also update [`../claude/docs/skill-loading-reasoning.md`](../claude/docs/skill-loading-reasoning.md), which documents the reasoning behind both editions' additions.
