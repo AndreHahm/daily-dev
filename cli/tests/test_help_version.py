@@ -74,6 +74,7 @@ def test_help_json_lists_the_commands(run):
         "update",
         "help",
         "version",
+        "config",
     ]
     assert payload["help"]["arguments"] == []
 

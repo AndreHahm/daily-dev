@@ -7,6 +7,7 @@ not bind it. Every call runs in the target's root (or the home folder), never th
 """
 
 import json
+import os
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -90,8 +91,14 @@ class Resolver:
 
     def _call(self, executable: Path, args: Sequence[str]) -> ResolverRun:
         cwd = self.cwd or (self.root if self.root is not None else self.home)
+        env = None
+        if self.root is None and self.cwd is None:
+            # Outside a repository the copy runs in the home folder, which can itself be a repository (dotfiles);
+            # a GIT_DIR under the resolver file itself can never be a directory, so git finds no repository and
+            # only the user layer is read or written.
+            env = {**os.environ, "GIT_DIR": str(executable / "no-repository")}
         result = subprocess.run(  # noqa: S603 - a resolver path daily-dev checked, list arguments
-            [str(executable), *args], cwd=cwd, capture_output=True, text=True, check=False
+            [str(executable), *args], cwd=cwd, env=env, capture_output=True, text=True, check=False
         )
         return ResolverRun(result.returncode, result.stdout, result.stderr)
 
