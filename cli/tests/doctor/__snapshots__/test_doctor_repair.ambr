@@ -1,0 +1,9 @@
+# serializer version: 1
+# name: test_the_text_report_lists_findings_and_counts_them
+  '''
+  note settings.optional: Codex, User scope: optional Codex settings: structured user input is on, the raised subagent limit is on
+  note codex.hookTrust [needs you]: Codex, User scope: Codex runs a new or changed hook only once you trust it in /hooks; doctor cannot check that
+  0 problems, 2 notes.
+  
+  '''
+# ---

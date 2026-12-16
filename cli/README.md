@@ -2,7 +2,7 @@
 
 The `daily-dev` command-line tool installs, updates, configures, checks, repairs, and uninstalls Daily-Dev for Claude Code and Codex.
 
-It is under construction. It has `install`, `init`, `uninstall`, `update`, `config`, `help`, and `version` so far; the other commands are still on the manual path in [SETUP.md](../SETUP.md).
+It is under construction. It has `install`, `init`, `uninstall`, `update`, `config`, `doctor`, `repair`, `help`, and `version` so far; the other commands are still on the manual path in [SETUP.md](../SETUP.md).
 
 ## Install
 
@@ -23,6 +23,10 @@ daily-dev install
 When a run stops for answers, it leaves `~/.daily-dev/update-state.json`, so the run that brings them updates to the same commit, and it refuses when an install changed in between; `--restart` plans again from a fresh fetch. An interrupted run resumes at the step that failed. A `--dry-run` writes nothing and leaves no run state, but it still fetches, so the plan is of the current head.
 
 `daily-dev config` reads and changes Daily-Dev settings, as `/dd-config` does, by running the settings resolver: inside a repository its project copy in `.daily-dev/bin` (restored from the user copy when missing, and refused when git tracks it), outside one the user copy, which reads and writes only the user layer, even when the home folder is itself a repository. `get KEY...` and `show` print each value with the layer that set it, `validate` checks every layer, and `example` prints every setting with its default and description. `set KEY VALUE --layer local|team|user` and `unset KEY --layer ...` write one layer; the resolver checks the value and the layers a setting allows. A team write changes the tracked `.daily-dev.json`, so it asks first, a question only the user may answer: `--yes` cancels it. `--root` names another repository. A value that starts with `-` goes after `--`, as in `daily-dev config set --layer user -- commands.testSingle "-k {target}"`.
+
+`daily-dev doctor` checks the install of each edition that applies here (`--all`: every recorded install), as `/dd-check-daily-dev` does, and changes nothing. It checks the prerequisites, the clone and its remote, pending migrations and updates, the skills, settings, ignore rules, instruction additions, hooks, managed rules, MCP servers, the resolver's copies and the settings they read, a repository that tracks `.daily-dev/`, records whose repository is gone, an unfinished update, pending and orphaned merges, and the CLI itself. For what install writes, it runs install's own step as a dry run with the install's recorded choices, so any change that step would make is a finding. Each finding is a problem or a note and names its fix: `repair` fixes it, `repair` asks first, it needs you, or `daily-dev update` does it. Doctor exits 1 when it finds a problem.
+
+`daily-dev repair` runs doctor, then fixes what it can. It puts back what install writes without asking (a missing skill, setting, ignore rule, additions section, hook, managed rule, MCP server, or resolver copy), and never overwrites a skill you changed. It asks before it untracks a resolver, handoff, or retro ledger, adds ignore lines to a tracked `.gitignore`, trashes a leftover skill folder or an orphaned merge, drops the record of a repository that is gone, or unsets an invalid setting: each is a question only the user may answer, which `--yes` leaves alone. Every question comes before the first write, and doctor runs again at the end to report what is left.
 
 For agents and scripts:
 

@@ -72,6 +72,8 @@ def test_help_json_lists_the_commands(run):
         "init",
         "uninstall",
         "update",
+        "doctor",
+        "repair",
         "help",
         "version",
         "config",
