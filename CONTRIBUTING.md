@@ -30,3 +30,21 @@ Contribution messages go through a privacy filter before submission. They descri
 - Test the settings blocks. The `daily-dev` CLI implements setup and update, but `SETUP.md` and `UPDATE.md` (either edition) still ship manual shell blocks. After changing one that edits `settings.json`, `hooks.json`, or `config.json`, run `scripts/test-dd-setup-blocks.py`. It runs the blocks as shipped under a scratch `HOME` and checks that the user's own hooks and rules survive; extend it when you add such a block.
 - Check the CLI. After changing a file in `cli/`, run `uv sync --locked`, `uv run ruff check`, `uv run ruff format --check`, `uv run ty check`, and `uv run pytest --cov` from `cli/`. The uv version is pinned in `cli/pyproject.toml`, and coverage must stay at 85% or above. A change to a module in `cli/src/daily_dev/ops/` also updates the `SETUP.md` step that links it, in both editions, so the manual path keeps doing what the CLI does.
 - Run the consistency check. `scripts/check-dd-repo.py` checks frontmatter, index coverage, edition parity (including identical copies of a script bundled in several skills), continuation lines, cross-edition vocabulary, links, that no skill turns off model invocation, and that every Codex skill file too long for one Codex tool output is listed with how it is read. GitHub Actions runs it, the hook tests, the setup and update block tests, and shellcheck (hooks, repo scripts, and the shell scripts bundled in skills) on every pull request; when a skill or hook is deliberately one edition only, add it to the script's edition-only list with a reason.
+
+## Releases
+
+One version covers the `daily-dev` CLI and both editions' skills. Each release is a `vX.Y.Z` tag with a GitHub release, and [release-please](https://github.com/googleapis/release-please) manages them (`.github/workflows/release-please.yml`, `release-please-config.json`, `.release-please-manifest.json`):
+
+- After each push to `main`, release-please opens or updates one release PR. That PR bumps the version in `cli/pyproject.toml` and `cli/uv.lock` and adds a `CHANGELOG.md` section built from the commit subjects since the last release.
+- Merging the release PR creates the `vX.Y.Z` tag and the GitHub release, with that changelog section as the notes. Nothing is released until someone merges it.
+- Commit subjects are the changelog, so the squash title of every PR is a [conventional commit](https://www.conventionalcommits.org/) written for readers: `feat:`, `fix:`, `perf:`, `revert:` and breaking changes appear in the changelog and start a release PR, while types such as `test:`, `docs:` and `chore:` do not.
+- Below 1.0, a breaking change bumps the minor version and every other release bumps the patch. To pick a version explicitly, set `release-as` in `release-please-config.json`, merge the release PR it produces, then remove `release-as` again before the next `feat:` or `fix:` lands.
+- The first release is `0.1.0` (`initial-version`). After it, `.release-please-manifest.json` records the latest released version.
+
+The workflow runs only in AndreHahm/daily-dev and authenticates as a GitHub App, because a release PR opened with the default `GITHUB_TOKEN` would start no CI. Setting it up is a one-time job for the maintainer:
+
+1. Create a GitHub App that has the Contents, Issues, and Pull requests permissions (read and write) and no webhook, and install it on this repository only.
+2. Add its client ID and a private key as the repository secrets `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY`.
+3. When the repository's plan allows rulesets (GitHub Pro, or a public repository), add a tag ruleset for `v*` that blocks creating, updating, and deleting matching tags, with the app as the only bypass actor, so a release tag can come only from a merged release PR. Without it, anyone who can push can also push a `v*` tag, so do not create release tags by hand.
+
+Until the app and its secrets exist, the workflow fails on every push to `main`, so set them up before the workflow is merged.
