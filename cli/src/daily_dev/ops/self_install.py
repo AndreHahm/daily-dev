@@ -2,7 +2,9 @@
 
 The tree hash of ``cli/`` at that commit is recorded as ``cli.buildTree`` and the commit as ``cli.buildRef``. A
 reinstall is offered only when the tree differs and the commit is not one the installed CLI was built past, so the
-CLI never moves backwards. The update builds from its pin; install and doctor judge against the newest commit the
+CLI never moves backwards. With no ``cli.buildRef`` recorded, as after a plain ``uv tool install``, the CLI's own
+version decides against the release compared with: at that release it is current, and past it no reinstall is
+offered, since that would move it back. The update builds from its pin; install and doctor judge against the newest commit the
 install records name (the clone's HEAD before any install), never the clone's checkout once an install exists. ``uv tool install`` ignores ``uv.lock``, so the install pins the dependencies with ``constraints.txt``.
 """
 
@@ -10,9 +12,11 @@ import os
 import shutil
 import subprocess
 from collections.abc import Iterable, Sequence
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as package_version
 from pathlib import Path
 
-from daily_dev.core import gitops, source_tree
+from daily_dev.core import gitops, releases, source_tree
 from daily_dev.core.result import Action
 from daily_dev.ops.base import StepFailed, Workspace
 
@@ -44,6 +48,39 @@ def built_from(ws: Workspace, clone: Path, config: Path, refs: Sequence[str] = (
     return None
 
 
+def installed_version() -> str | None:
+    """The CLI's own version, or None when its package metadata is missing, such as a run from a source path."""
+    try:
+        return package_version("daily-dev")
+    except PackageNotFoundError:
+        return None
+
+
+def release_at(clone: Path, ref: str, mode: str) -> str | None:
+    """The tag of the trusted release, as last fetched, at the commit ``ref`` names; None for any other commit."""
+    if not gitops.has_commit(clone, ref):
+        return None
+    commit = gitops.head(clone, ref)
+    remote = releases.remote_for(mode)
+    branch = releases.remembered_branch(clone, remote)
+    found = releases.releases(clone, remote, branch) if branch else []
+    return next((r.tag for r in reversed(found) if r.commit == commit), None)
+
+
+def by_version(ws: Workspace, config: Path, tag: str | None) -> int | None:
+    """With no ``cli.buildRef`` recorded, the CLI's own version against the release ``tag``: 0 at it, 1 past it,
+    -1 before it. None when a build ref is recorded, or either version is not a stable release, so the trees
+    decide."""
+    if tag is None or isinstance(_cli(ws, config).get("buildRef"), str):
+        return None
+    own = installed_version()
+    mine, theirs = releases.STABLE.fullmatch(f"v{own}") if own else None, releases.STABLE.fullmatch(tag)
+    if mine is None or theirs is None:
+        return None
+    a, b = tuple(map(int, mine.groups())), tuple(map(int, theirs.groups()))
+    return (a > b) - (a < b)
+
+
 def backwards(clone: Path, ref: str, built: str | None) -> bool:
     """Whether building from ``ref`` would replace a CLI built from a later commit."""
     if built is None or not gitops.has_commit(clone, ref):
@@ -69,12 +106,13 @@ def reference(ws: Workspace, clone: Path) -> str:
     return newest(clone, source_tree.referenced(ws.home)) or "HEAD"
 
 
-def needed(ws: Workspace, clone: Path, config: Path, *, ref: str | None = None) -> bool:
-    """Whether to offer a reinstall from ``ref``, by default the commit ``reference`` names."""
+def needed(ws: Workspace, clone: Path, config: Path, *, ref: str | None = None, tag: str | None = None) -> bool:
+    """Whether to offer a reinstall from ``ref``, by default the commit ``reference`` names; ``tag`` is the release
+    at ``ref``, if any, which a CLI with no recorded build ref may already be."""
     ref = ref or reference(ws, clone)
     tree = build_tree(clone, ref)
     refs = sorted(source_tree.referenced(ws.home))
-    if tree is None or tree == recorded(ws, config):
+    if tree is None or tree == recorded(ws, config) or by_version(ws, config, tag) in (0, 1):
         return False
     return not backwards(clone, ref, built_from(ws, clone, config, refs))
 

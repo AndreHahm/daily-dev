@@ -5,7 +5,7 @@ Usage: scripts/test-dd-setup-blocks.py   (from anywhere; needs bash, jq, and git
 Prints one line per failure and exits non-zero when any check fails.
 
 The daily-dev CLI is the source of truth for setup and update. The manual path keeps
-tested blocks only for Install Target, the settings resolver, hook registration and
+tested blocks only for Install Target, the settings resolver and its project copy, hook registration and
 removal, managed-rule add and reconcile, MCP install and removal, the record of what an
 install put in place, and the update's fetch of the latest release; copying skills,
 initializing the record, the global gitignore line, and saving the install's ref are prose,
@@ -688,6 +688,53 @@ def test_mcp_refuses_a_tracked_resolver(tmp):
             check(not os.path.exists(os.path.join(home, "planted-ran")), f"{doc} {layout}: the MCP block should never run a tracked resolver")
 
 
+EXAMPLE_REFRESH = "the project copy and the example left unchanged"
+
+
+def test_example_refresh(tmp):
+    """Without /dd-config, update's fallback restores the project copy and writes the example only when it changed."""
+    for edition in ("claude", "codex"):
+        doc = f"{edition}/UPDATE.md"
+        home = make_home(tmp)
+        run(f"{edition}/SETUP.md", "~/.daily-dev/repo/config/dd-config", home)
+        root = make_project(home)
+        with open(os.path.join(root, ".git/info/exclude"), "a", encoding="utf-8") as f:
+            f.write("/.daily-dev/\n")
+        target(home, edition, root)
+        out = run(doc, EXAMPLE_REFRESH, home)
+        example = os.path.join(root, ".daily-dev", "config.example.json")
+        env = {"HOME": home, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        r = subprocess.run([os.path.join(root, ".daily-dev/bin/dd-config"), "example"], cwd=root, env=env, capture_output=True, text=True)
+        written = open(example, encoding="utf-8").read() if os.path.isfile(example) else None
+        check("example: written" in out and r.returncode == 0 and written == r.stdout,
+              f"{doc}: the fallback writes the example from the project copy, got {out!r}")
+        before = os.stat(example).st_mtime_ns if written is not None else None
+        out = run(doc, EXAMPLE_REFRESH, home)
+        check("example: unchanged" in out and os.stat(example).st_mtime_ns == before,
+              f"{doc}: an unchanged example is left alone, got {out!r}")
+        check(not os.path.exists(example + ".dd-tmp"), f"{doc}: the fallback leaves no temporary file")
+        check("not ignored" not in out, f"{doc}: every path is ignored here, got {out!r}")
+        with open(os.path.join(root, ".git/info/exclude"), "w", encoding="utf-8") as f:
+            f.write("/.daily-dev/bin/\n")
+        out = run(doc, EXAMPLE_REFRESH, home)
+        check("not ignored: .daily-dev/config.local.json" in out and "not ignored: .daily-dev/bin/" not in out,
+              f"{doc}: the fallback names each path git does not ignore, got {out!r}")
+        user_home = make_home(tmp)
+        run(f"{edition}/SETUP.md", "~/.daily-dev/repo/config/dd-config", user_home)
+        elsewhere = make_project(user_home)
+        target(user_home, edition)
+        user_env = {**env, "HOME": user_home}
+        r = subprocess.run(["bash", "-c", pick(doc, EXAMPLE_REFRESH)], cwd=elsewhere, env=user_env, capture_output=True, text=True)
+        check(r.returncode == 0 and "User scope" in r.stdout and not os.path.exists(os.path.join(elsewhere, ".daily-dev")),
+              f"{doc}: in User scope the fallback writes nothing into the current repository, got {r.returncode} {r.stdout!r}")
+        git = lambda *args: subprocess.run(["git", *args], cwd=root, env=env, check=True, capture_output=True)
+        git("add", "-f", ".daily-dev/bin/dd-config")
+        os.remove(example)
+        r = subprocess.run(["bash", "-c", pick(doc, EXAMPLE_REFRESH)], env=env, capture_output=True, text=True)
+        check(r.returncode != 0 and "tracks a resolver" in r.stderr and not os.path.exists(example),
+              f"{doc}: the fallback refuses a tracked resolver, got {r.returncode} {r.stderr!r}")
+
+
 def test_mcp(tmp):
     """The MCP blocks install what the settings enable, change only what Daily-Dev installed, and keep secrets out."""
     home, src = mcp_home(tmp)
@@ -945,6 +992,7 @@ def main():
         test_resolver(tmp)
         test_installed(tmp)
         test_update_fetch(tmp)
+        test_example_refresh(tmp)
         test_mcp(tmp)
         test_mcp_refuses_a_tracked_resolver(tmp)
         test_blocks_match_cli(tmp)

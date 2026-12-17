@@ -122,3 +122,17 @@ def test_a_clone_past_the_install_says_update_moves_only_to_releases(here, clone
     assert all(
         "1 commit past the install's ref" in f["message"] and "only to a newer release" in f["message"] for f in notes
     )
+    assert all(f["fix"] == "none" for f in notes), "with no newer release, there is no update to run"
+    code, out = doctor()
+    assert code == 0
+
+
+def test_with_a_newer_release_only_the_release_note_points_to_update(here, clone, push, doctor):  # noqa: F811
+    later(push)
+    doctor("--online")
+    git(clone, "merge", "-q", "--ff-only", "origin/main")
+    _, out = doctor()
+    behind = [f for f in out["findings"] if f["id"] == "update.behind"]
+    released = [f for f in out["findings"] if f["id"] == "update.release"]
+    assert len(behind) == 2 and all(f["fix"] == "none" for f in behind), behind
+    assert len(released) == 2 and all(f["fix"] == "update" for f in released), released

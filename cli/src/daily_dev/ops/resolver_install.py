@@ -84,8 +84,19 @@ def init(ws: Workspace, root: Path, *, add_only: bool = False) -> None:
             ws.change(example, "", Action.added if current is None else Action.changed)
     elif not (add_only and current is not None):
         # The project copy appears only when the sync runs, so the example is written after it.
+        # Only then is it known whether the content differs, so an unchanged example is written and reported never.
+        # A dry run, and doctor's drift check, drops the action and so still lists the example as a possible change.
         ws.change(example, "", Action.added if current is None else Action.changed)
-        ws.act(lambda: atomic_write(example, _example(resolver), root=root))
+        planned = ws.changes[-1]
+
+        def write_example() -> None:
+            text = _example(resolver)
+            if example.is_file() and example.read_text(encoding="utf-8") == text:
+                ws.changes[:] = [c for c in ws.changes if c is not planned]
+                return
+            atomic_write(example, text, root=root)
+
+        ws.act(write_example)
 
 
 def ignore_problems(root: Path) -> list[str]:

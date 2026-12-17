@@ -368,6 +368,26 @@ def test_an_update_saves_the_head_in_the_repository_record_only(
     assert set(load(config(home))) == {"repoMode"}, "no User-scope record appears"
 
 
+def test_an_update_that_resyncs_the_project_copy_reports_an_unchanged_example_as_no_change(
+    home, upstream, install, update, push, tmp_path
+):
+    from tests.fixtures import make_repo
+
+    root = make_repo(tmp_path / "project")
+    code, out = install("--edition", "claude", "--scope", "repository", "--root", str(root), "--yes", answers=FULL)
+    assert code == 0, out
+    example = root / ".daily-dev/config.example.json"
+    before = example.read_text(encoding="utf-8")
+    copy = root / ".daily-dev/bin/config.schema.json"
+    copy.write_text(copy.read_text(encoding="utf-8") + "\n", encoding="utf-8")  # the project copy is out of sync
+    push(release, "release")
+    code, out = update("--yes")
+    assert code == 0, out
+    files = {c["file"] for c in out["changes"]}
+    assert str(root / ".daily-dev/bin") in files, "the update resynced the project copy"
+    assert str(example) not in files and example.read_text(encoding="utf-8") == before
+
+
 def test_changed_additions_append_new_sections_and_ask_about_edited_ones(home, upstream, install, update, push):
     installed(install, home)
     instructions = home / ".claude/CLAUDE.md"

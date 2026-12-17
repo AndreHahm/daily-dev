@@ -401,8 +401,12 @@ def _run(opts: Options, p: Plan, saved: state.RunState | None, digest: str, info
     follow = p.follow
     ws0 = Workspace(home, dry_run=True)
     cli = plan.cli_change(repo, pinned.head, self_install.recorded(ws0, config))
+    # A CLI installed from a release without a self-update to record it: its own version decides.
+    by_version = self_install.by_version(ws0, config, pinned.tag) if cli["changed"] else None
+    if by_version == 0:
+        cli["changed"] = False
     built = self_install.built_from(ws0, repo, config, sorted(source_tree.referenced(home)))
-    cli["older"] = cli["changed"] and self_install.backwards(repo, pinned.head, built)
+    cli["older"] = cli["changed"] and (by_version == 1 or self_install.backwards(repo, pinned.head, built))
     rollback = any(p.rolls_back(ctx) for ctx in p.contexts(ws0, {}))
     if rollback and cli["changed"]:
         cli["older"] = True  # a rollback moves the installs only; the CLI stays as it is

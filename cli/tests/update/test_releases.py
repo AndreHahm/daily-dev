@@ -8,7 +8,9 @@ import pytest
 
 from daily_dev.core import validate
 from daily_dev.core.validate import InvalidInput
+from daily_dev.ops import self_install
 from daily_dev.update import apply, state
+from tests.conftest import INSTALLED_VERSION
 from tests.fixtures import git
 from tests.update.conftest import FULL, OFF_MAIN, config, load, off_main, save, snapshot_tree
 
@@ -393,6 +395,89 @@ def test_installs_ahead_of_the_pin_keep_the_cli_and_the_resolver(home, upstream,
     assert [t["status"] for t in out["targets"]] == ["ahead", "ahead"]
     assert " tool install " not in tools.read_text(encoding="utf-8")
     assert "unreleased resolver line" in user.read_text(encoding="utf-8")
+
+
+def _cli_findings(run) -> set[str]:
+    return {f["id"] for f in json.loads(run("doctor", "--json").stdout)["findings"]}
+
+
+def test_a_cli_of_the_pinned_release_with_no_build_ref_is_not_offered_again(
+    home, upstream, install, update, push, clone, monkeypatch
+):
+    installed(install, home)
+    push(_cli("released\n"), "cli")
+    monkeypatch.setattr(self_install, "installed_version", lambda: "0.1.1")
+    _, out = update()
+    assert out["cli"]["changed"] is False, out
+    assert "selfUpdate" not in {q["id"] for q in out.get("questions", [])}
+
+    monkeypatch.setattr(self_install, "installed_version", lambda: "0.1.0")
+    _, out = update()
+    assert out["cli"]["changed"] is True and "selfUpdate" in {q["id"] for q in out.get("questions", [])}, out
+
+
+def test_a_cli_newer_than_the_pinned_release_is_not_offered_a_move_back(
+    home, upstream, install, update, push, clone, monkeypatch
+):
+    installed(install, home)
+    push(_cli("released\n"), "cli")
+    monkeypatch.setattr(self_install, "installed_version", lambda: "0.1.2")
+    _, out = update()
+    assert out["cli"]["older"] is True, out
+    assert "selfUpdate" not in {q["id"] for q in out.get("questions", [])}
+
+
+def test_a_cli_without_package_metadata_falls_back_to_the_trees(
+    home, upstream, install, update, push, clone, monkeypatch
+):
+    installed(install, home)
+    push(_cli("released\n"), "cli")
+
+    def missing(name: str) -> str:
+        raise self_install.PackageNotFoundError(name)
+
+    monkeypatch.setattr(self_install, "package_version", missing)
+    monkeypatch.setattr(self_install, "installed_version", INSTALLED_VERSION)
+    assert self_install.installed_version() is None
+    _, out = update()
+    assert out["cli"]["changed"] is True and "selfUpdate" in {q["id"] for q in out.get("questions", [])}, out
+
+
+def test_a_recorded_build_ref_decides_over_the_cli_version_in_update(
+    home, upstream, install, update, push, clone, monkeypatch
+):
+    first = installed(install, home)["claude"]["ref"]
+    push(_cli("released\n"), "cli")
+    c = load(config(home))
+    c["cli"] = {"buildRef": first}
+    save(config(home), c)
+    monkeypatch.setattr(self_install, "installed_version", lambda: "0.1.1")
+    _, out = update()
+    assert out["cli"]["changed"] is True and "selfUpdate" in {q["id"] for q in out.get("questions", [])}, out
+
+
+def test_doctor_counts_a_cli_of_the_installs_release_as_current_without_a_build_ref(
+    home, upstream, install, update, push, run, clone, monkeypatch
+):
+    first = installed(install, home)["claude"]["ref"]
+    push(_cli("released\n"), "cli")
+    monkeypatch.setattr(self_install, "installed_version", lambda: "0.1.1")
+    code, out = update("--yes")
+    assert code == 0, out
+    assert "buildRef" not in load(config(home)).get("cli", {})
+    assert "cli.outdated" not in _cli_findings(run)
+
+    monkeypatch.setattr(self_install, "installed_version", lambda: "0.1.0")
+    assert "cli.outdated" in _cli_findings(run), "a version before the installs' release"
+
+    monkeypatch.setattr(self_install, "installed_version", lambda: "0.1.2")
+    assert "cli.outdated" not in _cli_findings(run), "a version past the installs' release is no move back"
+
+    monkeypatch.setattr(self_install, "installed_version", lambda: "0.1.1")
+    c = load(config(home))
+    c["cli"] = {"buildRef": first}
+    save(config(home), c)
+    assert "cli.outdated" in _cli_findings(run), "a recorded build ref decides"
 
 
 def test_after_a_self_update_to_the_tag_doctor_and_install_leave_the_cli_alone(
