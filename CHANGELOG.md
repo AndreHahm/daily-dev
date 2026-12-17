@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/AndreHahm/daily-dev/compare/v0.1.6...v0.2.0) (2026-12-17)
+
+
+### Features
+
+* docs sweep, dry-run contract, and release-pinned manual update ([#105](https://github.com/AndreHahm/daily-dev/issues/105)) ([aa6204e](https://github.com/AndreHahm/daily-dev/commit/aa6204efb9282d6c9f9523b4c0a4138ea49dc44f))
+
 ## [0.1.6](https://github.com/AndreHahm/daily-dev/compare/v0.1.5...v0.1.6) (2026-12-17)
 
 
