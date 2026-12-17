@@ -49,7 +49,7 @@ def test_fork_remotes_with_a_recorded_clone_or_source_refuse_before_any_write(
     assert code == 3, out
     message = out["problems"][0]["message"]
     assert f"repoMode is {recorded}" in message and "origin and upstream" in message
-    assert "daily-dev upstream mode fork" in message
+    assert "daily-dev repo mode fork" in message
     assert remotes(clone) == before and load(config(home)) == {"repoMode": recorded}
     assert not (home / ".claude").exists() and not (home / ".agents").exists()
 
@@ -60,7 +60,7 @@ def test_a_recorded_fork_on_plain_remotes_refuses_before_any_write(home, clone, 
     code, out = install(*ARGS, *(["--dry-run"] if dry_run else []), answers=ANSWERS)
     assert code == 3, out
     message = out["problems"][0]["message"]
-    assert "repoMode is fork" in message and "daily-dev upstream mode clone" in message
+    assert "repoMode is fork" in message and "daily-dev repo mode clone" in message
     assert [q for q in out.get("questions", [])] == [], "the mismatch is reported, not asked about"
     assert remotes(clone) == {"origin": str(upstream)} and load(config(home)) == {"repoMode": "fork"}
     assert not (home / ".claude").exists()
@@ -88,7 +88,7 @@ def test_plain_remotes_without_a_record_record_clone_and_ask_nothing(home, clone
     code, out = install("--edition", "claude", "--scope", "user", "--yes", answers=ANSWERS)
     assert code == 0, out
     assert load(config(home))["repoMode"] == "clone"
-    assert any("daily-dev upstream mode source" in n for n in out["notes"]), out["notes"]
+    assert any("daily-dev repo mode source" in n for n in out["notes"]), out["notes"]
     assert remotes(clone) == {"origin": str(upstream)}
 
 

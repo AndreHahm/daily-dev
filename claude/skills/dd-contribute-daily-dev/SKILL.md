@@ -30,10 +30,10 @@ Look for the tool: `command -v daily-dev`, then `"$(uv tool dir --bin)/daily-dev
 
 ### With the CLI
 
-Run `daily-dev upstream --json`. It prints `repoMode`, the clone's remotes with each one's `defaultBranch`, and `warnings`. On exit 3, quote the refusal; when it says the clone does not exist, tell the user to run the Daily-Dev setup first. Stop. When a warning says the remote the mode updates from is missing, or that remote's `defaultBranch` is null, report it and stop, as the manual path below does.
+Run `daily-dev repo --json`. It prints `repoMode`, the clone's remotes with each one's `defaultBranch`, and `warnings`. On exit 3, quote the refusal; when it says the clone does not exist, tell the user to run the Daily-Dev setup first. Stop. When a warning says the remote the mode updates from is missing, or that remote's `defaultBranch` is null, report it and stop, as the manual path below does.
 
 - `"fork"` or `"source"`: go to Step 2. `contribute submit` in Step 9 works out the upstream, its default branch, and the fork's owner itself.
-- `"clone"`: contributions require a fork, which must already exist on GitHub. Use `AskUserQuestion` to offer **Switch to a fork** (Recommended) and **Stop**. To switch, run `daily-dev upstream mode fork --json`. It renames `origin` to `upstream` and adds the user's fork as `origin`.
+- `"clone"`: contributions require a fork, which must already exist on GitHub. Use `AskUserQuestion` to offer **Switch to a fork** (Recommended) and **Stop**. To switch, run `daily-dev repo mode fork --json`. It renames `origin` to `upstream` and adds the user's fork as `origin`.
   - It refuses a clone with local changes or commits on no remote, and a fork git cannot reach: quote the refusal and stop. The user creates a missing fork first.
   - When it exits 4, it asks for the GitHub user who owns the fork. Ask in text, or with `AskUserQuestion` offering the question's `default` (the user `gh` is signed in as) when it has one. Write `{"githubUser": "<user>"}` to a file made with `mktemp "${TMPDIR:-/tmp}/daily-dev-answers.XXXXXX"`, and run it again with `--answers <file>`.
   - Report the remotes before and after and any `warnings`, then go to Step 2.
@@ -77,18 +77,29 @@ The installed skills folder `<skills>` is `<root>/.claude/skills` when the curre
 
 Port session corrections from `<skills>/<name>/` (where edits land first) into `~/.daily-dev/repo/claude/skills/<name>/` (the basis for the contribution), leaving any persistent local customizations in the installed copy untouched.
 
-Detect drifted skills. With the CLI, run `daily-dev contribute status --edition claude --json`: each entry of `installs` names an install and its `skills` that differ from the clone, each with its `installed` and `clone` folders, the files `added`, `changed`, and `removed` in the installed copy, and `clonePending`, the clone copy's uncommitted changes. Without it:
+Detect drifted skills. With the CLI, run `daily-dev contribute status --edition claude --json`: each entry of `installs` names an install and its `skills` that differ from the version the install came from (the source tree at its recorded `ref`, or the clone for a link-mode install), each with its `installed`, `base` (that version), and `clone` folders, the files `added`, `changed`, and `removed` in the installed copy, and `clonePending`, the clone copy's uncommitted changes. Classify the differences between `installed` and `base`, and mirror the corrections into `clone`, which may be newer than `base`. Without it, compare with the skills at the install's recorded `claude.ref`; a link-mode install, or one whose `ref` the clone lacks, is compared with the clone, and then the comparison may include upstream changes:
 
 ```bash
 skills=~/.claude/skills   # or <root>/.claude/skills for a Repository install
+cfg=~/.daily-dev/config.json   # or the Repository install's record, <cfg>
+repo=~/.daily-dev/repo
+ref=$(jq -r 'if .claude.linkSkills == true then "" else .claude.ref // "" end' "$cfg")
+base=$repo/claude/skills
+if [ -n "$ref" ] && git -C "$repo" cat-file -e "$ref^{commit}" 2>/dev/null; then
+  tree=$(mktemp -d "${TMPDIR:-/tmp}/daily-dev-contribute.XXXXXX")
+  git -C "$repo" archive "$ref" claude/skills | tar -x -C "$tree" && base=$tree/claude/skills
+fi
+[ "$base" = "$repo/claude/skills" ] && echo "comparing with the clone; the comparison may include upstream changes"
 for skill in "$skills"/*/; do
   name=$(basename "$skill")
-  repo_dir=~/.daily-dev/repo/claude/skills/"$name"
-  [ -d "$repo_dir" ] || continue
-  diff -rq "$skill" "$repo_dir" >/dev/null 2>&1 && continue
+  [ -L "${skill%/}" ] && continue
+  [ -d "$base/$name" ] || continue
+  diff -rq "$skill" "$base/$name" >/dev/null 2>&1 && continue
   echo "$name"
 done
 ```
+
+Classify against `$base/<name>`, and mirror the corrections into `~/.daily-dev/repo/claude/skills/<name>/`, which may be newer.
 
 For each drifted skill, first check whether the repo copy already has unstaged changes for it (`clonePending`, or without the CLI `git -C ~/.daily-dev/repo status --porcelain claude/skills/<name>/`). If it does, use `AskUserQuestion` to ask the user how to proceed before mirroring — those changes will conflate with mirrored corrections in Step 3 if not resolved.
 
@@ -220,7 +231,7 @@ It exits 4 with one user-only question whose text lists the files and diff stat 
 
 - Cancel: when the user cancels, it exits 0 and changes nothing. Report that, and mark the remaining tasks deleted with `TaskUpdate`.
 - Fork mode: it commits on a new `improve/` branch started from upstream's default branch, pushes it to the fork, opens the PR, and switches back to the start branch. Report `pullRequest` and `branch`.
-- Source mode: it commits on the default branch and pushes when `origin` has nothing new. Report `pushed`. Otherwise it rebases onto `origin`, reports `heldBack: true`, and pushes nothing: run `/dd-update-daily-dev`, then `daily-dev contribute submit --push-only --json`, and report its `pushed`.
+- Source mode: it commits on the default branch and pushes when `origin` has nothing new. Report `pushed`. Otherwise it rebases onto `origin`, reports `heldBack: true`, and pushes nothing: run `daily-dev contribute submit --push-only --json` and report its `pushed`. Either way the installs stay at their recorded ref: the change arrives with the next release, or now through `daily-dev update --to <sha>` with the pushed commit.
 - Exit 2: a usage error, such as a title with a line break or an unknown skill. Fix what it names and run it again.
 - Exit 3: it refused, for example because the branch exists already, the clone has other changes, or the push or PR failed. Quote the problem and follow it: it says whether a commit was made or a branch pushed, and what to run next, such as `--push-only` or the `gh pr create` command it gives.
 
@@ -266,8 +277,6 @@ Pull and rebase before pushing to incorporate any upstream changes:
 git -C ~/.daily-dev/repo pull --rebase origin <base>
 ```
 
-If the rebase pulled in new commits, run `/dd-update-daily-dev` to apply upstream changes (skill updates, migrations, config changes) to the local installation before pushing.
-
 Then push:
 
 ```bash
@@ -278,7 +287,7 @@ Report the pushed commit hash.
 
 ## Step 10: Report Completion
 
-Leave `<cfg>` (Step 2) as it is, with or without the CLI. In source mode the installs stay at their recorded `claude.ref` after the push, and the pushed change reaches them with the next `/dd-update-daily-dev`, which finds the installed copies already current. In fork mode the upstream has not changed until the PR is merged.
+Leave `<cfg>` (Step 2) as it is, with or without the CLI. In source mode the installs stay at their recorded `claude.ref` after the push. The change arrives with the next release, through `/dd-update-daily-dev`, or now through `daily-dev update --to <sha>` with the pushed commit; the update finds the installed copies already current. In fork mode the upstream has not changed until the PR is merged.
 
 Report that the contribution is complete.
 

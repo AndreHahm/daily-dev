@@ -13,10 +13,10 @@ from daily_dev.commands.help import help_command
 from daily_dev.commands.init import init
 from daily_dev.commands.install import install
 from daily_dev.commands.repair import repair
+from daily_dev.commands.repo import repo_app
 from daily_dev.commands.status import status
 from daily_dev.commands.uninstall import uninstall
 from daily_dev.commands.update import update
-from daily_dev.commands.upstream import upstream_app
 from daily_dev.commands.version import cli_version, version
 from daily_dev.core.result import emit, envelope, scrub
 
@@ -110,7 +110,7 @@ app.command("doctor")(doctor)
 app.command("repair")(repair)
 app.command("status")(status)
 app.add_typer(config_app, name="config")
-app.add_typer(upstream_app, name="upstream")
+app.add_typer(repo_app, name="repo")
 app.add_typer(contribute_app, name="contribute")
 app.command("help")(help_command)
 app.command("version")(version)

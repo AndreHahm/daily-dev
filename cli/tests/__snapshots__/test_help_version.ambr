@@ -49,7 +49,7 @@
   │ version     Show the version of daily-dev.                                   │
   │ config      Read and change Daily-Dev settings in their local, team, and     │
   │             user layers.                                                     │
-  │ upstream    Show the repo mode and remotes, switch between clone, fork, and  │
+  │ repo        Show the repo mode and remotes, switch between clone, fork, and  │
   │             source, and sync a fork.                                         │
   │ contribute  List installed-skill changes and submit the clone's skill fixes  │
   │             upstream.                                                        │
@@ -93,7 +93,7 @@
   │ version     Show the version of daily-dev.                                   │
   │ config      Read and change Daily-Dev settings in their local, team, and     │
   │             user layers.                                                     │
-  │ upstream    Show the repo mode and remotes, switch between clone, fork, and  │
+  │ repo        Show the repo mode and remotes, switch between clone, fork, and  │
   │             source, and sync a fork.                                         │
   │ contribute  List installed-skill changes and submit the clone's skill fixes  │
   │             upstream.                                                        │
