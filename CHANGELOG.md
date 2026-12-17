@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/AndreHahm/daily-dev/compare/v0.2.0...v0.2.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* stop doctor and update from flagging current installs and CLIs ([#108](https://github.com/AndreHahm/daily-dev/issues/108)) ([9575ff8](https://github.com/AndreHahm/daily-dev/commit/9575ff8a86cfa9fedf9d2e643cf07ca897dc3963))
+
 ## [0.2.0](https://github.com/AndreHahm/daily-dev/compare/v0.1.6...v0.2.0) (2026-12-17)
 
 
