@@ -11,8 +11,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
+from daily_dev.core.editions import EDITIONS
 from daily_dev.core.files import read_json, write_json
 from daily_dev.core.result import Action, Change
 from daily_dev.core.validate import SKILL_NAME
@@ -47,6 +48,17 @@ class McpServers(Model):
     managed: list[str] | None = None
 
 
+def absolute(value: str) -> str:
+    """``value`` when it is an absolute, normalized path; raise ValueError otherwise."""
+    if not value.startswith("/") or "\0" in value:
+        msg = f"{value!r} is not an absolute path"
+        raise ValueError(msg)
+    if ".." in value.split("/") or os.path.normpath(value) != value:
+        msg = f"{value!r} is not a normalized path"
+        raise ValueError(msg)
+    return value
+
+
 class Section(Model):
     """An instruction section install wrote: the file it is in and its heading."""
 
@@ -56,13 +68,7 @@ class Section(Model):
     @field_validator("file")
     @classmethod
     def _absolute(cls, value: str) -> str:
-        if not value.startswith("/") or "\0" in value:
-            msg = f"{value!r} is not an absolute path"
-            raise ValueError(msg)
-        if ".." in value.split("/") or os.path.normpath(value) != value:
-            msg = f"{value!r} is not a normalized path"
-            raise ValueError(msg)
-        return value
+        return absolute(value)
 
     @field_validator("title")
     @classmethod
@@ -121,6 +127,39 @@ class EditionRecord(Model):
         return value
 
 
+def _instruction_files(edition: str, rec: EditionRecord | None) -> None:
+    """The instruction files a record names must be ones install writes for its edition.
+
+    ``instructions`` is one of the edition's Repository-scope choices, and each ``instructionsFiles`` entry an
+    absolute path to a file of one of those names.
+    """
+    if rec is None:
+        return
+    choices = {value for value, _ in EDITIONS[edition].instruction_choices}
+    if rec.instructions is not None and rec.instructions not in choices:
+        msg = f"{edition}.instructions {rec.instructions!r} is not one of {', '.join(sorted(choices))}"
+        raise ValueError(msg)
+    names = {Path(c).name for c in choices}
+    for path in rec.instructionsFiles or []:
+        absolute(path)
+        if Path(path).name not in names:
+            msg = f"{edition}.instructionsFiles entry {path!r} is not a file named {' or '.join(sorted(names))}"
+            raise ValueError(msg)
+
+
+class Editions(Model):
+    """The edition objects a record file holds, each checked against its edition."""
+
+    claude: EditionRecord | None = None
+    codex: EditionRecord | None = None
+
+    @model_validator(mode="after")
+    def _instructions(self) -> "Editions":
+        for name in EDITIONS:
+            _instruction_files(name, getattr(self, name))
+        return self
+
+
 class Oracle(Model):
     chatgptUrl: str | None = None
     chromeProfile: str | None = None
@@ -131,22 +170,17 @@ class Cli(Model):
     buildRef: str | None = None  # that commit
 
 
-class SharedConfig(Model):
+class SharedConfig(Editions):
     """``~/.daily-dev/config.json``: the shared values and the User-scope install records."""
 
     repoMode: Literal["clone", "fork", "source"] | None = None
     oracle: Oracle | None = None
     cli: Cli | None = None
     settings: dict[str, Any] | None = None
-    claude: EditionRecord | None = None
-    codex: EditionRecord | None = None
 
 
-class ProjectRecord(Model):
+class ProjectRecord(Editions):
     """``~/.daily-dev/projects/<id>.json``: the Repository-scope install records of one repository."""
-
-    claude: EditionRecord | None = None
-    codex: EditionRecord | None = None
 
 
 RecordModel = type[SharedConfig] | type[ProjectRecord]

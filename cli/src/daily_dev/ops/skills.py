@@ -5,7 +5,7 @@ from pathlib import Path
 
 from daily_dev.core import files
 from daily_dev.core.result import Action
-from daily_dev.ops import clone, record
+from daily_dev.ops import clone, installed, record
 from daily_dev.ops.base import Context, _differs, copy_tree
 
 
@@ -80,27 +80,69 @@ def _linker(source: Path, dest: Path):
 
 
 def _ours(ctx: Context, dest: Path) -> bool:
-    """Whether a skill link points into the clone's skills folder."""
-    return Path(os.path.realpath(dest)).is_relative_to(os.path.realpath(ctx.source("skills")))
+    """Whether a skill link points into the clone's skills folder, where install links point."""
+    return Path(os.path.realpath(dest)).is_relative_to(os.path.realpath(ctx.clone / ctx.edition.source / "skills"))
 
 
-def edited(ctx: Context) -> list[str]:
-    """Copied skills that are not exactly the clone's, as ``diff -rq`` finds them; uninstall asks about each."""
+def removal_names(ctx: Context) -> list[str]:
+    """The skills uninstall removes: the ones the record says the install put in place.
+
+    A record without that list, from an older or an interrupted install, falls back to every skill in the clone.
+    """
+    found = installed.recorded(ctx)
+    return list(found.skills) if found is not None else clone.skill_names(ctx.clone, ctx.edition.source)
+
+
+def comparable(ctx: Context, name: str) -> bool:
+    """Whether the source holds skill ``name`` to compare an installed copy with."""
+    source = ctx.source("skills", name)
+    return source.is_dir() and not source.is_symlink()
+
+
+UNCOMPARED = "removeUncompared"  # the one question about the copies uninstall cannot compare
+
+
+def uncompared(ctx: Context, changed: list[str]) -> list[str]:
+    """The skills among ``changed`` that have no source skill to compare with."""
+    return [n for n in changed if not comparable(ctx, n)]
+
+
+def trashed(ctx: Context, name: str, loose: set[str]) -> bool:
+    """Whether the user chose to trash the possibly customized skill ``name``; ``loose`` are the uncompared ones.
+
+    An uncompared skill follows the one grouped answer, unless it is "each", which asks about every skill.
+    """
+    if name in loose:
+        group = ctx.answer(UNCOMPARED)
+        if group != "each":
+            return group == "trash"
+    return ctx.answer(f"removeCustomized.{name}") == "trash"
+
+
+def edited(ctx: Context, names: list[str] | None = None) -> list[str]:
+    """Copied skills that are not exactly the source's, as ``diff -rq`` finds them; uninstall asks about each.
+
+    ``names`` defaults to every skill in the clone. A copy with no source skill to compare with counts too, since
+    it may hold the user's changes.
+    """
     found = []
-    for name in clone.skill_names(ctx.clone, ctx.edition.source):
+    for name in clone.skill_names(ctx.clone, ctx.edition.source) if names is None else names:
         dest = ctx.target.skills / name
-        if dest.is_dir() and not dest.is_symlink() and not files._same_tree(ctx.source("skills", name), dest):
+        copy = dest.is_dir() and not dest.is_symlink()
+        if copy and (not comparable(ctx, name) or not files._same_tree(ctx.source("skills", name), dest)):
             found.append(name)
     return found
 
 
 def remove(ctx: Context, only: list[str] | None = None) -> None:
-    """Move each of the clone's skills (or those in ``only``) to the trash: copies, and links into the clone; other
-    links stay."""
+    """Move each of the install's skills (or those in ``only``) to the trash: copies, and links into the clone;
+    other links stay."""
     ws, folder = ctx.ws, ctx.target.skills
     root = ctx.root_for(folder)
-    changed = set(edited(ctx))
-    for name in clone.skill_names(ctx.clone, ctx.edition.source) if only is None else only:
+    names = removal_names(ctx) if only is None else only
+    found = edited(ctx, names)
+    changed, loose = set(found), set(uncompared(ctx, found))
+    for name in names:
         dest = folder / name
         if dest.is_symlink():
             if not _ours(ctx, dest):
@@ -108,7 +150,7 @@ def remove(ctx: Context, only: list[str] | None = None) -> None:
                 continue
         elif not dest.is_dir():
             continue
-        elif name in changed and ctx.answer(f"removeCustomized.{name}") != "trash":
+        elif name in changed and not trashed(ctx, name, loose):
             ws.warnings.append(f"kept your customized skill: {dest}")
             continue
         ws.remove(dest, root=root)
@@ -117,15 +159,12 @@ def remove(ctx: Context, only: list[str] | None = None) -> None:
 
 def kept(ctx: Context) -> list[str]:
     """The skills uninstall would leave in place: customized copies the user keeps, and links outside the clone."""
-    changed = set(edited(ctx))
+    names = removal_names(ctx)
+    found = edited(ctx, names)
+    changed, loose = set(found), set(uncompared(ctx, found))
     out = []
-    for name in clone.skill_names(ctx.clone, ctx.edition.source):
+    for name in names:
         dest = ctx.target.skills / name
-        if (
-            dest.is_symlink()
-            and not _ours(ctx, dest)
-            or name in changed
-            and ctx.answer(f"removeCustomized.{name}") != "trash"
-        ):
+        if dest.is_symlink() and not _ours(ctx, dest) or name in changed and not trashed(ctx, name, loose):
             out.append(name)
     return out

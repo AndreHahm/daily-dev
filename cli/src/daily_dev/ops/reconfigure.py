@@ -13,7 +13,17 @@ from daily_dev.core import files, gitops, tomlfile
 from daily_dev.core.answers import Answer, Question
 from daily_dev.core.result import Action, Refused
 from daily_dev.core.values import same
-from daily_dev.ops import claude_settings, codex_settings, gitignore, hooks, instructions, presets, record, skills
+from daily_dev.ops import (
+    claude_settings,
+    codex_settings,
+    gitignore,
+    hooks,
+    installed,
+    instructions,
+    presets,
+    record,
+    skills,
+)
 from daily_dev.ops.base import Context
 
 CODEX_OPTIONAL = {"userInput": ("features", "default_mode_request_user_input"), "maxThreads": ("agents", "max_threads")}
@@ -148,6 +158,10 @@ def _instructions(ctx: Context, before: dict[str, Answer]) -> None:
             return
         old = dataclasses.replace(ctx, target=dataclasses.replace(ctx.target, instructions_name=old_name))
         _strip(ctx, [old.target.instructions])
+        # Before the record names the new file, so an interrupted run never lists a section in an unnamed one.
+        edits = installed.without_files(ctx, [old.target.instructions])
+        if edits:
+            ctx.ws.record(ctx.target.record, edits)
         return
     if not ctx.edition.user_instruction_targets:
         return
@@ -159,7 +173,8 @@ def _instructions(ctx: Context, before: dict[str, Answer]) -> None:
     gone = [p for p, _ in instructions.files(was) if p not in keep]
     _strip(ctx, gone)
     listed = instructions.recorded(ctx)
-    ctx.ws.record(ctx.target.record, [ctx.edit(("instructionsFiles",), [p for p in listed if Path(p) not in gone])])
+    edits = [ctx.edit(("instructionsFiles",), [p for p in listed if Path(p) not in gone])]
+    ctx.ws.record(ctx.target.record, [*edits, *installed.without_files(ctx, gone)])
 
 
 def _strip(ctx: Context, paths: list[Path]) -> None:

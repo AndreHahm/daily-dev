@@ -270,7 +270,7 @@ def _plan(
             if conflict := scope.question(ctx, names):
                 found.append(conflict)
                 if ctx.answer("otherScope") == "uninstall":
-                    other = Context(ws, scope.other_installs(ctx)[0], repo, answers, mode)
+                    other = uninstall.at_ref(Context(ws, scope.other_installs(ctx)[0], repo, answers, mode))
                     asked = questions.for_uninstall(other)
                     found += asked
                     if all(q.id in answers for q in asked):
@@ -360,7 +360,7 @@ def _user_copy(ws: Workspace, repo: Path, config: Path, built: str, *, add_only:
 
 def _removal(ctx: Context, repo: Path, answers: dict[str, Answer], mode: str) -> Context:
     """The other scope's install to remove first; refused when skills it keeps would still shadow this one."""
-    other = Context(ctx.ws, scope.other_installs(ctx)[0], repo, answers, mode)
+    other = uninstall.at_ref(Context(ctx.ws, scope.other_installs(ctx)[0], repo, answers, mode))
     left = skills.kept(other) if other.target.scope is Scope.user else []
     if left:
         msg = (
