@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import Path
 
 import pytest
 
@@ -29,6 +30,19 @@ def installed(home, clone, install, machine):  # noqa: F811
 def point_at_upstream(repo):
     """The clone's origin named as a real clone has it, which doctor checks; doctor and repair never fetch."""
     git(repo, "remote", "set-url", "origin", UPSTREAM)
+
+
+def github(repo: Path, tmp_path: Path) -> None:
+    """The clone's origin named as GitHub's, which git reaches as the local bare upstream through ``url.insteadOf``.
+
+    The alias path ends in ``github.com/AndreHahm/daily-dev.git``, so the URL git expands still names upstream.
+    """
+    alias = tmp_path / "github.com" / "AndreHahm" / "daily-dev.git"
+    if not alias.exists():
+        alias.parent.mkdir(parents=True)
+        alias.symlink_to(tmp_path / "upstream.git")
+    git(repo, "config", f"url.{alias}.insteadOf", UPSTREAM)
+    point_at_upstream(repo)
 
 
 @pytest.fixture

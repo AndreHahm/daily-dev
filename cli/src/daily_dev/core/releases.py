@@ -59,6 +59,50 @@ def fetch(clone: Path, remote: str) -> list[str]:
     ]
 
 
+# A default-branch name the remote reports must stay one branch: no pattern, refspec, option, or @{...} syntax.
+BAD_BRANCH = re.compile(r"[*:+\s]|@\{|^-")
+
+
+class NoBranch(gitops.GitError):
+    """The remote's default branch cannot be told, or its name is no plain branch name."""
+
+
+def remembered_branch(clone: Path, remote: str) -> str | None:
+    """The remote's default branch as the last fetch remembered it, without asking the network."""
+    out = gitops.try_git(["symbolic-ref", "--short", f"refs/remotes/{remote}/HEAD"], clone)
+    return out.removeprefix(f"{remote}/") if out and out.startswith(f"{remote}/") else None
+
+
+def valid_branch(clone: Path, name: str) -> bool:
+    """Whether ``name`` is a plain branch name, safe to put into a refspec."""
+    if not name or BAD_BRANCH.search(name):
+        return False
+    return gitops.try_git(["check-ref-format", f"refs/heads/{name}"], clone) is not None
+
+
+def fetch_branch(clone: Path, remote: str) -> tuple[str, list[str]]:
+    """Fetch the remote's default branch, which a tag must be on to count, and its ``v*`` tags into the namespace.
+
+    Returns the branch and a warning for each tag the remote moved. ``--no-tags`` keeps git from following the
+    branch's tags into ``refs/tags``. The branch is remembered as the remote's HEAD, so later runs that never
+    fetch can tell the releases on it. Raises NoBranch when the default branch cannot be told or is no plain
+    branch name, and GitError when a fetch fails.
+    """
+    branch = gitops.default_branch(clone, remote) or remembered_branch(clone, remote)
+    if branch is None:
+        msg = f"cannot tell the default branch of {remote}"
+        raise NoBranch(msg)
+    if not valid_branch(clone, branch):
+        msg = f"{remote} names {branch!r} as its default branch, which is no plain branch name"
+        raise NoBranch(msg)
+    gitops.git(
+        ["fetch", "--quiet", "--no-tags", "--", remote, f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}"], clone
+    )
+    moved = fetch(clone, remote)
+    gitops.try_git(["symbolic-ref", f"refs/remotes/{remote}/HEAD", f"refs/remotes/{remote}/{branch}"], clone)
+    return branch, moved
+
+
 def releases(clone: Path, remote: str, branch: str) -> list[Release]:
     """The releases, oldest first: stable tags whose commit is on ``<remote>/<branch>`` as last fetched."""
     base = f"refs/remotes/{remote}/{branch}"

@@ -49,11 +49,6 @@ class Fetched:
     warnings: list[str]
 
 
-def _remembered_default(clone: Path, remote: str) -> str | None:
-    out = gitops.try_git(["symbolic-ref", "--short", f"refs/remotes/{remote}/HEAD"], clone)
-    return out.removeprefix(f"{remote}/") if out and out.startswith(f"{remote}/") else None
-
-
 def _unreachable(clone: Path, remote: str, error: gitops.GitError, command: str) -> Refused:
     return Refused(
         f"could not fetch from {remote} ({error}); check that {clone} can reach it, then run {command} again"
@@ -66,18 +61,14 @@ def fetch(clone: Path, mode: str, command: str = "update") -> Fetched:
     if gitops.try_git(["remote", "get-url", "--", remote], clone) is None:
         msg = f"{clone} has no remote named {remote}, which repo mode {mode} updates from"
         raise Refused(msg)
-    branch = gitops.default_branch(clone, remote) or _remembered_default(clone, remote)
-    if branch is None:
-        msg = f"cannot tell the default branch of {remote}; check that {clone} can reach it"
-        raise Refused(msg)
     try:
-        gitops.fetch(clone, remote, f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}")
-        warnings = releases.fetch(clone, remote)
+        branch, warnings = releases.fetch_branch(clone, remote)
+    except releases.NoBranch as error:
+        msg = f"{error}; check that {clone} can reach it"
+        raise Refused(msg) from error
     except gitops.GitError as error:
         raise _unreachable(clone, remote, error, command) from error
     tip = gitops.head(clone, f"refs/remotes/{remote}/{branch}")
-    # Remember the default branch, so doctor, which never fetches, can tell the releases on it.
-    gitops.try_git(["symbolic-ref", f"refs/remotes/{remote}/HEAD", f"refs/remotes/{remote}/{branch}"], clone)
     return Fetched(remote, branch, tip, releases.releases(clone, remote, branch), warnings)
 
 

@@ -22,9 +22,10 @@ from typing import Any
 import tomlkit.exceptions
 
 from daily_dev.commands import uninstall
-from daily_dev.core import files, gitops, source_tree, target, tomlfile
+from daily_dev.core import files, gitops, releases, source_tree, target, tomlfile
 from daily_dev.core.answers import Option, Question
 from daily_dev.core.editions import EDITIONS, Edition, Scope
+from daily_dev.core.releases import Release
 from daily_dev.core.resolver import Resolver, ResolverError
 from daily_dev.core.result import Action, Change, Refused
 from daily_dev.core.target import InstallTarget
@@ -86,6 +87,8 @@ class Finding:
     fix: Fix = Fix.none
     install: str | None = None
     changes: list[Change] = field(default_factory=list)
+    # The edition a finding that names no install concerns, such as its peer-review CLI; None when it is shared.
+    edition: str | None = field(default=None, compare=False)
     # How repair fixes it, given the workspace to stage into; set for auto and consent fixes.
     repair: Callable[[Workspace], None] | None = field(default=None, repr=False, compare=False)
     question: Question | None = field(default=None, repr=False, compare=False)
@@ -127,11 +130,42 @@ def _github_slug(url: str | None) -> str | None:
     return found.group("slug").lower() if found else None
 
 
+@dataclass(frozen=True)
+class Standing:
+    """Where an install's commit stands against the trusted releases as last fetched.
+
+    ``commit`` is None when the record names no commit or the clone lacks it; ``release`` is the release at it.
+    """
+
+    commit: str | None
+    release: Release | None
+    newest: Release | None
+    ahead: bool  # past the newest release, which update never moves back
+
+    @property
+    def current(self) -> bool:
+        """At or past the newest release; with no release known, nothing is newer."""
+        if self.newest is None:
+            return True
+        return self.commit is not None and (self.commit == self.newest.commit or self.ahead)
+
+
+def standing(repo: Path, ref: str | None, found: list[Release]) -> Standing:
+    """The standing of the commit ``ref`` names among ``found``, the trusted releases oldest first."""
+    newest = found[-1] if found else None
+    commit = gitops.head(repo, ref) if ref and gitops.has_commit(repo, ref) else None
+    at = [r for r in found if r.commit == commit] if commit else []
+    ahead = bool(commit and newest and commit != newest.commit and gitops.is_ancestor(repo, newest.commit, commit))
+    return Standing(commit, max(at) if at else None, newest, ahead)
+
+
 @dataclass
 class Doctor:
     home: Path
     cwd: Path
     every: bool = False  # --all: every recorded install, not only the active ones
+    online: bool = False  # --online: fetch the release tags first
+    command: str = "doctor"  # the command to name when the fetch fails
     findings: list[Finding] = field(default_factory=list)
     checked: list[InstallTarget] = field(default_factory=list)
 
@@ -154,12 +188,14 @@ class Doctor:
 
     # Running
 
-    def _guarded(self, name: str, check: Callable[..., Any], *args: Any) -> Any:
-        """Run one check; an error it did not expect becomes a finding instead of ending the whole run."""
+    def _guarded(self, name: str, check: Callable[..., Any], *args: Any, install: str | None = None) -> Any:
+        """Run one check; an error it did not expect becomes a finding, of ``install`` when the check is one
+        install's, instead of ending the whole run."""
         try:
             return check(*args)
         except Exception as error:  # noqa: BLE001 - doctor reports every other check even when one breaks
-            self.problem("doctor.error", f"the {name} check failed: {type(error).__name__}: {error}", Fix.user)
+            message = f"the {name} check failed: {type(error).__name__}: {error}"
+            self.problem("doctor.error", message, Fix.user, install)
             return None
 
     def run(self) -> list[Finding]:
@@ -168,6 +204,8 @@ class Doctor:
         mode = found if isinstance(found, str) else "clone"
         installs = self._installs()
         have_clone = bool(self._guarded("clone", self._clone, mode))
+        if have_clone and self.online:
+            self._guarded("release fetch", self._fetch, mode)
         self._guarded("prerequisites", self._prerequisites, {t.edition.name: t.edition for t in installs}.values())
         unreadable = self._guarded("records", self._records)
         self._guarded("update state", self._update_state)
@@ -193,9 +231,10 @@ class Doctor:
         if not installs:
             self.problem("install.none", "Daily-Dev is not installed here; run daily-dev install", Fix.user)
         for t in installs:
-            self._guarded("scope", self._scopes, t)
+            label = uninstall.label(t)
+            self._guarded("scope", self._scopes, t, install=label)
             if have_clone:
-                self._guarded(uninstall.label(t), self._install, t, mode)
+                self._guarded(label, self._install, t, mode, install=label)
         roots = self._repositories(installs)
         for root in roots:
             self._guarded(f"{root}/.daily-dev", self._daily_dev_folder, root)
@@ -269,6 +308,33 @@ class Doctor:
             )
         return True
 
+    def _fetch(self, mode: str) -> None:
+        """Fetch the upstream remote's default branch and its ``v*`` tags into the release namespace; an unreachable
+        remote leaves the releases as last fetched, and a remote that is not upstream's is not fetched from."""
+        remote = releases.remote_for(mode)
+        if any(f.id == "clone.remote" for f in self.findings):
+            self.note(
+                "releases.fetch",
+                f"{remote} is not Daily-Dev's upstream remote (see clone.remote), so its releases were not fetched; "
+                "they are as last fetched",
+                Fix.user,
+            )
+            return
+        try:
+            _, moved = releases.fetch_branch(self.repo, remote)
+        except gitops.GitError as error:
+            lines = [line for line in str(error).splitlines() if line.strip()]
+            reason = lines[0] if lines else type(error).__name__
+            self.note(
+                "releases.fetch",
+                f"could not fetch the releases from {remote} ({reason}); they are as last fetched. Check that "
+                f"{self.repo} can reach it, then run {self.command} --online again",
+                Fix.user,
+            )
+            return
+        for warning in moved:
+            self.note("releases.moved", warning, Fix.none)
+
     def _mode(self, recorded: str | None) -> None:
         problem = remotes.mode_mismatch(self.repo, recorded)
         if problem is not None:
@@ -295,9 +361,11 @@ class Doctor:
             self.problem("prereqs.missing", "git is missing; Daily-Dev and its skills need it", Fix.user)
         peer_off = self._setting("peerReview.mode", "auto") == "off"
         for message in prereqs.missing(editions):
-            if peer_off and any(e.peer and message.startswith(f"{e.peer[0]} is missing") for e in editions):
+            # A peer-review CLI concerns only the edition whose peer it is; every other tool is shared.
+            owner = next((e for e in editions if e.peer and message.startswith(f"{e.peer[0]} is missing")), None)
+            if peer_off and owner is not None:
                 continue
-            self.problem("prereqs.missing", message, Fix.user)
+            self.problem("prereqs.missing", message, Fix.user, edition=owner.name if owner else None)
 
     def _reader(self, root: Path | None) -> Resolver:
         """A resolver that reads every layer of ``root`` and writes nothing: a missing project copy is read
@@ -344,6 +412,7 @@ class Doctor:
                     f"{len(paths)} records claim the {EDITIONS[name].title} install of {root}: {listed}; "
                     "keep the one the install wrote last and remove the others by hand",
                     Fix.user,
+                    edition=name,
                 )
         for t in target.installs(self.home):
             if t.root is not None and not t.root.is_dir():
@@ -509,6 +578,7 @@ class Doctor:
                 label,
             )
         self._behind(probe, label)
+        self._release(probe, mode, label)
         if "sl" in t.edition.settings and plan.recorded(probe, "autoMode") is None:
             self.note(
                 "settings.autoMode",
@@ -591,7 +661,7 @@ class Doctor:
             self.note(
                 "update.behind",
                 f"the clone does not have the install's ref {last[:12]}, so repair puts back nothing for this install; "
-                "daily-dev update brings it to a commit the clone has",
+                "daily-dev update moves it to a release the clone has",
                 Fix.update,
                 label,
             )
@@ -600,11 +670,29 @@ class Doctor:
         if count and count != "0":
             self.note(
                 "update.behind",
-                f"the install is {count} commit{'s' if count != '1' else ''} behind the clone; daily-dev update "
-                "brings it up to date",
+                f"the clone is {count} commit{'s' if count != '1' else ''} past the install's ref; daily-dev update "
+                "moves an install only to a newer release, and a link-mode install to the clone's HEAD",
                 Fix.update,
                 label,
             )
+
+    def _release(self, ctx: Context, mode: str, label: str) -> None:
+        """A trusted release newer than the install's commit, from the tags as last fetched; a link-mode install
+        follows the clone instead, and a ref the clone lacks is the update.behind note's."""
+        ref = plan.recorded_ref(ctx)
+        if missing.linked(ctx) or ref is None or not gitops.has_commit(self.repo, ref):
+            return
+        at = standing(self.repo, ref, missing.trusted(self.repo, mode))
+        if at.current or at.newest is None:
+            return
+        now = at.release.tag if at.release is not None else str(at.commit)[:12]
+        self.note(
+            "update.release",
+            f"{at.newest.tag} is the newest release, and the install is at {now}; daily-dev update moves it to a "
+            "newer release",
+            Fix.update,
+            label,
+        )
 
     def _drift(self, fid: str, what: str, t: InstallTarget | None, step: Callable[[Workspace], None]) -> None:
         """Run ``step`` as a dry run; each change it would make, apart from the record's own, is the finding."""
