@@ -1,5 +1,4 @@
 import json
-import os
 import subprocess
 import sys
 from importlib.metadata import version
@@ -7,6 +6,7 @@ from importlib.metadata import version
 import pytest
 
 from daily_dev.app import _options
+from daily_dev.commands.version import MOVED
 
 VERSION = version("daily-dev")
 
@@ -43,7 +43,7 @@ def test_help_json_describes_the_command(run):
     assert payload["ok"] is True
     assert payload["help"] == {
         "command": "daily-dev version",
-        "summary": "Show the version of daily-dev; --json adds the installs that apply here.",
+        "summary": "Show the version of daily-dev.",
         "arguments": [],
         "options": [
             {
@@ -75,6 +75,7 @@ def test_help_json_lists_the_commands(run):
         "update",
         "doctor",
         "repair",
+        "status",
         "help",
         "version",
         "config",
@@ -103,110 +104,21 @@ def test_version_text(run, args):
     assert result.stdout == f"daily-dev {VERSION}\n"
 
 
-def test_version_json(run, home, tmp_path, monkeypatch):
+def test_version_json_reports_only_the_cli(run, home, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     result = run("version", "--json")
     assert result.exit_code == 0
-    assert json.loads(result.stdout) == {
+    payload = json.loads(result.stdout)
+    assert "installs" not in payload, "the installs moved to status --json"
+    assert payload == {
         "ok": True,
         "changes": [],
         "questions": [],
-        "warnings": [],
+        "warnings": [MOVED],
         "problems": [],
         "cli": {"version": VERSION},
-        "installs": {"claude": None, "codex": None},
-        "clone": {"path": str(home / ".daily-dev" / "repo"), "exists": False, "repoMode": None},
     }
-
-
-def _git_repo(path):
-    path.mkdir()
-    subprocess.run(["git", "init", "-q", str(path)], check=True)
-    return path
-
-
-def test_version_json_names_the_install_that_applies_here(run, home, tmp_path, monkeypatch):
-    dd = home / ".daily-dev"
-    (dd / "projects").mkdir(parents=True)
-    (dd / "repo").mkdir()
-    (dd / "config.json").write_text(
-        json.dumps(
-            {
-                "repoMode": "fork",
-                "claude": {"ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
-                "codex": {"ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
-            }
-        )
-    )
-    repo = _git_repo(tmp_path / "project")
-    (dd / "projects" / "p.json").write_text(json.dumps({"claude": {"root": str(repo)}}))
-    monkeypatch.chdir(repo)
-    payload = json.loads(run("version", "--json").stdout)
-    claude, codex = payload["installs"]["claude"], payload["installs"]["codex"]
-    assert (claude["scope"], claude["root"], claude["skills"]) == (
-        "repository",
-        str(repo),
-        str(repo / ".claude/skills"),
-    )
-    assert (codex["scope"], codex["root"], codex["record"]) == ("user", None, str(dd / "config.json"))
-    assert payload["clone"] == {"path": str(dd / "repo"), "exists": True, "repoMode": "fork"}
-
-    # Outside that repository, the User install applies to both editions.
-    monkeypatch.chdir(tmp_path)
-    payload = json.loads(run("version", "--json").stdout)
-    assert payload["installs"]["claude"]["scope"] == "user"
-
-
-def test_version_json_survives_malformed_records(run, home, tmp_path, monkeypatch):
-    dd = home / ".daily-dev"
-    (dd / "projects").mkdir(parents=True)
-    (dd / "config.json").write_text("{not json")
-    (dd / "projects" / "bad.json").write_text("[1]")
-    monkeypatch.chdir(tmp_path)
-    result = run("version", "--json")
-    assert result.exit_code == 0
-    payload = json.loads(result.stdout)
-    assert payload["installs"] == {"claude": None, "codex": None}
-    assert payload["clone"]["repoMode"] is None
-    assert len(payload["warnings"]) == 2, "each malformed record is named, so skills fall back to the manual lookup"
-
-
-@pytest.mark.parametrize("broken", ["config-dir", "record-dir", "config-unreadable"])
-def test_version_json_survives_unreadable_records(run, home, tmp_path, monkeypatch, broken):
-    dd = home / ".daily-dev"
-    (dd / "projects").mkdir(parents=True)
-    if broken == "config-dir":
-        (dd / "config.json").mkdir()
-    elif broken == "record-dir":
-        (dd / "config.json").write_text(json.dumps({"claude": {"ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}))
-        (dd / "projects" / "p.json").mkdir()
-    else:
-        (dd / "config.json").write_text("{}")
-        (dd / "config.json").chmod(0)
-    monkeypatch.chdir(tmp_path)
-    try:
-        result = run("version", "--json")
-    finally:
-        if (dd / "config.json").is_file():
-            (dd / "config.json").chmod(0o600)
-    assert result.exit_code == 0
-    payload = json.loads(result.stdout)
-    assert payload["ok"] is True
-    assert payload["installs"] == {"claude": None, "codex": None}
-    if broken != "config-unreadable" or os.geteuid() != 0:
-        assert payload["warnings"]
-
-
-def test_version_json_survives_a_deleted_working_folder(run, home, tmp_path, monkeypatch):
-    gone = tmp_path / "gone"
-    gone.mkdir()
-    monkeypatch.chdir(gone)
-    gone.rmdir()
-    result = run("version", "--json")
-    assert result.exit_code == 0
-    payload = json.loads(result.stdout)
-    assert payload["installs"] == {"claude": None, "codex": None}
-    assert any("current folder" in w for w in payload["warnings"])
+    assert "status --json" in MOVED, "a skill from before the change takes its fallback instead of 'not installed'"
 
 
 @pytest.mark.parametrize(

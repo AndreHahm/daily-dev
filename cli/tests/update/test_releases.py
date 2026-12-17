@@ -588,3 +588,44 @@ def test_a_rollback_leaves_the_cli_as_it_is(home, upstream, install, update, pus
     assert any("the CLI itself and the resolver stay" in w for w in out["warnings"])
     assert load(config(home))["cli"]["buildRef"] == newer
     assert len([x for x in tools.read_text(encoding="utf-8").splitlines() if " tool install " in x]) == 1
+
+
+def test_update_fetches_no_tag_into_refs_tags(home, upstream, install, update, push, clone):
+    installed(install, home)
+    push(note("NEWS"), "release")
+    code, out = update("--yes")
+    assert code == 0, out
+    assert out["run"]["tag"] == "v0.1.1"
+    assert git(clone, "tag", "--list", "v0.1.1") == "", (
+        "the branch fetch takes --no-tags; releases live only in the namespace"
+    )
+    assert (
+        git(clone, "for-each-ref", "--format=%(refname)", "refs/daily-dev/tags/v0.1.1") == "refs/daily-dev/tags/v0.1.1"
+    )
+
+
+@pytest.mark.parametrize("name", ["main", "release/1.x", "dev-2"])
+def test_a_plain_default_branch_name_is_valid(name, tmp_path):
+    from daily_dev.core import releases
+
+    assert releases.valid_branch(tmp_path, name)
+
+
+@pytest.mark.parametrize("name", ["*", "main:refs/heads/evil", "+main", "-main", "@{-1}", "a b", "a..b", ""])
+def test_a_default_branch_name_that_is_no_plain_branch_is_refused(name, tmp_path):
+    from daily_dev.core import releases
+
+    assert not releases.valid_branch(tmp_path, name)
+
+
+def test_a_remote_naming_a_pattern_as_its_default_branch_fetches_nothing(
+    home, upstream, install, update, clone, monkeypatch
+):
+    from daily_dev.core import gitops
+
+    installed(install, home)
+    before = git(clone, "for-each-ref", "--format=%(refname)", "refs/remotes")
+    monkeypatch.setattr(gitops, "default_branch", lambda repo, remote: "*")
+    code, out = update("--yes")
+    assert code == 3 and "no plain branch name" in out["problems"][0]["message"], out
+    assert git(clone, "for-each-ref", "--format=%(refname)", "refs/remotes") == before

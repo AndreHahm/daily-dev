@@ -10,6 +10,10 @@ from daily_dev.doctor.checks import PROBLEM, Doctor, Finding, Fix
 from daily_dev.options import Json
 
 All = Annotated[bool, typer.Option("--all", help="Check every recorded install, not only the ones that apply here.")]
+Online = Annotated[
+    bool,
+    typer.Option("--online", help="Fetch the release tags from the upstream remote first, to report a newer release."),
+]
 
 FIX_TEXT = {
     Fix.auto: "repair fixes it",
@@ -43,13 +47,15 @@ def fill(report: Report, findings: list[Finding], doctor: Doctor, *, as_json: bo
         report.exit = Exit.problems
 
 
-def doctor_report(*, every: bool, as_json: bool, home: Path | None = None, cwd: Path | None = None) -> Report:
-    doc = Doctor(home or Path.home(), cwd or Path.cwd(), every=every)
+def doctor_report(
+    *, every: bool, as_json: bool, online: bool = False, home: Path | None = None, cwd: Path | None = None
+) -> Report:
+    doc = Doctor(home or Path.home(), cwd or Path.cwd(), every=every, online=online)
     report = Report()
     fill(report, doc.run(), doc, as_json=as_json)
     return report
 
 
-def doctor(every: All = False, json: Json = False) -> None:
+def doctor(every: All = False, online: Online = False, json: Json = False) -> None:
     """Check Daily-Dev's installs here and report every problem; exit 1 when there is one."""
-    run(lambda: doctor_report(every=every, as_json=json), as_json=json)
+    run(lambda: doctor_report(every=every, as_json=json, online=online), as_json=json)
