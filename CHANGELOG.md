@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/AndreHahm/daily-dev/compare/v0.1.1...v0.1.2) (2026-12-17)
+
+
+### Features
+
+* update moves installs to the latest trusted release ([#95](https://github.com/AndreHahm/daily-dev/issues/95)) ([6ce8f3e](https://github.com/AndreHahm/daily-dev/commit/6ce8f3e28f91e51023f838e362647f26c779d242))
+
 ## [0.1.1](https://github.com/AndreHahm/daily-dev/compare/v0.1.0...v0.1.1) (2026-12-16)
 
 
