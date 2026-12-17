@@ -12,24 +12,45 @@ A run that stops for answers leaves `~/.daily-dev/update-state.json`, so the nex
 
 ## Manual Update
 
-Without the CLI, update in three phases for each install target. Phase 1 fetches the remote, runs the migrations, and builds a changelog for the user to approve. Phase 2 sorts every skill into a category of the audit matrix, so that no installed copy the user changed is overwritten or removed without asking. Phase 3 pulls, applies the matrix, merges customized skills, and refreshes the instruction additions, hooks, resolver, and MCP servers. Migrations above Version 6 need the CLI, so this path runs the migrations up to Version 6 only.
+Without the CLI, update in three phases for each install target. Phase 1 fetches the remote, runs the migrations, and builds a changelog for the user to approve. Phase 2 sorts every skill into a category of the audit matrix, so that no installed copy the user changed is overwritten or removed without asking. Phase 3 extracts the release's files, applies the matrix, merges customized skills, and refreshes the instruction additions, hooks, resolver, and MCP servers. Migrations above Version 6 need the CLI, so this path runs the migrations up to Version 6 only.
 
 ## Phase 1: Analysis
 
 Phase 1 finds the install targets, runs the migrations that bring each one to the current version, and shows the user what the update changes before any skill is touched.
 
-### Step 1: Fetch
+### Step 1: Fetch the Latest Release
 
-Read `~/.daily-dev/config.json` for `repoMode` (top-level: `"clone"`, `"fork"`, or `"source"`).
+Read `~/.daily-dev/config.json` for `repoMode` (top-level: `"clone"`, `"fork"`, or `"source"`). The update reads the releases of the Daily-Dev remote: `upstream` for a fork, `origin` for a clone or a source checkout.
 
-Determine the upstream remote:
-
-- Clone or source: `origin`
-- Fork: `upstream`
+An update moves each install to the latest release: a `vX.Y.Z` tag whose commit is on that remote's default branch. It never moves an install to the branch's newest commit, to a tag off that branch, or back to a release older than the install's `ref`. The block fetches the default branch and the `v*` tags, keeping the tags in `refs/daily-dev/tags/`, the namespace the CLI reads, so the clone's own tags and other remotes' tags never count. It prints the branch, then each release, oldest first, with its commit. For a fork, set `r=upstream` on the first line:
 
 ```bash
-git -C ~/.daily-dev/repo fetch <remote>
+r=origin   # a fork: r=upstream
+repo=~/.daily-dev/repo
+b=$(git -C "$repo" ls-remote --symref -- "$r" HEAD | awk '$1 == "ref:" && $3 == "HEAD" { sub("^refs/heads/", "", $2); print $2; exit }')
+case "$b" in ""|-*|*[*:+[:space:]]*|*@\{*) echo "cannot tell the default branch of $r (got '$b')" >&2; exit 1 ;; esac
+git -C "$repo" check-ref-format "refs/heads/$b" || { echo "$r names '$b' as its default branch, which is no plain branch name" >&2; exit 1; }
+git -C "$repo" fetch --quiet --no-tags -- "$r" "+refs/heads/$b:refs/remotes/$r/$b" || exit 1
+git -C "$repo" fetch --quiet --prune --no-tags -- "$r" '+refs/tags/v*:refs/daily-dev/tags/v*' || exit 1
+git -C "$repo" symbolic-ref "refs/remotes/$r/HEAD" "refs/remotes/$r/$b"
+rels=$(git -C "$repo" for-each-ref --format='%(refname:strip=3)' refs/daily-dev/tags |
+  grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' |
+  while read -r t; do git -C "$repo" merge-base --is-ancestor "refs/daily-dev/tags/$t^{commit}" "refs/remotes/$r/$b" && echo "$t"; done |
+  sort -t. -k1.2,1n -k2,2n -k3,3n)
+[ -n "$rels" ] || { echo "$r/$b has no release yet (a vX.Y.Z tag on it)" >&2; exit 1; }
+echo "branch: $r/$b"
+printf '%s\n' "$rels" | while read -r t; do echo "$t $(git -C "$repo" rev-parse "refs/daily-dev/tags/$t^{commit}")"; done
 ```
+
+When the remote has no release yet, stop: the manual path updates copied skills only to a release. A link-mode install follows the clone instead (Phase 2), so it needs no release.
+
+Choose the one release every install updates to, as `daily-dev update` does, reading each install's `codex.ref` from its record (see Install Targets below):
+
+1. An install's major version is that of its own release, the listed release whose commit is its `ref`, or else that of the nearest listed release before its `ref`, the newest one for which `git -C ~/.daily-dev/repo merge-base --is-ancestor <commit> <ref>` exits 0. An install whose `ref` the clone does not have, or that no release comes before, such as a record from before the releases, has none. A link-mode install does not count.
+2. When no install has a major version, take the last release listed, whatever its major.
+3. Otherwise take the latest release of the oldest install's major. When a release of a higher major exists, take only the next major, the lowest one above it, and its latest release: show that major's `##` sections of `git -C ~/.daily-dev/repo show <its commit>:CHANGELOG.md`, then ask the user whether to cross to it, recommending to stay. Never offer a major beyond that one.
+
+Below, `<tag>` is the chosen release, `<pin>` its commit, and `<remote>/<branch>` the branch.
 
 ### Install Targets
 
@@ -50,7 +71,7 @@ If `codex.configVersion` equals the current version, skip to Step 3.
 Otherwise, read `MIGRATION.md` from the fetched remote:
 
 ```bash
-git -C ~/.daily-dev/repo show <remote>/main:codex/MIGRATION.md
+git -C ~/.daily-dev/repo show <pin>:codex/MIGRATION.md
 ```
 
 For each migration where the version number is greater than `codex.configVersion`, in ascending order:
@@ -70,13 +91,13 @@ Read from `$cfg`:
 - `codex.excludeSkills` (default: `[]`)
 - `codex.ref`
 
-Compare `codex.ref` with the fetched main HEAD:
+Compare `codex.ref` with `<pin>`:
 
-```bash
-git -C ~/.daily-dev/repo rev-parse <remote>/main
-```
+- **The same commit:** the install is up to date. Report it and move on to the next install target, or stop after the last one.
+- **`<pin>` comes before it** (`git -C ~/.daily-dev/repo merge-base --is-ancestor <pin> <ref>` exits 0): the install is ahead of the latest release, for example after a source-mode submit, and an update never moves it back. Report that it stays where it is until a newer release exists, and move on.
+- **Otherwise** the install updates to `<pin>`. A `ref` the clone does not have counts as behind; Phase 2 then treats every installed skill as a collision.
 
-If they match, report that this install is already up to date and move on to the next install target, or stop after the last one.
+A link-mode install (`codex.linkSkills` is `true`) follows the clone, not the releases: compare `codex.ref` with `<remote>/<branch>` instead, and update it when they differ.
 
 ### Step 4: Build Changelog
 
@@ -86,10 +107,10 @@ Use local git commands to detect changes since `codex.ref`. The angle-bracket `<
 
 ```bash
 # Changed skill files
-git -C ~/.daily-dev/repo diff --name-status <ref>..<remote>/main -- codex/skills/
+git -C ~/.daily-dev/repo diff --name-status <ref>..<pin> -- codex/skills/
 
 # Commit history for context
-git -C ~/.daily-dev/repo log --oneline <ref>..<remote>/main -- codex/skills/
+git -C ~/.daily-dev/repo log --oneline <ref>..<pin> -- codex/skills/
 ```
 
 From the `--name-status` output, each entry has a status (`A` added, `D` deleted, `M` modified, `R` renamed with old path). Group by skill name (extract from `codex/skills/<name>/...`).
@@ -101,7 +122,7 @@ For each modified or renamed skill, read both versions of the SKILL.md:
 git -C ~/.daily-dev/repo show <ref>:codex/skills/<name>/SKILL.md
 
 # New version
-git -C ~/.daily-dev/repo show <remote>/main:codex/skills/<name>/SKILL.md
+git -C ~/.daily-dev/repo show <pin>:codex/skills/<name>/SKILL.md
 ```
 
 Read both versions and write a concise, plain-language summary of what changed. Focus on what the change means for the user: new capabilities, changed behavior, renamed commands, removed features. Flag anything that could be a breaking change (renamed skills that other skills reference, removed steps, changed interfaces, peer-review behavior changes).
@@ -111,7 +132,7 @@ For added skills, read their new SKILL.md and summarize what they do.
 Also check for changes to `codex/ADDITIONS.md`:
 
 ```bash
-git -C ~/.daily-dev/repo diff --name-status <ref>..<remote>/main -- codex/ADDITIONS.md
+git -C ~/.daily-dev/repo diff --name-status <ref>..<pin> -- codex/ADDITIONS.md
 ```
 
 If modified, read both versions and summarize what changed: new sections added, existing sections updated, or sections removed.
@@ -149,7 +170,7 @@ Then ask the user whether to proceed with the update. If the user declines, stop
 
 Phase 2 decides what happens to each skill before anything is written. It compares three trees, the old upstream at `codex.ref`, the new upstream, and the installed copies, so that the categories below rest on what actually differs rather than on the changelog. Categories that cannot lose a change the user made are handled without asking; the others are questions for the user.
 
-**Link mode:** if `codex.linkSkills` is `true`, the installed skills are links into `~/.daily-dev/repo`, so the pull in Phase 3 Step 1 updates them and there are no installed copies to compare or merge. Skip Phase 2 and Phase 3 Steps 2 and 3. Before the pull, check `git -C ~/.daily-dev/repo status --short`: local edits are the maintainer's work in progress, so ask whether to commit or stash them first. After the pull, link every new skill folder (`ln -sfn ~/.daily-dev/repo/codex/skills/<name> "$skills/<name>"`, minus `codex.excludeSkills`). When that name is already taken in `$skills/` by a folder or by a link that points outside `~/.daily-dev/repo/codex/skills/`, leave it in place and report it instead of replacing it. Then remove the links in `$skills/` that point into `~/.daily-dev/repo/codex/skills/` (check with `readlink`) and whose target no longer exists or whose name is now in `codex.excludeSkills`. Never remove a real folder or a link that points elsewhere; both are the user's own. Then continue with Phase 3 Step 4.
+**Link mode:** if `codex.linkSkills` is `true`, the installed skills are links into `~/.daily-dev/repo`, so the fast-forward in Phase 3 Step 1 updates them and there are no installed copies to compare or merge. Skip Phase 2 and Phase 3 Steps 2 and 3. Before the fast-forward, check `git -C ~/.daily-dev/repo status --short`: local edits are the maintainer's work in progress, so ask whether to commit or stash them first. After it, link every new skill folder (`ln -sfn ~/.daily-dev/repo/codex/skills/<name> "$skills/<name>"`, minus `codex.excludeSkills`). When that name is already taken in `$skills/` by a folder or by a link that points outside `~/.daily-dev/repo/codex/skills/`, leave it in place and report it instead of replacing it. Then remove the links in `$skills/` that point into `~/.daily-dev/repo/codex/skills/` (check with `readlink`) and whose target no longer exists or whose name is now in `codex.excludeSkills`. Never remove a real folder or a link that points elsewhere; both are the user's own. Then continue with Phase 3 Step 4.
 
 ### Step 1: Build the Audit Matrix
 
@@ -159,7 +180,7 @@ Materialize the old upstream skill tree once:
 
 ```bash
 rm -rf "$HOME/.daily-dev/update-tmp" && mkdir -p "$HOME/.daily-dev/update-tmp/new"
-git -C ~/.daily-dev/repo archive <remote>/main -- codex/skills/ | tar -x -C "$HOME/.daily-dev/update-tmp/new"
+git -C ~/.daily-dev/repo archive <pin> -- codex/skills/ | tar -x -C "$HOME/.daily-dev/update-tmp/new"
 git -C ~/.daily-dev/repo archive <ref> -- codex/skills/ 2>/dev/null | tar -x -C "$HOME/.daily-dev/update-tmp"
 mkdir -p "$HOME/.daily-dev/update-tmp/codex/skills"
 ```
@@ -176,7 +197,7 @@ Enumerate the union of skill names from three sources, deduplicated:
 # Old upstream
 git -C ~/.daily-dev/repo ls-tree -d --name-only <ref> -- codex/skills/ | xargs -n1 basename
 # New upstream
-git -C ~/.daily-dev/repo ls-tree -d --name-only <remote>/main -- codex/skills/ | xargs -n1 basename
+git -C ~/.daily-dev/repo ls-tree -d --name-only <pin> -- codex/skills/ | xargs -n1 basename
 # Installed
 . ~/.daily-dev/target-codex.sh || exit 1
 ls -1 "$skills" 2>/dev/null
@@ -187,7 +208,7 @@ ls -1 "$skills" 2>/dev/null
 **Detect skill renames** before flag computation. A skill rename is signaled when `git diff --name-status -M` reports an `R` status on a `SKILL.md` between two skill directories:
 
 ```bash
-git -C ~/.daily-dev/repo diff --name-status -M <ref>..<remote>/main -- codex/skills/ |
+git -C ~/.daily-dev/repo diff --name-status -M <ref>..<pin> -- codex/skills/ |
   awk -F'\t' '/^R/ && $2 ~ "^codex/skills/[^/]+/SKILL\\.md$" && $3 ~ "^codex/skills/[^/]+/SKILL\\.md$" {
     old=$2; new=$3
     sub("codex/skills/", "", old); sub("/SKILL.md", "", old)
@@ -210,7 +231,7 @@ For each remaining `<name>` (i.e., names not paired in the rename map), compute 
 | Flag | How |
 |---|---|
 | `old_exists` | `git -C ~/.daily-dev/repo cat-file -e <ref>:codex/skills/<name>/SKILL.md 2>/dev/null` (exit 0 means exists) |
-| `new_exists` | `git -C ~/.daily-dev/repo cat-file -e <remote>/main:codex/skills/<name>/SKILL.md 2>/dev/null` (exit 0 means exists) |
+| `new_exists` | `git -C ~/.daily-dev/repo cat-file -e <pin>:codex/skills/<name>/SKILL.md 2>/dev/null` (exit 0 means exists) |
 | `installed_exists` | `test -d "$skills/<name>"` |
 | `clean` | only when `old_exists` and `installed_exists` are both true: `git diff --no-index --quiet -- "$HOME/.daily-dev/update-tmp/codex/skills/<name>" "$skills/<name>"` (exit 0 → clean, exit 1 → customized) |
 
@@ -230,7 +251,7 @@ Combine the flags into one of these categories:
 | ✓ | ✓ | ✗ | — | **User-uninstalled** |
 | ✓ | ✗ | ✗ | — | **Already gone** |
 
-When `old_exists` and `new_exists` are both true and the upstream content is identical between `<ref>` and `<remote>/main` for that skill, mark the entry as **No-op** regardless of the `clean` flag — the skill didn't actually change upstream.
+When `old_exists` and `new_exists` are both true and the upstream content is identical between `<ref>` and `<pin>` for that skill, mark the entry as **No-op** regardless of the `clean` flag — the skill didn't actually change upstream.
 
 When `new_exists` and `installed_exists` are both true and the installed copy already equals the new upstream (`git diff --no-index --quiet -- "$HOME/.daily-dev/update-tmp/new/codex/skills/<name>" "$skills/<name>"` exits 0), mark the entry as **Already current**, before the other categories. This happens when a teammate committed the update to a repository whose install is tracked, and it needs no action.
 
@@ -311,12 +332,18 @@ cp -R "$skills/<old-name>/" "$saved"
 
 Phase 3 carries out what Phase 2 decided, then refreshes everything else the install holds. The state is saved last, so an install whose update did not finish is compared against its old head next time.
 
-### Step 1: Pull
+### Step 1: Extract the Release
 
-Pull the latest changes into the local repo:
+An install reads everything it gets from the release's files, never from the clone's checkout, which the update leaves where it is. Extract `<pin>` once into the source-tree cache the CLI shares, `~/.daily-dev/trees/<pin>/`; a folder that exists there is complete and is reused:
 
-- Clone or source: `git -C ~/.daily-dev/repo pull origin main`
-- Fork: `git -C ~/.daily-dev/repo pull upstream main`, then `git -C ~/.daily-dev/repo push origin main`
+```bash
+pin=<pin>; trees=~/.daily-dev/trees
+[ -d "$trees/$pin" ] || { mkdir -p "$trees" && tmp=$(mktemp -d "$trees/.$pin.XXXXXX") && git -C ~/.daily-dev/repo archive "$pin" | tar -x -C "$tmp" && mv "$tmp" "$trees/$pin"; }
+```
+
+From here on, wherever this guide, or a SETUP.md block it runs, reads Daily-Dev's files under `~/.daily-dev/repo/codex/` or `~/.daily-dev/repo/config/`, read them under `~/.daily-dev/trees/<pin>/codex/` and `~/.daily-dev/trees/<pin>/config/` instead: replace that path in the block before running it.
+
+**Link mode:** the links point into the clone, so a link-mode install moves the clone's branch instead. When `git -C ~/.daily-dev/repo symbolic-ref --short HEAD` names `<branch>`, run `git -C ~/.daily-dev/repo merge --ff-only <remote>/<branch>`. When it names another branch, or the merge cannot fast-forward because the clone diverged, report it and leave that install as it is. Link-mode installs read their files from the clone.
 
 ### Step 2: Apply Matrix Actions
 
@@ -326,19 +353,19 @@ For each skill in the audit matrix that is not excluded, execute the action dete
 
 | Category | Action |
 |---|---|
-| Modified, clean | `rm -rf "$skills/<name>"` then `cp -R ~/.daily-dev/repo/codex/skills/<name> "$skills/<name>"` |
-| Modified, customized + Merge | `rm -rf "$skills/<name>"` then `cp -R ~/.daily-dev/repo/codex/skills/<name> "$skills/<name>"` (Step 3 then re-applies the saved customizations) |
+| Modified, clean | `rm -rf "$skills/<name>"` then `cp -R ~/.daily-dev/trees/<pin>/codex/skills/<name> "$skills/<name>"` |
+| Modified, customized + Merge | `rm -rf "$skills/<name>"` then `cp -R ~/.daily-dev/trees/<pin>/codex/skills/<name> "$skills/<name>"` (Step 3 then re-applies the saved customizations) |
 | Modified, customized + Overwrite | same as Modified, clean |
 | Modified, customized + Skip | no action |
 | Removed upstream, clean | `rm -rf "$skills/<name>"`, warn the user |
 | Removed upstream, customized + Remove | `rm -rf "$skills/<name>"` |
 | Removed upstream, customized + Keep | no action |
-| Collision + Overwrite | `rm -rf "$skills/<name>"` then `cp -R ~/.daily-dev/repo/codex/skills/<name> "$skills/<name>"` |
+| Collision + Overwrite | `rm -rf "$skills/<name>"` then `cp -R ~/.daily-dev/trees/<pin>/codex/skills/<name> "$skills/<name>"` |
 | Collision + Keep | no action |
-| Renamed, clean | `rm -rf "$skills/<old-name>"` then `cp -R ~/.daily-dev/repo/codex/skills/<new-name> "$skills/<new-name>"` |
-| Renamed, customized + Migrate | `rm -rf "$skills/<old-name>"` then `cp -R ~/.daily-dev/repo/codex/skills/<new-name> "$skills/<new-name>"` (Step 3 then re-applies the saved customizations to the new path) |
+| Renamed, clean | `rm -rf "$skills/<old-name>"` then `cp -R ~/.daily-dev/trees/<pin>/codex/skills/<new-name> "$skills/<new-name>"` |
+| Renamed, customized + Migrate | `rm -rf "$skills/<old-name>"` then `cp -R ~/.daily-dev/trees/<pin>/codex/skills/<new-name> "$skills/<new-name>"` (Step 3 then re-applies the saved customizations to the new path) |
 | Renamed, customized + Skip | no action |
-| New upstream | `cp -R ~/.daily-dev/repo/codex/skills/<name> "$skills/<name>"` |
+| New upstream | `cp -R ~/.daily-dev/trees/<pin>/codex/skills/<name> "$skills/<name>"` |
 | Already current, User-local, User-managed link, User-uninstalled, Already gone, No-op | no action |
 
 ### Step 3: Merge Customized Skills
@@ -362,7 +389,7 @@ For each skill where the user chose **Merge** (Modified-customized) or **Migrate
 
 If `codex/ADDITIONS.md` changed since `codex.ref` (detected in Phase 1 Step 4):
 
-1. Read `codex/ADDITIONS.md` from `~/.daily-dev/repo/`.
+1. Read `codex/ADDITIONS.md` from `~/.daily-dev/trees/<pin>/`.
 2. Determine which targets to sync. For a Repository install, the target is `$instr`, the one file `codex.instructions` names. For the User install, setup writes ADDITIONS to two locations and either may be present:
    - **User-global:** `~/.codex/AGENTS.md` (or the configured Codex global instruction file, if the user overrode the default).
    - **Project-local:** the repository root `AGENTS.md` of the project the user is working in.
@@ -412,7 +439,7 @@ Include the MCP servers added and removed in the final summary.
 
 ### Step 7: Save State
 
-Write the new HEAD to `codex.ref` in this install's record `$cfg`, which the target file `~/.daily-dev/target-codex.sh` names: `~/.daily-dev/config.json` for the User install, `~/.daily-dev/projects/<id>.json` for a Repository install. The value is the full commit hash that `git -C ~/.daily-dev/repo rev-parse HEAD` prints after the pull in Step 1. Remove `codex.lastUpdateHead` if the record still has it, and remove `codex.installed`, which lists what the install held at its old commit; the daily-dev CLI records it again on its next update that moves the install to a newer commit. Change only these keys and keep every other value, for example:
+Write the full commit hash of `<pin>` to `codex.ref` in this install's record `$cfg`, which the target file `~/.daily-dev/target-codex.sh` names: `~/.daily-dev/config.json` for the User install, `~/.daily-dev/projects/<id>.json` for a Repository install. For a link-mode install, write the clone's HEAD after the fast-forward, `git -C ~/.daily-dev/repo rev-parse HEAD`, instead. An install that stayed ahead of the release keeps its `ref`. Remove `codex.lastUpdateHead` if the record still has it. Then run the [Record What Was Installed](SETUP.md#record-what-was-installed) block from SETUP.md Step 6 again, with the paths of Step 1, so that `codex.installed` lists what the install holds now. Change only these keys and keep every other value, for example:
 
 ```json
 {
@@ -429,4 +456,4 @@ If Phase 2 added new exclusions, merge them into `codex.excludeSkills` via `appl
 
 In Repository scope, changes to tracked files (`.codex/config.toml`, `.codex/hooks.json`, a tracked `AGENTS.md`, and the skills and scripts when `codex.skillsTracked` is `true`) show up in that repository: leave them uncommitted and tell the user to commit them.
 
-If another install target is left, go back to Phase 1 Step 2 for it. The pull in Phase 3 Step 1 has already run, so on later targets it changes nothing. Report a summary of updated, skipped, removed, and merged skills for each install target. After the last target, remove `~/.daily-dev/target-codex.sh`.
+If another install target is left, go back to Phase 1 Step 2 for it. The release that Phase 3 Step 1 extracted serves the later targets too. Report a summary of updated, skipped, removed, and merged skills for each install target. After the last target, remove `~/.daily-dev/target-codex.sh`.

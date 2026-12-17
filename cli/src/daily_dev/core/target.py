@@ -9,7 +9,7 @@ from typing import Any
 from daily_dev.core import gitops
 from daily_dev.core.editions import EDITIONS, REPOSITORY_HOOK_TAIL, Edition, Scope
 from daily_dev.core.files import read_json
-from daily_dev.core.records import completed_ref
+from daily_dev.core.records import completed_ref, unmigrated
 from daily_dev.core.result import Refused
 
 
@@ -157,7 +157,8 @@ def resolve(edition: Edition, scope: Scope, root: Path | None = None, *, home: P
 def installs(home: Path | None = None, *, partial: bool = False) -> list[InstallTarget]:
     """Every install from the records, without asking git: the User installs first, then each repository's.
 
-    A User install counts once it is complete (it records its ``ref``); with ``partial``, so does one an
+    A User install counts once it is complete (it records its ``ref``), or when an earlier daily-dev wrote its
+    record (see ``records.unmigrated``), which then needs ``daily-dev update``; with ``partial``, so does one an
     interrupted install left behind, which uninstall still removes.
     """
     home = home or Path.home()
@@ -166,7 +167,8 @@ def installs(home: Path | None = None, *, partial: bool = False) -> list[Install
     shared = _safe_read(config)
     for edition in EDITIONS.values():
         obj = shared.get(edition.name)
-        if isinstance(obj, dict) and (completed_ref(obj) or (partial and obj)):
+        done = isinstance(obj, dict) and (completed_ref(obj) or (partial and obj))
+        if done or unmigrated(shared, edition.name):  # an old record may have its keys at the top level only
             found.append(InstallTarget(edition, Scope.user, home, config))
     for path in sorted((daily_dev_home(home) / "projects").glob("*.json")):
         raw = _safe_read(path)
@@ -211,8 +213,8 @@ def scope_conflicts(edition: Edition, scope: Scope, skill_names: set[str], *, ho
     """Installs in the other scope; one edition has one scope, since a User skill shadows a project skill."""
     home = home or Path.home()
     if scope is Scope.repository:
-        shared = _safe_read(daily_dev_home(home) / "config.json").get(edition.name)
-        if completed_ref(shared):
+        shared = _safe_read(daily_dev_home(home) / "config.json")
+        if completed_ref(shared.get(edition.name)) or unmigrated(shared, edition.name):
             return [f"a User-scope {edition.title} install is recorded in ~/.daily-dev/config.json"]
         folder = home / edition.skills
         found = sorted(n for n in skill_names if (folder / n).is_dir())

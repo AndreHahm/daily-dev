@@ -95,15 +95,22 @@ def _base(t: InstallTarget, repo: Path, home: Path, report: Report) -> tuple[Pat
     warning, since its newer upstream changes then show as the user's."""
     caveat = "so contribute status compares it with the clone, and the comparison may include upstream changes"
     try:
-        rec = (files.read_json(t.record) or {}).get(t.edition.name)
+        raw = files.read_json(t.record) or {}
     except ValueError as error:
         report.warn(f"the {label(t)} install's record {t.record} does not parse ({error}), {caveat}; fix that file")
         return repo, None
+    rec = raw.get(t.edition.name)
     if isinstance(rec, dict) and rec.get("linkSkills") is True:
         return repo, None
     ref = records.completed_ref(rec)
     if ref is not None and records.COMMIT.fullmatch(ref) and gitops.has_commit(repo, ref):
         return source_tree.extract(repo, ref, home), ref
+    if ref is None and records.unmigrated(raw, t.edition.name):
+        report.warn(
+            f"the {label(t)} install records its commit as lastUpdateHead, the key an earlier daily-dev wrote, "
+            f"{caveat}; daily-dev update migrates the record"
+        )
+        return repo, None
     shown = "no commit" if ref is None else f"{ref[:12]}, which is not a commit {repo} has"
     report.warn(f"the {label(t)} install records {shown}, {caveat}; daily-dev update records a release")
     return repo, None

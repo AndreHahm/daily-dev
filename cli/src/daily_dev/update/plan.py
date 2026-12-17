@@ -14,7 +14,7 @@ from typing import Any
 
 from daily_dev.core import gitops, records, target
 from daily_dev.core.answers import Option, Question
-from daily_dev.core.editions import EDITIONS, Edition, Scope
+from daily_dev.core.editions import EDITIONS
 from daily_dev.core.files import read_json
 from daily_dev.core.releases import Release
 from daily_dev.core.target import InstallTarget
@@ -49,13 +49,6 @@ def _read(path: Path) -> dict[str, Any]:
         return {}
 
 
-def _legacy(home: Path, edition: Edition) -> bool:
-    """An install from before the edition's keys moved into its object, recorded only at the top level."""
-    raw = _read(target.daily_dev_home(home) / "config.json")
-    nested = records.completed_ref(raw.get(edition.name)) is not None
-    return edition.legacy_top_level and not nested and records.completed_ref(raw) is not None
-
-
 @dataclass
 class Targets:
     live: list[InstallTarget] = field(default_factory=list)
@@ -64,23 +57,20 @@ class Targets:
 
 
 def targets(home: Path) -> Targets:
-    """The User installs first, then each repository's; an interrupted install is left for install to finish."""
+    """The User installs first, then each repository's; an interrupted install is left for install to finish.
+
+    Discovery counts a record an earlier daily-dev wrote, even one with its keys only at the top level, which the
+    migrations then convert.
+    """
     found = target.installs(home)
-    users = {t.edition.name for t in found if t.scope is Scope.user}
-    config = target.daily_dev_home(home) / "config.json"
-    legacy = [
-        InstallTarget(e, Scope.user, home, config)
-        for e in EDITIONS.values()
-        if e.name not in users and _legacy(home, e)
-    ]
     out = Targets()
     complete = {_key(t) for t in found}
     for t in target.installs(home, partial=True):
-        if _key(t) not in complete and not any(_key(t) == _key(x) for x in legacy):
+        if _key(t) not in complete:
             out.warnings.append(
                 f"the {t.edition.title} User install did not finish; run daily-dev install to finish it, then update"
             )
-    for t in [*legacy, *found]:
+    for t in found:
         (out.live if t.root is None or t.root.is_dir() else out.gone).append(t)
     return out
 
@@ -96,11 +86,15 @@ def recorded(ctx: Context, key: str) -> Any:
 
 
 def recorded_ref(ctx: Context) -> str | None:
-    """The commit the install is at, from a migrated record or one the migrations have not reached yet."""
+    """The commit the install is at, from a migrated record or one the migrations have not reached yet.
+
+    Update alone reads ``lastUpdateHead``, the key an earlier daily-dev wrote, since only it migrates the record;
+    every other command reads ``ref`` (``missing.recorded_ref``).
+    """
     raw = ctx.ws.read_json(ctx.target.record) or {}
-    found = records.completed_ref(raw.get(ctx.edition.name))
+    found = records.legacy_ref(raw.get(ctx.edition.name))
     if found is None and ctx.edition.legacy_top_level and ctx.target.record == ctx.shared_config:
-        found = records.completed_ref(raw)
+        found = records.legacy_ref(raw)
     return found
 
 

@@ -1,9 +1,11 @@
 """Install records name the commit an install is at (``ref``) and what it installed, in every way they are written.
 
 The release version is derived from ``ref`` and the release tags. A record from before, which names its commit
-``lastUpdateHead``, is still found by every command and is migrated by the next update.
+``lastUpdateHead``, is migrated by the next update. Every other command still finds it, reads no commit from it,
+and points to update.
 """
 
+import json
 import shutil
 import tarfile
 from pathlib import Path
@@ -192,6 +194,54 @@ def test_discovery_sees_records_with_either_key(home, run):
         assert target.active(edition, home, home=home) is not None
         assert target.scope_conflicts(edition, Scope.repository, set(), home=home)
     assert plan.targets(home).warnings == []
+
+
+def test_other_commands_point_a_record_not_migrated_yet_to_update(home, install, run, clone):
+    installed(install, home)
+    to_legacy(config(home), "codex")
+    before = config(home).read_bytes()
+    code, out = install("--edition", "codex", "--scope", "user", "--yes", answers=FULL)
+    assert code != 0 and "lastUpdateHead" in out["problems"][0]["message"], out
+    assert "daily-dev update" in out["problems"][0]["message"]
+    assert config(home).read_bytes() == before, "install never takes the fresh path over it"
+    result = run("repair", "--json", "--yes")
+    assert config(home).read_bytes() == before, result.stdout
+    result = run("contribute", "status", "--edition", "codex", "--json")
+    warnings = json.loads(result.stdout)["warnings"]
+    assert any("lastUpdateHead" in w and "daily-dev update" in w for w in warnings), result.stdout
+
+
+def test_other_commands_point_a_top_level_claude_record_to_update(home, install, run, clone):
+    installed(install, home)
+    data = load(config(home))
+    claude = data.pop("claude")
+    data.update(lastUpdateHead=claude["ref"], excludeSkills=[], configVersion=2)
+    save(config(home), data)
+    before = config(home).read_bytes()
+    assert [(t.edition.name, t.scope) for t in target.installs(home)] == [("claude", Scope.user), ("codex", Scope.user)]
+    code, out = install("--edition", "claude", "--scope", "user", "--yes", answers=FULL)
+    assert code != 0 and "lastUpdateHead" in out["problems"][0]["message"], out
+    assert config(home).read_bytes() == before
+    result = run("contribute", "status", "--edition", "claude", "--json")
+    warnings = json.loads(result.stdout)["warnings"]
+    assert any("lastUpdateHead" in w and "daily-dev update" in w for w in warnings), result.stdout
+    assert plan.targets(home).warnings == []
+    result = run("update", "--yes", "--json")
+    assert result.exit_code == 0, result.stdout
+    rec = load(config(home))
+    assert "lastUpdateHead" not in rec and rec["claude"]["ref"] == git(clone, "rev-parse", "HEAD")
+
+
+def test_uninstall_of_a_top_level_claude_record_removes_its_keys(home, install, run, clone):
+    installed(install, home)
+    data = load(config(home))
+    claude = data.pop("claude")
+    data.update(lastUpdateHead=claude["ref"], excludeSkills=[], configVersion=2)
+    save(config(home), data)
+    result = run("uninstall", "--edition", "claude", "--scope", "user", "--yes", "--json")
+    assert result.exit_code == 0, result.stdout
+    assert sorted(load(config(home))) == ["codex", "repoMode"]
+    assert [t.edition.name for t in target.installs(home)] == ["codex"]
 
 
 def test_a_skill_link_of_the_users_own_is_not_recorded_as_installed(home, install, clone, tmp_path):

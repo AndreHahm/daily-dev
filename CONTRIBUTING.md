@@ -12,7 +12,7 @@ If you already set up with clone mode, `daily-dev repo mode fork` converts your 
 
 1. **Use Daily-Dev normally.** Work on your project, run `/dd-finalize`, let `/dd-self-improve` extract lessons.
 2. **`/dd-self-improve` detects skill improvements.** When a lesson would improve a daily-dev skill's instructions, it applies the change to your installed copy and, in fork or source mode, asks if you want to contribute it upstream.
-3. **`/dd-contribute-daily-dev` handles the rest.** It stages the changes in `~/.daily-dev/repo/`, drafts a commit message and PR description with project-specific details scrubbed (no repo names, file paths, or business logic), and, after your approval, creates a PR (fork mode) or pushes directly to the upstream main branch (source mode, for maintainers).
+3. **`/dd-contribute-daily-dev` handles the rest.** It stages the changes in `~/.daily-dev/repo/`, drafts a commit message and PR description with project-specific details scrubbed (no repo names, file paths, or business logic), and, after your approval, creates a PR (fork mode) or pushes directly to the upstream main branch (source mode, for maintainers). Your installs stay at their release: the change reaches them with the next release, or now through `daily-dev update --to <sha>`.
 
 You can also run `/dd-contribute-daily-dev` (Claude) or `$dd-contribute-daily-dev` (Codex) directly if you've manually edited a skill in `~/.daily-dev/repo/claude/skills/` or `~/.daily-dev/repo/codex/skills/`.
 

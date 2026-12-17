@@ -325,3 +325,42 @@ def test_unset_dry_run_leaves_the_layer_file_as_it_is(config, home):
     assert out["source"] == "default" and path.read_bytes() == before
     code, out = config("unset", "peerReview.mode", "--layer", "user", "--dry-run")
     assert code == 0 and out["changes"] == [] and path.read_bytes() == before
+
+
+def test_a_dry_run_checks_artifact_root_against_the_real_repository(config, repo, tmp_path):
+    (repo / "notes").write_text("a file, not a folder\n", encoding="utf-8")
+    code, out = config("set", "artifactRoot", "notes", "--layer", "team", "--dry-run", *confirm_team(tmp_path))
+    assert code == 2 and "names a file, not a folder" in out["problems"][0]["message"], out
+    (repo / "docs").mkdir()
+    code, out = config("set", "artifactRoot", "docs", "--layer", "team", "--dry-run", *confirm_team(tmp_path))
+    assert code == 0, out
+    assert (out["value"], out["source"]) == ("docs", "team")
+    assert not (repo / ".daily-dev.json").exists()
+
+
+def test_a_dry_run_never_restores_the_project_copy(config, repo):
+    code, out = config("set", "peerReview.mode", "off", "--layer", "local", "--dry-run")
+    assert code == 0, out
+    assert not (repo / ".daily-dev").exists(), "neither the project copy nor the local layer"
+
+
+def test_a_dry_run_names_a_copy_from_before_its_flag(config, repo):
+    folder = repo / ".daily-dev" / "bin"
+    folder.mkdir(parents=True)
+    old = folder / "dd-config"
+    old.write_text(
+        "#!/bin/sh\necho 'dd-config: usage: dd-config set KEY VALUE --layer LAYER' >&2\nexit 1\n", encoding="utf-8"
+    )
+    old.chmod(0o755)
+    code, out = config("set", "peerReview.mode", "off", "--layer", "local", "--dry-run")
+    assert code == 2 and "predates its --dry-run flag" in out["problems"][0]["message"], out
+    assert "bin sync" in out["problems"][0]["message"]
+
+
+def test_a_team_dry_run_asks_and_writes_nothing_in_the_repository(config, repo, tmp_path):
+    code, out = config("set", "peerReview.mode", "off", "--layer", "team", "--dry-run")
+    assert code == 4 and out["questions"][0]["id"] == "config.teamWrite", out
+    assert not (repo / ".daily-dev").exists(), "the question's read restores no project copy"
+    code, out = config("set", "peerReview.mode", "off", "--layer", "team", "--dry-run", *confirm_team(tmp_path))
+    assert code == 0 and (out["value"], out["source"]) == ("off", "team"), out
+    assert not (repo / ".daily-dev").exists() and not (repo / ".daily-dev.json").exists()

@@ -1,6 +1,6 @@
 """The shared settings install adds, across editions: which hold Daily-Dev's value, and the record of them."""
 
-from daily_dev.core.records import completed_ref
+from daily_dev.core.records import legacy_ref
 from daily_dev.ops import claude_settings, codex_settings
 from daily_dev.ops.base import Context
 
@@ -22,5 +22,5 @@ def record(ctx: Context) -> None:
     obj = obj if isinstance(obj, dict) else {}
     if "settingsAdded" in obj:
         return
-    keys = matching(ctx) if completed_ref(obj) else []
+    keys = matching(ctx) if legacy_ref(obj) else []  # update reaches it with a record not yet migrated
     ctx.ws.record(ctx.target.record, [ctx.edit(("settingsAdded",), keys)])

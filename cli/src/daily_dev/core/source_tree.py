@@ -65,14 +65,20 @@ def extract(clone: Path, ref: str, home: Path) -> Path:
 
 
 def referenced(home: Path) -> set[str]:
-    """The commits the install records name, interrupted installs included."""
+    """The commits the install records name, interrupted installs included.
+
+    A record an earlier daily-dev wrote names its commit as ``lastUpdateHead``, in its object or at the top level;
+    its tree stays until update migrates the record, so an update of one install never prunes another's.
+    """
     out = set()
     for t in target.installs(home, partial=True):
         try:
             raw = files.read_json(t.record) or {}
         except ValueError:
             continue
-        ref = records.completed_ref(raw.get(t.edition.name))
+        ref = records.legacy_ref(raw.get(t.edition.name))
+        if ref is None and records.top_level_legacy(raw, t.edition.name):
+            ref = records.legacy_ref(raw)
         if ref is not None:
             out.add(ref)
     return out

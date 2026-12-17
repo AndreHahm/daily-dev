@@ -6,7 +6,7 @@ Migrations are executed in ascending order. After all applicable migrations comp
 
 Each install target (see [SETUP.md](SETUP.md) Step 1, "Install Scope") keeps its own `claude.configVersion`: the User install in `~/.daily-dev/config.json`, a Repository install in its file in `~/.daily-dev/projects/`. A migration applies to User scope only unless it says otherwise, since Versions 1 to 9 edit user-level files and predate Repository scope; a Repository install starts at the current version. A new migration names the scopes it applies to and, for Repository scope, uses the files from SETUP.md's "Install Target" table.
 
-The daily-dev CLI runs every migration as code. Versions 1 to 10 keep runnable **Steps** for installs that update without it; from Version 11 on, an entry states its condition and effect, links the module that implements it, and only the CLI runs it, as part of `daily-dev update` (see [`cli/README.md`](../cli/README.md)).
+The daily-dev CLI runs every migration as code. Versions 1 to 10 keep runnable **Steps** for installs that update without it, where `<pin>` is the release that UPDATE.md's Phase 1 Step 1 picks; from Version 11 on, an entry states its condition and effect, links the module that implements it, and only the CLI runs it, as part of `daily-dev update` (see [`cli/README.md`](../cli/README.md)).
 
 ## Version 1: Migrate from `npx skills`
 
@@ -96,7 +96,7 @@ Every Daily-Dev skill now carries the `dd-` prefix (for example `/finalize` is n
 
 ### Steps
 
-1. List the new skill names from the fetched remote: `git -C ~/.daily-dev/repo ls-tree --name-only <remote>/main claude/skills/`. Each `dd-<name>` maps the old name `<name>` to the new one.
+1. List the new skill names from the fetched remote: `git -C ~/.daily-dev/repo ls-tree --name-only <pin> claude/skills/`. Each `dd-<name>` maps the old name `<name>` to the new one.
 2. In `~/.daily-dev/config.json`, replace each mapped old name in `claude.excludeSkills` with its `dd-` name. Keep every other key unchanged, then write the file back.
 3. In `~/.claude/settings.json`, replace each `Skill(<name>)` and `Skill(<name> *)` entry in `permissions.allow` whose `<name>` is mapped with `Skill(dd-<name>)` and `Skill(dd-<name> *)`. Keep every other entry and key unchanged, then write the file back.
 4. Tell the user that their own instructions, memory, or custom workflows that invoke Daily-Dev skills by their old names (such as `/finalize`) need updating to the `dd-` names.
@@ -111,7 +111,7 @@ Daily-Dev now ships optional hooks and deny rules that keep the agent from readi
 
 ### Steps
 
-1. Read the Secret Protection step from the fetched remote (`git -C ~/.daily-dev/repo show <remote>/main:claude/SETUP.md`, Step 6). Explain the feature and its trade-offs to the user, and ask the same questions it asks.
+1. Read the Secret Protection step from the fetched remote (`git -C ~/.daily-dev/repo show <pin>:claude/SETUP.md`, Step 6). Explain the feature and its trade-offs to the user, and ask the same questions it asks.
 2. Record the answer in `~/.daily-dev/config.json`, without running the step's commands: `{"enabled": false}` for a decline; otherwise `{"enabled": true, "presets": [...], "managedDeny": []}`, with `presets` holding `dd-security-baseline` and, if chosen, `dd-security-tripwires` (empty for hooks only).
 3. Phase 3 Step 5 (Refresh Hooks and Rules) of the update then installs the hooks and adds the preset rules, recording them as managed. Tell the user they take effect in new sessions.
 
@@ -125,7 +125,7 @@ Daily-Dev now ships an optional `Stop` hook that keeps multi-step workflows goin
 
 ### Steps
 
-1. Read the Task Continuation step from the fetched remote (`git -C ~/.daily-dev/repo show <remote>/main:claude/SETUP.md`, Step 7). Explain the hook and its trade-off to the user, and ask whether to enable it.
+1. Read the Task Continuation step from the fetched remote (`git -C ~/.daily-dev/repo show <pin>:claude/SETUP.md`, Step 7). Explain the hook and its trade-off to the user, and ask whether to enable it.
 2. Record the answer in `~/.daily-dev/config.json` as `claude.taskContinuation`, without running the step's commands: `{"enabled": true}` or `{"enabled": false}`.
 3. Phase 3 Step 5 (Refresh Hooks and Rules) of the update then installs and registers the hook. Tell the user it takes effect in new sessions.
 
@@ -139,7 +139,7 @@ Daily-Dev now ships optional permission presets that cut down on prompts for rou
 
 ### Steps
 
-1. Read the Permission Presets step from the fetched remote (`git -C ~/.daily-dev/repo show <remote>/main:claude/SETUP.md`, Step 8). Explain the presets and their trade-off to the user, and ask the same question it asks.
+1. Read the Permission Presets step from the fetched remote (`git -C ~/.daily-dev/repo show <pin>:claude/SETUP.md`, Step 8). Explain the presets and their trade-off to the user, and ask the same question it asks.
 2. Record the answer in `~/.daily-dev/config.json` as `claude.permissionPresets`, without running the step's commands: `{"presets": [...], "managed": {"allow": [], "ask": [], "deny": []}}`, with `presets` holding `dd-readonly` and, if chosen, `dd-dev-tools`, or empty for a decline.
 3. Phase 3 Step 5 (Refresh Hooks and Rules) of the update then adds the preset rules, recording them as managed. Tell the user they take effect in new sessions.
 
@@ -161,9 +161,9 @@ Daily-Dev now ships a command-line tool, `daily-dev`, that updates every install
 
    ```bash
    ok=; tmp=$(mktemp -d "${TMPDIR:-/tmp}/daily-dev-cli.XXXXXX") || exit 1
-   git -C ~/.daily-dev/repo archive <remote>/main cli | tar -x -C "$tmp" &&
+   git -C ~/.daily-dev/repo archive <pin> cli | tar -x -C "$tmp" &&
    uv tool install --reinstall --constraints "$tmp/cli/constraints.txt" "$tmp/cli" &&
-   tree=$(git -C ~/.daily-dev/repo rev-parse <remote>/main:cli) &&
+   tree=$(git -C ~/.daily-dev/repo rev-parse <pin>:cli) &&
    jq --arg t "$tree" '.cli.buildTree = $t' ~/.daily-dev/config.json > ~/.daily-dev/config.json.dd-tmp &&
    mv ~/.daily-dev/config.json.dd-tmp ~/.daily-dev/config.json && ok=1
    rm -rf "$tmp"

@@ -89,7 +89,8 @@ def test_prune_removes_only_unreferenced_trees(home, clone):
     fourth = commit(clone, "c.txt", "c\n")
     for ref in (first, second, third, fourth):
         source_tree.extract(clone, ref, home)
-    # One install at a migrated ref, one not migrated yet; the third tree is kept on request.
+    # One install at a migrated ref, one not migrated yet, whose tree stays until update migrates it; the third
+    # tree is kept on request.
     record(home, {"claude": {"ref": first}, "codex": {"lastUpdateHead": second}})
     other = home / ".daily-dev/trees" / "not-a-tree"
     other.mkdir()
@@ -98,6 +99,16 @@ def test_prune_removes_only_unreferenced_trees(home, clone):
     left = {p.name for p in (home / ".daily-dev/trees").iterdir()}
     assert left == {first, second, third, "not-a-tree"}
     assert source_tree.prune(home) == [home / ".daily-dev/trees" / third]
+
+
+def test_prune_keeps_the_tree_of_a_top_level_legacy_record(home, clone):
+    first = git(clone, "rev-parse", "HEAD")
+    second = commit(clone, "a.txt", "a\n")
+    for ref in (first, second):
+        source_tree.extract(clone, ref, home)
+    # Claude's keys from before its object existed, and a Codex install at its ref.
+    record(home, {"lastUpdateHead": first, "configVersion": 2, "codex": {"ref": second}})
+    assert source_tree.prune(home) == []
 
 
 def test_prune_without_trees_does_nothing(home):

@@ -5,17 +5,13 @@ project copy inside a repository, under ``core/resolver.py``'s rules) and report
 """
 
 import json
-import os
-import shutil
-import subprocess
-from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any
 
 import typer
 
-from daily_dev.core import files, gitops
+from daily_dev.core import gitops
 from daily_dev.core.answers import Answers, Option, Question
 from daily_dev.core.lock import write_lock
 from daily_dev.core.resolver import Resolver, ResolverMissing, ResolverRun
@@ -192,15 +188,6 @@ def team_question(key: str, value: str | None, current: dict[str, Any], path: st
     )
 
 
-def _layer_files(resolver: Resolver, home: Path) -> dict[str, Path]:
-    """Where the resolver keeps each layer, by name; the dry run copies them, never reads their keys."""
-    out = {"user": home / ".daily-dev" / "config.json"}
-    if resolver.root is not None:
-        out["team"] = resolver.root / ".daily-dev.json"
-        out["local"] = gitops.main_checkout(resolver.root) / ".daily-dev" / "config.local.json"
-    return out
-
-
 def preview_copy(resolver: Resolver) -> Path:
     """The copy a write would run, without restoring a missing project copy, which would be a write."""
     if resolver.root is not None:
@@ -217,48 +204,24 @@ def preview_copy(resolver: Resolver) -> Path:
     return resolver.user_copy
 
 
-@contextmanager
-def _preview(resolver: Resolver, home: Path) -> Generator[Callable[[list[str]], ResolverRun]]:
-    """Run the resolver on copies of the layer files in a scratch folder, so a write there changes nothing real.
+def _pinned(resolver: Resolver) -> Resolver:
+    """The resolver a dry run reads through: the copy ``preview_copy`` picks, which never restores one."""
+    return Resolver(resolver.root, home=resolver.home, executable=preview_copy(resolver))
 
-    The resolver checks the key, the value, and the layer as it does for a real write; its output names the real
-    files. An ``artifactRoot`` value is checked against the scratch repository, not the real one.
-    """
-    executable = preview_copy(resolver)
-    scratch = files.temp_dir("config")
-    try:
-        scratch_home = scratch / "home"
-        cwd = scratch_home
-        layers = _layer_files(resolver, home)
-        copies = {"user": scratch_home / ".daily-dev" / "config.json"}
-        if resolver.root is not None:
-            cwd = scratch / "repo"
-            cwd.mkdir()
-            gitops.git(["init", "-q"], cwd)
-            copies["team"] = cwd / ".daily-dev.json"
-            copies["local"] = cwd / ".daily-dev" / "config.local.json"
-        for name, real in layers.items():
-            if real.is_file():
-                copies[name].parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(real, copies[name])
-        scratch_home.mkdir(exist_ok=True)
-        env = {**os.environ, "HOME": str(scratch_home)}
-        if resolver.root is None:
-            env["GIT_DIR"] = str(executable / "no-repository")  # only the user layer, as Resolver runs it
 
-        def call(args: list[str]) -> ResolverRun:
-            result = subprocess.run(  # noqa: S603 - a resolver path daily-dev checked, list arguments
-                [str(executable), *args], cwd=cwd, env=env, capture_output=True, text=True, check=False
-            )
-            out, err = result.stdout, result.stderr
-            for name, copy in copies.items():
-                for shown in {str(copy), os.path.realpath(copy)}:
-                    out, err = out.replace(shown, str(layers[name])), err.replace(shown, str(layers[name]))
-            return ResolverRun(result.returncode, out, err)
-
-        yield call
-    finally:
-        shutil.rmtree(scratch, ignore_errors=True)
+def _dry_run(preview: Resolver, args: list[str]) -> ResolverRun:
+    """The resolver's own dry run of the write: it checks the key, the value, the layer, and ``artifactRoot``
+    against the real repository, writes nothing, and resolves the key as it would be after the write."""
+    copy = preview.pinned
+    full = [*args, "--dry-run"]
+    out = preview.run(full)
+    if out.code == 1 and "[--dry-run]" not in out.stderr and out.stderr.strip().startswith("dd-config: usage:"):
+        msg = (
+            f"the resolver at {copy} predates its --dry-run flag; refresh it with ~/.daily-dev/bin/dd-config bin "
+            "sync, or update Daily-Dev with daily-dev update"
+        )
+        raise UsageProblem(msg)
+    return _checked(out, full)
 
 
 def _checked(out: ResolverRun, args: list[str]) -> ResolverRun:
@@ -287,8 +250,10 @@ def write(
         if layer is not Layer.user and top is None:
             msg = f"the {layer} layer needs a git repository"
             raise UsageProblem(msg)
+        # A dry run reads through the copy it previews with, so it never restores a missing project copy.
+        reader = _pinned(resolver) if dry_run else resolver
         if layer is Layer.team and top is not None:
-            before = _call(resolver, ["get", key]).data  # only for the question; the report reads it after the write
+            before = _call(reader, ["get", key]).data  # only for the question; the report reads it after the write
             current = before.get("settings", {}).get(key, {}) if isinstance(before, dict) else {}
             path = str(top / ".daily-dev.json")
             choice = answers.resolve([team_question(key, value, current, path)])[TEAM_WRITE]
@@ -300,9 +265,8 @@ def write(
             ["set", key, value, "--layer", str(layer)] if value is not None else ["unset", key, "--layer", str(layer)]
         )
         if dry_run:
-            with _preview(resolver, home) as preview:
-                written = _checked(preview(args), args)
-                after = _checked(preview(["get", key]), ["get", key])
+            written = _dry_run(reader, args)
+            after = written
         else:
             with write_lock(home):
                 written = _call(resolver, args)

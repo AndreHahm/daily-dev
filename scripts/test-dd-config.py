@@ -240,6 +240,42 @@ def set_and_unset(box):
     check(code == 1 and "fix or remove" in err, "set refuses to overwrite an unreadable file")
 
 
+def dry_run(box):
+    box.user({"ship": {"versionBump": "never"}})
+    before = {rel: open(os.path.join(box.base, rel), "rb").read() for rel in ["home/.daily-dev/config.json"]}
+    code, out, _ = box.run("set", "ship.versionBump", "ask", "--layer", "user", "--dry-run")
+    check(code == 0 and out["dryRun"] and out["changed"] and out["settings"]["ship.versionBump"] == {"value": "ask", "source": "user"},
+          f"a dry-run set resolves the key as the write would leave it, got {code} {out}")
+    code, out, _ = box.run("unset", "ship.versionBump", "--layer", "user", "--dry-run")
+    check(code == 0 and out["changed"] and out["settings"]["ship.versionBump"]["source"] == "default",
+          f"a dry-run unset resolves the key without the layer's value, got {code} {out}")
+    code, out, _ = box.run("unset", "ship.defaultAction", "--layer", "user", "--dry-run")
+    check(code == 0 and out["changed"] is False, f"a dry-run unset of a missing key reports no change, got {out}")
+    code, out, _ = box.run("set", "commands.test", "npm test", "--layer", "local", "--dry-run")
+    check(code == 0 and out["path"].endswith("config.local.json"), f"a dry run names the file it would write, got {out}")
+    os.makedirs(os.path.join(box.repo, "docs"))
+    with open(os.path.join(box.repo, "notes"), "w", encoding="utf-8") as f:
+        f.write("a file\n")
+    code, out, _ = box.run("set", "artifactRoot", "docs/daily-dev", "--layer", "team", "--dry-run")
+    check(code == 0 and out["settings"]["artifactRoot"] == {"value": "docs/daily-dev", "source": "team"},
+          f"a dry run accepts a usable artifactRoot, got {code} {out}")
+    for args, why in [(["set", "artifactRoot", "notes", "--layer", "team", "--dry-run"], "an artifactRoot that names a file in the real repository"),
+                      (["set", "artifactRoot", "../out", "--layer", "team", "--dry-run"], "an unusable artifactRoot"),
+                      (["set", "artifactRoot", "docs", "--layer", "local", "--dry-run"], "artifactRoot outside the team layer"),
+                      (["set", "watchPr.duration", "soon", "--layer", "user", "--dry-run"], "an invalid value"),
+                      (["unset", "nope", "--layer", "user", "--dry-run"], "an unknown key"),
+                      (["set", "ship.defaultAction", "pr", "--layer", "global", "--dry-run"], "an unknown layer"),
+                      (["set", "ship.defaultAction", "pr", "--dry-run", "--layer", "user"], "the flag anywhere but last")]:
+        code, _, err = box.run(*args)
+        check(code == 1 and err.startswith("dd-config:"), f"a dry run refuses {why}, got {code} {err}")
+    code, out, _ = box.run("set", "commands.test", "--dry-run", "--layer", "local")
+    check(code == 0 and "dryRun" not in out and box.read("repo/.daily-dev/config.local.json") == {"commands": {"test": "--dry-run"}},
+          f"a value that reads --dry-run is a value, got {code} {out}")
+    after = {rel: open(os.path.join(box.base, rel), "rb").read() for rel in before}
+    check(after == before, "a dry run writes no layer file")
+    check(not os.path.exists(os.path.join(box.repo, ".daily-dev.json")), "a dry run creates no team file")
+
+
 def example_is_valid(box):
     code, out, _ = box.run("example")
     check(code == 0 and out["watchPr"]["duration"] == "2h" and "//duration" in out["watchPr"], "example lists defaults with comments")
@@ -576,7 +612,7 @@ def bin_symlinked_source_refused(box):
 
 def main():
     for fn in (defaults, layer_order, independent_keys, invalid_falls_through, types, null_handling,
-               comments_and_unknown, unreadable_layer, artifact_root, no_repo, set_and_unset, example_is_valid,
+               comments_and_unknown, unreadable_layer, artifact_root, no_repo, set_and_unset, dry_run, example_is_valid,
                show_all, validate_reports, validate_every_layer, worktree_shares_local, failures_exit_2,
                artifact_root_git_dirs, integral_floats, set_details, user_settings_not_object, bad_schema_default,
                git_unavailable, odd_files, set_null, bin_sync_restores, bin_sync_from_project,

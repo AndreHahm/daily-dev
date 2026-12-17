@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from contextlib import nullcontext
 from pathlib import Path
 
-from daily_dev.core import files, target, validate
+from daily_dev.core import files, records, target, validate
 from daily_dev.core.answers import Answers
 from daily_dev.core.lock import write_lock
 from daily_dev.core.result import Action, Refused, Report, UsageProblem
@@ -31,6 +31,13 @@ def _reconcile(ws: Workspace, repo: Path, mode: str) -> None:
     """Every install's record and skills folder agree on dd-contribute-daily-dev for ``mode``."""
     for t in target.installs(ws.home):
         if t.root is not None and not t.root.is_dir():
+            continue
+        if records.top_level_legacy(ws.read_json(t.record) or {}, t.edition.name):
+            # Its keys sit at the top level until update's migrations move them; an edit here would split them.
+            ws.warnings.append(
+                f"left the {t.edition.title} User install alone: its record is from an earlier daily-dev; run "
+                "daily-dev update, then switch the mode again"
+            )
             continue
         ctx = recorded_context(ws, t, repo, mode)
         rec = (ws.read_json(t.record) or {}).get(t.edition.name)

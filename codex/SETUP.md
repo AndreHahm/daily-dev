@@ -90,6 +90,10 @@ Same as clone, but the user has push access to origin.
 
 The clone at `~/.daily-dev/repo` is the source every later step copies from, and the remotes decide where updates come from and where fixes go. CLI: [`cli/src/daily_dev/ops/clone.py`](../cli/src/daily_dev/ops/clone.py).
 
+#### The Release to Install
+
+A copy-mode install lands on the latest release, as `daily-dev install` does, never on whatever the clone has checked out, which can be ahead of every release. Run the fetch block of [UPDATE.md](UPDATE.md#step-1-fetch-the-latest-release) Phase 1 Step 1, which lists the releases oldest first; a new install takes the last one, and its commit is `<pin>`. Then run the block of [UPDATE.md](UPDATE.md#step-1-extract-the-release) Phase 3 Step 1, which extracts that commit to `~/.daily-dev/trees/<pin>/`. Every later step reads Daily-Dev's files from there: where a step or block names `~/.daily-dev/repo/codex/` or `~/.daily-dev/repo/config/`, read `~/.daily-dev/trees/<pin>/codex/` or `~/.daily-dev/trees/<pin>/config/`, replacing the path in the block before running it. The clone stays where it is. A link-mode install (see Install Skills) follows the clone instead: it reads from `~/.daily-dev/repo` and needs no release. CLI: [`cli/src/daily_dev/core/source_tree.py`](../cli/src/daily_dev/core/source_tree.py).
+
 ### Install Scope
 
 Ask the user where Daily-Dev's skills should load, explaining that the choice holds for this machine and, for Repository, for one repository. Use `request_user_input` when it is available:
@@ -234,13 +238,13 @@ Set `repoMode` in `~/.daily-dev/config.json`, and the `codex` values in `$cfg`:
 - `repoMode` (top-level) to `"clone"`, `"fork"`, or `"source"` based on the user's choice
 - `codex.excludeSkills` to any excluded Codex skill names
 - `codex.linkSkills` to `true` if the user chose to link the skills
-- `codex.ref` to the current HEAD, the commit the install is at: `git -C ~/.daily-dev/repo rev-parse HEAD`
+- `codex.ref` to the commit the install is at: the full hash of `<pin>` from [The Release to Install](#the-release-to-install), or for a link-mode install the clone's HEAD, `git -C ~/.daily-dev/repo rev-parse HEAD`
 - `codex.configVersion` to the highest version number in `~/.daily-dev/repo/codex/MIGRATION.md`
 - In Repository scope, also `codex.root` to `<root>` and `codex.skillsTracked` to the answer from Install Target. Step 6 adds `codex.instructions`.
 
 Preserve any existing config values (`repoMode`, `oracle`, `claude` if the Claude edition is also installed).
 
-The record tells updates, `$dd-check-daily-dev`, and uninstall what this install chose and added. CLI: [`cli/src/daily_dev/ops/record.py`](../cli/src/daily_dev/ops/record.py) writes the choices first and `ref` last, so a record without it marks an install that did not finish. The CLI also records `codex.installed`, the skills and instruction sections the install put in place, so that uninstall finds them; the manual path does not write it.
+The record tells updates, `$dd-check-daily-dev`, and uninstall what this install chose and added. CLI: [`cli/src/daily_dev/ops/record.py`](../cli/src/daily_dev/ops/record.py) writes the choices first and `ref` last, so a record without it marks an install that did not finish. Step 6, [Record What Was Installed](#record-what-was-installed), adds `codex.installed`, the skills and instruction sections the install put in place, so that uninstall finds them without the clone.
 
 Example shape:
 
@@ -249,7 +253,7 @@ Example shape:
   "repoMode": "clone",
   "codex": {
     "excludeSkills": [],
-    "ref": "<HEAD>",
+    "ref": "<the 40-character hash>",
     "configVersion": 5
   }
 }
@@ -264,7 +268,7 @@ A Repository install record, `~/.daily-dev/projects/<id>.json`, holds only the `
     "skillsTracked": false,
     "instructions": "AGENTS.md",
     "excludeSkills": [],
-    "ref": "<HEAD>",
+    "ref": "<the 40-character hash>",
     "configVersion": 5
   }
 }
@@ -397,6 +401,43 @@ Codex caps the combined instruction set at `project_doc_max_bytes` (32 KiB by de
 Do not overwrite existing user instructions. Merge by section heading.
 
 The additions are the rules that make the agent load and follow Daily-Dev's skills. CLI: [`cli/src/daily_dev/ops/instructions.py`](../cli/src/daily_dev/ops/instructions.py).
+
+### Record What Was Installed
+
+Record in `$cfg` the skills and instruction sections this install put in place, as `codex.installed`, so that [Uninstall](#uninstall) removes exactly those, even without the clone. A skill counts when its entry in `$skills` is Daily-Dev's: a copied folder, or in link mode only a link into the clone's skills, `$clone/codex/skills/`, which the block compares with even when `src` names the release's files; an excluded skill, a folder in link mode, and a link that points elsewhere are the user's own. A section counts when `$instr`, or a file in `codex.instructionsFiles`, holds a `#` heading that is a `##` heading of `ADDITIONS.md`. In User scope, when the additions also went to a repository's `AGENTS.md` (project-local or both), first add that file's absolute path to `codex.instructionsFiles` in `$cfg`, so that uninstall looks there too. Run the block after the skills and the additions are in place, and again at the end of every update:
+
+```bash
+. ~/.daily-dev/target-codex.sh || exit 1
+src=~/.daily-dev/repo/codex/   # the release's files: ~/.daily-dev/trees/<pin>/codex/ (see The Release to Install)
+clone=~/.daily-dev/repo       # links are Daily-Dev's only when they point into the clone's skills
+heads() {  # the headings after $2 in file $1, outside fenced code
+  awk -v m="$2" '/^[[:space:]]*(```|~~~)/ { f = !f; next } !f && index($0, m) == 1 && substr($0, length(m) + 1, 1) != "#" {
+    t = substr($0, length(m) + 1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", t); print t }' "$1" 2>/dev/null
+}
+link=$(jq -r '.codex.linkSkills // false' "$cfg") || exit 1
+origin=$(cd "$clone/codex/skills" && pwd -P) || exit 1
+names=$(for d in "$src"skills/*/; do
+  n=$(basename "$d"); dest="$skills/$n"
+  [ -f "$d/SKILL.md" ] && [[ $n =~ ^dd-[a-z0-9-]+$ ]] || continue
+  jq -e --arg n "$n" '.codex.excludeSkills // [] | index($n)' "$cfg" >/dev/null && continue
+  if [ -L "$dest" ]; then
+    real=$(cd "$dest" 2>/dev/null && pwd -P) || continue
+    case "$real/" in "$origin"/*) echo "$n" ;; esac
+  elif [ -d "$dest" ] && [ "$link" != true ]; then
+    echo "$n"
+  fi
+done | LC_ALL=C sort | jq -R 'select(length > 0)' | jq -s .)
+titles=$(heads "${src}ADDITIONS.md" "## ")
+sections=$({ printf '%s\n' "$instr"; jq -r '.codex.instructionsFiles // [] | .[]' "$cfg"; } | awk '!seen[$0]++' | while IFS= read -r f; do
+  heads "$f" "# " | awk '!seen[$0]++' | while IFS= read -r t; do
+    printf '%s\n' "$titles" | grep -Fxq -- "$t" && jq -n --arg f "$f" --arg t "$t" '{file: $f, title: $t}'
+  done
+done | jq -s .)
+jq --argjson k "$names" --argjson x "$sections" '.codex.installed = {skills: $k, sections: $x}' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
+jq -c '.codex.installed | {skills: (.skills | length), sections: [.sections[].title]}' "$cfg"
+```
+
+CLI: [`cli/src/daily_dev/ops/record.py`](../cli/src/daily_dev/ops/record.py) (`installed`) records the same.
 
 ## Step 7: Secret Protection
 

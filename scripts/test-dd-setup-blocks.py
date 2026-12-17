@@ -6,7 +6,8 @@ Prints one line per failure and exits non-zero when any check fails.
 
 The daily-dev CLI is the source of truth for setup and update. The manual path keeps
 tested blocks only for Install Target, the settings resolver, hook registration and
-removal, managed-rule add and reconcile, and MCP install and removal; copying skills,
+removal, managed-rule add and reconcile, MCP install and removal, the record of what an
+install put in place, and the update's fetch of the latest release; copying skills,
 initializing the record, the global gitignore line, and saving the install's ref are prose,
 and the tests below do those steps in Python where they need them as setup.
 
@@ -291,6 +292,129 @@ def test_claude(tmp):
         run("claude/SETUP.md", marker, fresh)
     s = load(os.path.join(fresh, ".claude/settings.json"))
     check(len(commands(s.get("hooks", {}), "PreToolUse")) == 1, "claude fresh install: the guard should be registered once")
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+INSTALLED = {"claude": ".claude.installed = {skills: $k", "codex": ".codex.installed = {skills: $k"}
+
+
+def test_installed(tmp):
+    """The Record What Was Installed block writes the skills and sections uninstall reads, as the CLI counts them."""
+    for edition, (folder, instructions) in {"claude": (".claude/skills", ".claude/CLAUDE.md"),
+                                             "codex": (".agents/skills", ".codex/AGENTS.md")}.items():
+        home = make_home(tmp)
+        src = os.path.join(home, ".daily-dev/repo", edition)
+        for name in ("dd-help", "dd-config", "dd-finalize", "dd-planning"):
+            shutil.copytree(os.path.join(ROOT, edition, "skills", name), os.path.join(src, "skills", name))
+        os.makedirs(os.path.join(src, "skills", "dd-no-skill-file"))
+        shutil.copy(os.path.join(ROOT, edition, "ADDITIONS.md"), src)
+        titles = re.findall(r"^## (.+)$", open(os.path.join(src, "ADDITIONS.md"), encoding="utf-8").read(), re.M)
+        c_path = os.path.join(home, ".daily-dev/config.json")
+        save(c_path, {"repoMode": "clone", edition: {"excludeSkills": ["dd-config"], "ref": "a" * 40}})
+        target(home, edition)
+        skills = os.path.join(home, folder)
+        for name in ("dd-help", "dd-config", "dd-no-skill-file"):
+            shutil.copytree(os.path.join(src, "skills", name), os.path.join(skills, name))
+        own = os.path.join(home, "my-finalize")
+        os.makedirs(own)
+        os.symlink(own, os.path.join(skills, "dd-finalize"))  # the user's own link
+        instr = os.path.join(home, instructions)
+        write(instr, f"# Mine\n\nkeep\n\n# {titles[0]}\n\nbody\n\n```md\n# {titles[1]}\n```\n\n# {titles[0]}\n")
+        label = f"{edition} installed"
+
+        run(f"{edition}/SETUP.md", INSTALLED[edition], home)
+        got = load(c_path)[edition].get("installed")
+        check(got == {"skills": ["dd-help"], "sections": [{"file": instr, "title": titles[0]}]},
+              f"{label}: copy mode should record the copied skills and the sections outside fences, got {got}")
+        check(load(c_path)[edition].get("excludeSkills") == ["dd-config"] and load(c_path)["repoMode"] == "clone",
+              f"{label}: the other record keys should survive")
+
+        # Link mode: only links into the clone count; a real folder is the user's.
+        rec = load(c_path)
+        rec[edition]["linkSkills"] = True
+        save(c_path, rec)
+        os.symlink(os.path.join(src, "skills", "dd-planning"), os.path.join(skills, "dd-planning"))
+        if edition == "codex":
+            project = os.path.join(home, "work", "AGENTS.md")
+            write(project, f"# {titles[1]}\n\nbody\n")
+            rec = load(c_path)
+            rec[edition]["instructionsFiles"] = [project]
+            save(c_path, rec)
+        run(f"{edition}/SETUP.md", INSTALLED[edition], home)
+        got = load(c_path)[edition].get("installed")
+        sections = [{"file": instr, "title": titles[0]}] + ([{"file": project, "title": titles[1]}] if edition == "codex" else [])
+        check(got == {"skills": ["dd-planning"], "sections": sections},
+              f"{label}: link mode should record only links into the clone, and every recorded instructions file, got {got}")
+        # With the path swapped to the release's files, links are still compared with the clone.
+        tree = os.path.join(home, ".daily-dev/trees", "b" * 40, edition)
+        shutil.copytree(src, tree)
+        run(f"{edition}/SETUP.md", INSTALLED[edition], home, {f"src=~/.daily-dev/repo/{edition}/": f"src={tree}/"})
+        got = load(c_path)[edition].get("installed")
+        check(got == {"skills": ["dd-planning"], "sections": sections},
+              f"{label}: with src on the release's files, links should still be compared with the clone, got {got}")
+
+        # Repository scope: the record and the instructions file of the repository.
+        home = make_home(tmp)
+        src = os.path.join(home, ".daily-dev/repo", edition)
+        shutil.copytree(os.path.join(ROOT, edition, "skills", "dd-help"), os.path.join(src, "skills", "dd-help"))
+        shutil.copy(os.path.join(ROOT, edition, "ADDITIONS.md"), src)
+        root = make_project(home)
+        rid = re.sub(r"[^A-Za-z0-9]", "-", root)
+        c_path = os.path.join(home, ".daily-dev/projects", rid + ".json")
+        save(c_path, {edition: {"root": root, "ref": "a" * 40}})
+        target(home, edition, root)
+        repo_skills = os.path.join(root, ".claude/skills" if edition == "claude" else ".agents/skills")
+        shutil.copytree(os.path.join(src, "skills", "dd-help"), os.path.join(repo_skills, "dd-help"))
+        instr = os.path.join(root, "CLAUDE.local.md" if edition == "claude" else "AGENTS.md")
+        write(instr, "".join(f"# {t}\n\nbody\n\n" for t in titles))
+        run(f"{edition}/SETUP.md", INSTALLED[edition], home)
+        got = load(c_path)[edition].get("installed")
+        check(got == {"skills": ["dd-help"], "sections": [{"file": instr, "title": t} for t in titles]},
+              f"{edition} repo installed: the repository's skills and instructions file should be recorded, got {got}")
+        check(not os.path.exists(os.path.join(home, ".daily-dev/config.json")), f"{edition} repo installed: no User record should appear")
+
+
+def test_update_fetch(tmp):
+    """The Fetch block of the manual update finds the latest release on the default branch, never a tag off it."""
+    for edition in ("claude", "codex"):
+        home = tempfile.mkdtemp(dir=tmp)
+        env = {**os.environ, **GIT_ENV, "HOME": home}
+        bare, work = os.path.join(home, "upstream.git"), os.path.join(home, "work")
+        git = ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+
+        def g(*args, cwd=work):
+            return subprocess.run(["git", *git, *args], cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout.strip()
+
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", bare], check=True, env=env)
+        subprocess.run(["git", "clone", "-q", bare, work], check=True, env=env, capture_output=True)
+        g("checkout", "-q", "-b", "main")
+        commits = {}
+        for tag in ("v0.1.0", "v0.2.0", "v0.10.0"):
+            g("commit", "-q", "--allow-empty", "-m", tag)
+            g("tag", tag)
+            commits[tag] = g("rev-parse", "HEAD")
+        g("commit", "-q", "--allow-empty", "-m", "unreleased")
+        g("push", "-q", "origin", "main", "--tags")
+        g("checkout", "-q", "-b", "side", commits["v0.1.0"])
+        g("commit", "-q", "--allow-empty", "-m", "off the branch")
+        g("tag", "v9.0.0")
+        g("tag", "v1.0.0-rc.1")
+        g("push", "-q", "origin", "--tags")
+        subprocess.run(["git", "clone", "-q", bare, os.path.join(home, ".daily-dev/repo")], check=True, env=env, capture_output=True)
+        out = run(f"{edition}/UPDATE.md", "refs/daily-dev/tags/v*", home)
+        want = ["branch: origin/main", *(f"{t} {commits[t]}" for t in ("v0.1.0", "v0.2.0", "v0.10.0"))]
+        check(out.strip().splitlines() == want,
+              f"{edition} update fetch: the releases on the default branch should be listed oldest first, got {out.strip()!r}")
+        repo = os.path.join(home, ".daily-dev/repo")
+        fetched = g("for-each-ref", "--format=%(refname)", "refs/daily-dev/tags", cwd=repo).split()
+        check("refs/daily-dev/tags/v9.0.0" in fetched and "refs/daily-dev/tags/v0.10.0" in fetched,
+              f"{edition} update fetch: the tags should be fetched into the release namespace, got {fetched}")
+
 
 
 def target(home, edition, root=None):
@@ -819,6 +943,8 @@ def main():
         test_codex(tmp)
         test_codex_repo(tmp)
         test_resolver(tmp)
+        test_installed(tmp)
+        test_update_fetch(tmp)
         test_mcp(tmp)
         test_mcp_refuses_a_tracked_resolver(tmp)
         test_blocks_match_cli(tmp)
