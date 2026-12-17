@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/AndreHahm/daily-dev/compare/v0.1.2...v0.1.3) (2026-12-17)
+
+
+### Features
+
+* add-only install, repair and init from the release source tree ([#97](https://github.com/AndreHahm/daily-dev/issues/97)) ([55ed3a8](https://github.com/AndreHahm/daily-dev/commit/55ed3a8a3afdcd9ae99037b570875704b2b31e16))
+
 ## [0.1.2](https://github.com/AndreHahm/daily-dev/compare/v0.1.1...v0.1.2) (2026-12-17)
 
 
