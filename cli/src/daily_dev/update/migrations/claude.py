@@ -149,6 +149,8 @@ def _add_skill_rules(step: Step) -> None:
     if _auto(step):
         return
     missing = _missing_rules(step)
+    if missing:
+        claude_settings.claim_rules(step.ctx, missing)
     _set_allow(step, [*_allow(step), *missing], missing, [])
 
 

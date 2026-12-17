@@ -8,6 +8,7 @@ formatting does not matter (openai/codex rust-v0.177.4, codex-rs/hooks/src/engin
 
 import json
 import stat
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -33,12 +34,21 @@ def register(data: dict[str, Any], hook: Hook, command: str) -> bool:
     return True
 
 
-def _scripts(ctx: Context) -> None:
+def scripts(ctx: Context, features: list[str]) -> list[str]:
+    """The hook scripts ``features`` run."""
+    return sorted({hook.script for hook in ctx.edition.hooks if hook.feature in features})
+
+
+def _scripts(ctx: Context, features: list[str]) -> None:
     ws, folder = ctx.ws, ctx.target.hooks
-    for src in sorted(ctx.source("hooks").glob("dd-*.sh")):
-        dest = folder / src.name
+    for name in scripts(ctx, features):
+        src, dest = ctx.source("hooks", name), folder / name
+        if not src.is_file():
+            continue
         text = src.read_text(encoding="utf-8")
         current = ws.read_text(dest)
+        if ctx.add_only and current is not None:
+            continue  # a script that is there stays as it is; repair puts back a changed one
         if current != text or not dest.is_file() or not dest.stat().st_mode & stat.S_IXUSR:
             ws.write_text(dest, text, root=ctx.root_for(dest), mode=EXECUTABLE)
             ws.change(dest, "", Action.added if current is None else Action.changed)
@@ -73,7 +83,7 @@ def plan(ctx: Context) -> None:
             _record(ctx, feature, feature in wanted)
     if not wanted:
         return
-    _scripts(ctx)
+    _scripts(ctx, wanted)
     path = ctx.target.settings(ctx.edition.hooks_file)
     data = ctx.ws.read_json(path)
     data = json.loads(ctx.edition.hooks_skeleton) if data is None else data
@@ -88,7 +98,7 @@ def plan(ctx: Context) -> None:
         ctx.ws.write_json(path, data, root=ctx.root_for(path))
 
 
-def _strip(groups: list[Any], prefix: str) -> tuple[list[Any], list[str], bool]:
+def _strip(groups: list[Any], match: Callable[[str], bool]) -> tuple[list[Any], list[str], bool]:
     """The groups without Daily-Dev's handlers, the removed commands, and whether a kept hook changed index.
 
     A dropped group moves every later group up; a handler removed from a kept group moves the later handlers.
@@ -98,7 +108,7 @@ def _strip(groups: list[Any], prefix: str) -> tuple[list[Any], list[str], bool]:
     dropped = moved = False
     for group in groups:
         handlers = group.get("hooks") if isinstance(group, dict) else None
-        ours = [isinstance(h, dict) and str(h.get("command") or "").startswith(prefix) for h in handlers or []]
+        ours = [isinstance(h, dict) and match(str(h.get("command") or "")) for h in handlers or []]
         if not isinstance(handlers, list) or not any(ours):
             moved = moved or dropped
             kept.append(group)
@@ -113,8 +123,27 @@ def _strip(groups: list[Any], prefix: str) -> tuple[list[Any], list[str], bool]:
     return kept, removed, moved
 
 
-def remove(ctx: Context) -> None:
-    """Remove every registration that runs a Daily-Dev hook command, then the scripts (D3)."""
+def remove_feature(ctx: Context, feature: str) -> None:
+    """Remove one feature's registrations, then the scripts no other enabled feature runs, and record it off.
+
+    The record goes first, so an interruption leaves the feature off with hooks still in place, which the next
+    run removes, never hooks that nothing records.
+    """
+    ws, t = ctx.ws, ctx.target
+    rest = [f for f in FEATURES if f != feature and f in ctx.edition.features() and enabled(ctx, f)]
+    commands = {t.hook_command(h.script) for h in ctx.edition.hooks if h.feature == feature}
+    ws.record(t.record, [ctx.edit((feature, "enabled"), False)])
+    _unregister(ctx, lambda command: command in commands)
+    keep = set(scripts(ctx, rest))
+    for name in scripts(ctx, [feature]):
+        script = t.hooks / name
+        if name not in keep and (script.is_file() or script.is_symlink()):
+            ws.remove(script, root=ctx.root_for(script))
+            ws.change(script, "", Action.removed)
+
+
+def _unregister(ctx: Context, ours: Callable[[str], bool]) -> None:
+    """Remove the registrations whose command ``ours`` matches; every other hook stays where it is."""
     ws, t = ctx.ws, ctx.target
     path = t.settings(ctx.edition.hooks_file)
     data = ws.read_json(path)
@@ -125,7 +154,7 @@ def remove(ctx: Context) -> None:
             groups = registered[event]
             if not isinstance(groups, list):
                 continue
-            kept, removed, moved = _strip(groups, t.hook_prefix + "/dd-")  # a user script there stays
+            kept, removed, moved = _strip(groups, ours)
             if not removed:
                 continue
             changed, moved_any = True, moved_any or moved
@@ -145,6 +174,13 @@ def remove(ctx: Context) -> None:
                 f"removing Daily-Dev's hooks moved some of your own hooks in {path} to a new position; "
                 f"{ctx.edition.title} may ask you to trust them again"
             )
+
+
+def remove(ctx: Context) -> None:
+    """Remove every registration that runs a Daily-Dev hook command, then the scripts (D3)."""
+    ws, t = ctx.ws, ctx.target
+    prefix = t.hook_prefix + "/dd-"  # a user script there stays
+    _unregister(ctx, lambda command: command.startswith(prefix))
     folder = t.hooks
     for script in sorted(folder.glob("dd-*.sh")):
         ws.remove(script, root=ctx.root_for(script))

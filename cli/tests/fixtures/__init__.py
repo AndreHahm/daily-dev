@@ -97,3 +97,24 @@ def make_full_clone(home: Path, skills: tuple[str, ...] = ("dd-help", "dd-config
     git(clone, "add", "-A")
     git(clone, "commit", "-q", "-m", "clone")
     return clone
+
+
+def publish(clone: Path, bare: Path, tag: str | None = "v0.1.0") -> Path:
+    """A bare upstream repository the clone's ``origin`` points at, with the clone's HEAD released as ``tag``.
+
+    A new install lands on the latest release, so a clone without one has nothing to install.
+    """
+    subprocess.run(["git", "clone", "-q", "--bare", str(clone), str(bare)], check=True)
+    if tag:
+        git(bare, "tag", tag, "HEAD")
+    git(clone, "remote", "add", "origin", str(bare))
+    git(clone, "fetch", "-q", "origin")
+    return bare
+
+
+def release(clone: Path, tag: str) -> str:
+    """Push the clone's HEAD to its origin's ``main`` and release it there as ``tag``; returns the commit."""
+    git(clone, "push", "-q", "origin", "HEAD:refs/heads/main")
+    git(clone, "tag", tag)
+    git(clone, "push", "-q", "origin", f"refs/tags/{tag}")
+    return git(clone, "rev-parse", "HEAD")

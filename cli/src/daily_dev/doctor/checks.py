@@ -22,7 +22,7 @@ from typing import Any
 import tomlkit.exceptions
 
 from daily_dev.commands import uninstall
-from daily_dev.core import files, gitops, target, tomlfile
+from daily_dev.core import files, gitops, source_tree, target, tomlfile
 from daily_dev.core.answers import Option, Question
 from daily_dev.core.editions import EDITIONS, Edition, Scope
 from daily_dev.core.resolver import Resolver, ResolverError
@@ -36,8 +36,10 @@ from daily_dev.ops import (
     hooks,
     instructions,
     mcp,
+    missing,
     prereqs,
     presets,
+    remotes,
     resolver_install,
     self_install,
     skills,
@@ -171,13 +173,16 @@ class Doctor:
         self._guarded("update state", self._update_state)
         self._guarded("merges", self._merges, bool(unreadable))
         if have_clone:
+            self._guarded("repo mode", self._mode, found if isinstance(found, str) else None)
             self._guarded("CLI", self._cli)
-            self._drift(
-                "resolver.user",
-                "the resolver's user copy in ~/.daily-dev/bin differs from the clone's config/",
-                None,
-                lambda ws: resolver_install.user_copy(ws, self.repo),
-            )
+            source = self._guarded("resolver source", self._resolver_source)
+            if source is not None:
+                self._drift(
+                    "resolver.user",
+                    "the resolver's user copy in ~/.daily-dev/bin differs from config/ at the commit the installs are at",
+                    None,
+                    lambda ws: resolver_install.user_copy(ws, source),
+                )
             if any(t.scope is Scope.user for t in installs):
                 self._drift(
                     "gitignore.global",
@@ -263,6 +268,26 @@ class Doctor:
                 Fix.user,
             )
         return True
+
+    def _mode(self, recorded: str | None) -> None:
+        problem = remotes.mode_mismatch(self.repo, recorded)
+        if problem is not None:
+            self.problem("clone.mode", f"{self.config}: {problem}", Fix.user)
+
+    def _resolver_source(self) -> Path | None:
+        """The ``config/`` the user copy should match: the newest commit the installs are at, or the clone before
+        any install; None when the CLI was built from a later commit, whose resolver repair never moves back."""
+        ws = Workspace(self.home, dry_run=True)
+        try:
+            ref = self_install.reference(ws, self.repo)
+            built = self_install.built_from(ws, self.repo, self.config)
+        except ValueError:
+            return self.repo  # config.unreadable says why
+        if ref == "HEAD":
+            return self.repo
+        if self_install.backwards(self.repo, ref, built):
+            return None
+        return source_tree.extract(self.repo, ref, self.home)
 
     def _prerequisites(self, editions: Iterable[Edition]) -> None:
         editions = list(editions)
@@ -493,8 +518,14 @@ class Doctor:
                 label,
             )
 
+        source = self._source(probe, mode, label)
+        if source is None:
+            self._edition_notes(probe, label)
+            return
+        root, ref = source
+
         def ctx_of(ws: Workspace) -> Context:
-            return self._context(ws, t, mode)
+            return dataclasses.replace(self._context(ws, t, mode), source_root=root, ref=ref)
 
         steps: list[tuple[str, str, Callable[[Context], None]]] = [
             ("skills.missing", "skills are missing", skills_step),
@@ -508,9 +539,29 @@ class Doctor:
         ]
         for fid, what, step in steps:
             self._drift(fid, what, t, lambda ws, step=step: step(ctx_of(ws)))
-        self._skill_notes(probe, label)
-        self._additions_changed(probe, label)
-        self._edition_notes(probe, label)
+        at = ctx_of(probe.ws)
+        self._skill_notes(at, label)
+        self._additions_changed(at, label)
+        self._edition_notes(at, label)
+
+    def _source(self, probe: Context, mode: str, label: str) -> tuple[Path | None, str] | None:
+        """Where the install's parts come from: the source tree at its ``ref`` (the clone for link mode), or at the
+        newer release a committed install's files already hold; None when the clone lacks the ``ref``."""
+        try:
+            at = missing.at_ref(probe)
+        except missing.NoRef:
+            return None  # the update.behind note says so
+        newer = missing.updated_elsewhere(probe, missing.trusted(self.repo, mode))
+        if newer is None:
+            return at.source_root, str(at.ref)
+        self.note(
+            "update.elsewhere",
+            f"updated elsewhere: the committed files match {newer.tag}, newer than this machine's record at "
+            f"{str(at.ref)[:12]}; daily-dev update records that release without rewriting them",
+            Fix.update,
+            label,
+        )
+        return source_tree.extract(self.repo, newer.commit, self.home), newer.commit
 
     def _readable(self, t: InstallTarget, label: str) -> bool:
         ok = True
@@ -537,7 +588,13 @@ class Doctor:
         if last is None:
             return
         if not gitops.has_commit(self.repo, last):
-            self.note("update.behind", f"the clone does not have the install's ref {last[:12]}", Fix.update, label)
+            self.note(
+                "update.behind",
+                f"the clone does not have the install's ref {last[:12]}, so repair puts back nothing for this install; "
+                "daily-dev update brings it to a commit the clone has",
+                Fix.update,
+                label,
+            )
             return
         count = gitops.try_git(["rev-list", "--count", f"{last}..HEAD"], self.repo)
         if count and count != "0":

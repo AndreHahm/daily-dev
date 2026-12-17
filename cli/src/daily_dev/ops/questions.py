@@ -56,17 +56,18 @@ GITHUB_USER = Question(
 
 
 def bootstrap(
-    edition_given: bool, scope_given: bool, fork_remotes: bool, recorded_mode: str | None
+    edition_given: bool, scope_given: bool, mode: str | None, clone_exists: bool
 ) -> Callable[[dict[str, Answer]], list[Question]]:
-    """The questions before the clone exists; ``fork_remotes`` is whether it exists with a fork's remotes."""
+    """The questions before anything is written. ``mode`` is the repo mode already known, from the clone or the
+    record, so it is asked only before Daily-Dev is on the machine; the fork's GitHub user only for a new clone."""
 
     def build(answers: dict[str, Answer]) -> list[Question]:
         out = [] if edition_given else [edition_choice()]
         if not scope_given:
             out.append(SCOPE)
-        if recorded_mode is None:
+        if mode is None:
             out.append(REPO_MODE)
-        if not fork_remotes and (recorded_mode or answers.get("repoMode")) == "fork":
+        if not clone_exists and (mode or answers.get("repoMode")) == "fork":
             out.append(GITHUB_USER)
         return out
 
@@ -94,7 +95,9 @@ def _feature(rec: dict[str, Any], key: str, on: str, off: str = "skip") -> str |
     return on if obj["enabled"] else off
 
 
-def for_edition(ctx: Context) -> list[Question]:
+def for_edition(ctx: Context, *, reconfigure: bool = False) -> list[Question]:
+    """The edition's questions, each offering its recorded answer for ``--yes``; ``reconfigure`` asks the skill
+    exclusions again too, which are otherwise never asked once recorded."""
     ed, rec, out = ctx.edition, _recorded(ctx), []
     a = ctx.answer
     if ctx.repository:
@@ -112,9 +115,12 @@ def for_edition(ctx: Context) -> list[Question]:
                 yes=None if tracked is None else ("commit" if tracked else "keep"),
             )
         )
-    names = clone.skill_names(ctx.clone, ed.source)
-    if not isinstance(rec.get("excludeSkills"), list):
+    names = clone.skill_names(ctx.source_base, ed.source)
+    recorded_excluded = rec.get("excludeSkills")
+    if reconfigure or not isinstance(recorded_excluded, list):
         suggest = ["dd-consult-oracle"] if sys.platform != "darwin" and "dd-consult-oracle" in names else []
+        if reconfigure:  # what is excluded now: the record's list, or nothing for a record from before it
+            suggest = [n for n in recorded_excluded if n in names] if isinstance(recorded_excluded, list) else []
         out.append(
             _q(
                 ctx,
@@ -274,14 +280,19 @@ def _with_instructions(ctx: Context) -> Context:
 
 
 def shared(
-    self_install_needed: bool, clone_path: Path, repository: bool
+    self_install_needed: bool, clone_path: Path, repository: bool, *, choices: bool = True
 ) -> Callable[[dict[str, Answer]], list[Question]]:
-    """The questions every edition of the run shares; the MCP settings layer is one for both editions."""
+    """The questions every edition of the run shares; the MCP settings layer is one for both editions.
+
+    ``clone_path`` is the source the MCP servers come from. Without ``choices`` (a run that only adds what is
+    missing to installs that exist), the MCP and oracle choices are not asked again.
+    """
 
     def build(answers: dict[str, Answer]) -> list[Question]:
         out = []
         opts = (O("keep", "Keep the current MCP settings"), O("choose", "Choose the servers"))
-        out.append(Question("mcp", "Change which optional MCP servers are enabled?", opts))
+        if choices:
+            out.append(Question("mcp", "Change which optional MCP servers are enabled?", opts))
         if answers.get("mcp") == "choose":
             team = " This writes the team settings in .daily-dev.json." if repository else ""
             names = tuple(O(n, n) for n in mcp.servers(clone_path))
@@ -297,7 +308,7 @@ def shared(
                     yes="skip",
                 )
             )
-        if sys.platform == "darwin":
+        if sys.platform == "darwin" and choices:
             out.append(
                 Question(
                     "oracle",

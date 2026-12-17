@@ -104,6 +104,67 @@ def reconcile(ctx: Context) -> None:
         ws.record(ctx.target.record, edits)
 
 
+def recorded(ctx: Context) -> list[str]:
+    """The presets the record lists as in place, secret protection's and the permission presets."""
+    rec = _edition(ctx)
+    return [
+        n for key in ("secretProtection", "permissionPresets") for n in _strings(_object(rec.get(key)).get("presets"))
+    ]
+
+
+def remove_preset(ctx: Context, name: str) -> None:
+    """Remove one preset: the managed rules only it holds among the recorded presets of its kind, then its name.
+
+    The settings write goes first, so an interruption leaves the record claiming a rule that is already gone.
+    """
+    if ctx.edition.presets is None:
+        return
+    secret = name in (BASELINE, TRIPWIRES)
+    kinds = ("deny",) if secret else KINDS
+    feature = "secretProtection" if secret else "permissionPresets"
+    rec = _edition(ctx)
+    obj = _object(rec.get(feature))
+    listed = _strings(obj.get("presets"))
+    if name not in listed:
+        return
+    rest = [n for n in listed if n != name]
+    held = {k: {r for n in rest for r in _preset(ctx, n).get(k, [])} for k in kinds}
+    mine = _preset(ctx, name)
+    managed_rules = (
+        {"deny": _strings(obj.get("managedDeny"))}
+        if secret
+        else {k: _strings(_object(obj.get("managed")).get(k)) for k in kinds}
+    )
+    drop = {k: [r for r in managed_rules[k] if r in mine.get(k, []) and r not in held[k]] for k in kinds}
+    ws, s = ctx.ws, ctx.target.settings("s")
+    settings = ws.read_json(s) or {}
+    perms = settings.get("permissions")
+    if isinstance(perms, dict) and any(drop.values()):
+        changed = False
+        for kind, rules in drop.items():
+            have = perms.get(kind)
+            if isinstance(have, list) and any(r in rules for r in have):
+                for rule in have:
+                    if rule in rules:
+                        ws.change(s, f"permissions.{kind}", Action.removed, rule)
+                keep = [r for r in have if r not in rules]
+                if keep:
+                    perms[kind] = keep
+                else:
+                    del perms[kind]
+                changed = True
+        if changed:
+            if not perms:
+                del settings["permissions"]
+            ws.save_json(s, settings, root=ctx.root_for(s))
+    if secret:
+        edits = [ctx.edit((feature, "managedDeny"), [r for r in managed_rules["deny"] if r not in drop["deny"]])]
+    else:
+        edits = [ctx.edit((feature, "managed", k), [r for r in managed_rules[k] if r not in drop[k]]) for k in kinds]
+    edits.append(ctx.edit((feature, "presets"), rest))
+    ws.record(ctx.target.record, edits)
+
+
 def _edition(ctx: Context) -> dict[str, Any]:
     obj = (ctx.ws.read_json(ctx.target.record) or {}).get(ctx.edition.name)
     return obj if isinstance(obj, dict) else {}

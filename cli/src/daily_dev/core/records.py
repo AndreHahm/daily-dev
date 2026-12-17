@@ -105,6 +105,7 @@ class EditionRecord(Model):
     instructionsTarget: str | None = None  # Codex User scope: "user", "project", or "both"
     instructionsFiles: list[str] | None = None  # User scope: a repository's file the additions also went to
     settingsAdded: list[str] | None = None  # shared settings install added, which uninstall may remove
+    skillRules: list[str] | None = None  # Claude: the Skill(...) allow rules install added, the only ones it removes
     secretProtection: SecretProtection | None = None
     taskContinuation: Feature | None = None
     permissionPresets: PermissionPresets | None = None

@@ -51,6 +51,14 @@ def add_skill(name: str) -> Change:
     return change
 
 
+def ahead_of_release(install, update, home: Path, ahead: str) -> None:
+    """Both editions installed, then moved past the latest release to ``ahead``, an unreleased commit."""
+    installed(install, home)
+    code, out = update("--yes", "--to", ahead)
+    assert code == 0, out
+    assert refs(home) == (ahead, ahead)
+
+
 def refs(home: Path) -> tuple[str, str]:
     c = load(config(home))
     return c["claude"]["ref"], c["codex"]["ref"]
@@ -82,9 +90,7 @@ def test_an_install_ahead_of_every_release_stays_unchanged_and_nothing_is_trashe
     home, upstream, install, update, push, clone
 ):
     ahead = push(add_skill("dd-unreleased"), "unreleased", tag=None)
-    git(clone, "fetch", "-q", "origin")
-    git(clone, "merge", "-q", "--ff-only", "origin/main")
-    installed(install, home)
+    ahead_of_release(install, update, home, ahead)
     push(note("LATER"), "later", tag=None)
     before = snapshot_tree(home / ".claude")
     code, out = update("--yes")
@@ -126,10 +132,8 @@ def test_an_install_without_a_version_takes_the_major_of_the_release_before_it(
 ):
     push(note("NEWS"), "minor")
     push(note("MAJOR"), "major", tag="v1.0.0")
-    push(note("UNRELEASED"), "unreleased", tag=None)
-    git(clone, "fetch", "-q", "origin")
-    git(clone, "merge", "-q", "--ff-only", "origin/main")
-    installed(install, home)
+    ahead = push(note("UNRELEASED"), "unreleased", tag=None)
+    ahead_of_release(install, update, home, ahead)
     release = push(note("PATCH"), "patch", tag="v1.0.1")
     code, out = update("--yes")
     assert code == 0, out
@@ -375,9 +379,7 @@ def test_installs_ahead_of_the_pin_keep_the_cli_and_the_resolver(home, upstream,
             f.write("# an unreleased resolver line\n")
 
     ahead = push(unreleased, "unreleased", tag=None)
-    git(clone, "fetch", "-q", "origin")
-    git(clone, "merge", "-q", "--ff-only", "origin/main")
-    installed(install, home)
+    ahead_of_release(install, update, home, ahead)
     c = load(config(home))
     c["cli"] = {"buildTree": git(clone, "rev-parse", f"{ahead}:cli")}  # built by an older daily-dev, no buildRef
     save(config(home), c)
@@ -487,9 +489,7 @@ def test_the_major_prompt_shows_the_changelog_first(home, upstream, install, pus
 
 def test_an_install_ahead_of_the_pin_still_runs_its_record_migrations(home, upstream, install, update, push, clone):
     ahead = push(add_skill("dd-unreleased"), "unreleased", tag=None)
-    git(clone, "fetch", "-q", "origin")
-    git(clone, "merge", "-q", "--ff-only", "origin/main")
-    installed(install, home)
+    ahead_of_release(install, update, home, ahead)
     c = load(config(home))
     c["claude"]["lastUpdateHead"] = c["claude"].pop("ref")
     c["claude"]["configVersion"] = 11

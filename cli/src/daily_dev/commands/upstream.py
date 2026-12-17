@@ -16,7 +16,7 @@ from daily_dev.core.answers import Answers
 from daily_dev.core.lock import write_lock
 from daily_dev.core.result import Action, Change, Refused, Report, UsageProblem, run
 from daily_dev.doctor.checks import recorded_context, skills_step
-from daily_dev.ops import clone, questions, record, remotes, skills
+from daily_dev.ops import claude_settings, clone, questions, record, remotes, skills
 from daily_dev.ops.base import Context, StepFailed, Workspace
 from daily_dev.ops.record import CONTRIBUTE
 from daily_dev.options import Answers as AnswersOption
@@ -158,6 +158,7 @@ def _add_contribute(ctx: Context) -> None:
         allow = perms.setdefault("allow", [])
         added = [r for r in (f"Skill({CONTRIBUTE})", f"Skill({CONTRIBUTE} *)") if r not in allow]
         if isinstance(allow, list) and added:
+            claude_settings.claim_rules(ctx, added)
             allow.extend(added)
             for rule in added:
                 ctx.ws.change(sl, "permissions.allow", Action.added, rule)
@@ -179,17 +180,7 @@ def _remove_contribute(ctx: Context) -> None:
     ws.remove(dest, root=ctx.root_for(dest))
     ws.change(dest, "", Action.removed)
     if "sl" in ctx.edition.settings:
-        sl = ctx.target.settings("sl")
-        personal = ws.read_json(sl) or {}
-        perms = personal.get("permissions")
-        allow = perms.get("allow") if isinstance(perms, dict) else None
-        rules = [f"Skill({CONTRIBUTE})", f"Skill({CONTRIBUTE} *)"]
-        if isinstance(allow, list) and any(r in allow for r in rules):
-            personal["permissions"]["allow"] = [r for r in allow if r not in rules]
-            for rule in rules:
-                if rule in allow:
-                    ws.change(sl, "permissions.allow", Action.removed, rule)
-            ws.write_json(sl, personal, root=ctx.root_for(sl))
+        claude_settings.remove_rules(ctx, [CONTRIBUTE])
 
 
 def mode_report(new: str, fork: str | None, answers: Answers, *, dry_run: bool, home: Path | None = None) -> Report:
@@ -210,14 +201,28 @@ def mode_report(new: str, fork: str | None, answers: Answers, *, dry_run: bool, 
             _reconcile(ws, repo, new)
         report.data["notes"] = [f"The repo mode is already {new}" + ("; nothing changed." if not ws.changes else ".")]
         return report
-    remotes.require_clean(repo, "switching the repo mode")
-    url = _fork_url(fork, answers) if new == "fork" and old != "fork" else None
+    # When the recorded mode disagrees with the remotes and the new one agrees, only the record moves.
+    mismatch = remotes.mode_mismatch(repo, old) is not None
+    shaped = mismatch and remotes.mode_mismatch(repo, new) is None
+    if mismatch and not shaped:
+        have = "fork" if remotes.fork_remotes(repo) else "clone (or source)"
+        msg = (
+            f"repoMode is {old} and {repo}'s remotes are a {have}'s, so {new} would disagree with them too; run "
+            f"daily-dev upstream mode {have.split()[0]} to record the mode the remotes have, then switch from there"
+        )
+        raise Refused(msg)
+    if not shaped:
+        remotes.require_clean(repo, "switching the repo mode")
+    url = _fork_url(fork, answers) if new == "fork" and old != "fork" and not shaped else None
     if url is not None and not remotes.reachable(repo, url):
         msg = f"git cannot reach the fork {url}; create it on GitHub first, or pass --fork with its URL"
         raise Refused(msg)
     report.warn(*answers.warnings)
     with nullcontext() if dry_run else write_lock(home):
-        report.data["remotes"] = remotes.rewrite(ws, repo, old, new, url)
+        before = remotes.urls(repo)
+        report.data["remotes"] = (
+            {"before": before, "after": before} if shaped else remotes.rewrite(ws, repo, old, new, url)
+        )
         ws.record(home / ".daily-dev" / "config.json", [(("repoMode",), new)])
         ws.apply()
         try:

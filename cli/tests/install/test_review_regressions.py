@@ -128,11 +128,18 @@ def test_skipping_presets_records_none_as_enabled(home, clone, install):
     install(
         *args, answers={**ANSWERS, "claude.permissionPresets": "readonly", "claude.secretProtection": "hooks-baseline"}
     )
-    code, _ = install(*args, answers={**ANSWERS, "claude.permissionPresets": "skip", "claude.secretProtection": "skip"})
+    off = {**ANSWERS, "claude.permissionPresets": "skip", "claude.secretProtection": "skip"}
+    code, out = install(*args, answers=off)
+    assert code == 0 and out["changes"] == [], "the choices are recorded, so only --reconfigure changes them"
+    code, _ = install(*args, "--reconfigure", answers=off)
     assert code == 0
     rec = load(home / ".daily-dev/config.json")["claude"]
-    assert rec["permissionPresets"]["presets"] == [] and rec["permissionPresets"]["managed"]["allow"]
+    assert rec["permissionPresets"]["presets"] == [] and rec["permissionPresets"]["managed"]["allow"] == []
     assert rec["secretProtection"]["enabled"] is False and rec["secretProtection"]["presets"] == []
+    assert rec["secretProtection"]["managedDeny"] == []
+    assert "permissions" not in load(home / ".claude/settings.json") or not any(
+        load(home / ".claude/settings.json")["permissions"].get(k) for k in ("deny", "ask")
+    )
     code, again = install(*args, answers=ANSWERS)
     assert again["changes"] == [], "a later --yes keeps the skip"
 
@@ -178,4 +185,5 @@ def test_reinstalling_an_install_from_before_the_record_keeps_its_ownership(home
     code, out = install("--edition", "claude", "--scope", "user", "--yes")
     assert code == 0, out
     rec = json.loads((home / ".daily-dev/config.json").read_text(encoding="utf-8"))["claude"]
-    assert rec["settingsAdded"] == ["env.CLAUDE_CODE_ENABLE_TODO_TOOLS", "statusLine"]
+    # The install exists, so only what is missing comes back; a status line the user removed stays removed.
+    assert rec["settingsAdded"] == ["env.CLAUDE_CODE_ENABLE_TODO_TOOLS"] and rec["configVersion"] == 9

@@ -141,9 +141,10 @@ def test_yes_answers_the_migrations_with_the_recommended_options(home, upstream,
 
 def test_a_fork_updates_from_upstream_and_its_default_branch(home, update, clone, tmp_path):
     bare = tmp_path / "real-upstream.git"
+    git(clone, "remote", "rename", "origin", "fork-origin")  # a fork updates from upstream only
     git(clone, "branch", "-m", "main", "trunk")
     git(tmp_path, "clone", "-q", "--bare", str(clone), str(bare))
-    git(bare, "tag", "v0.1.0", "HEAD")
+    git(bare, "tag", "-f", "v0.1.0", "HEAD")
     git(clone, "remote", "add", "upstream", str(bare))
     head = git(clone, "rev-parse", "HEAD")
     save(config(home), {"repoMode": "fork", "claude": {"ref": head, "configVersion": 12, "autoMode": "add"}})
@@ -153,6 +154,7 @@ def test_a_fork_updates_from_upstream_and_its_default_branch(home, update, clone
 
 
 def test_a_missing_remote_refuses(home, update, clone):
+    git(clone, "remote", "remove", "origin")
     head = git(clone, "rev-parse", "HEAD")
     save(config(home), {"repoMode": "clone", "claude": {"ref": head, "configVersion": 12, "autoMode": "add"}})
     code, out = update()

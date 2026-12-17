@@ -19,8 +19,12 @@ IGNORED = (
 )
 
 
-def user_copy(ws: Workspace, clone: Path) -> None:
+def user_copy(ws: Workspace, clone: Path, *, add_only: bool = False) -> None:
+    """The user copy from ``config/`` of ``clone`` (a source tree or the clone); ``add_only`` writes it only when a
+    file of it is missing, and then every file, so the copy always matches its own SHA256SUMS."""
     folder = ws.home / ".daily-dev" / "bin"
+    if add_only and all(ws.exists(folder / name) for name in FILES):
+        return
     for name in FILES:
         src, dest = clone / "config" / name, folder / name
         text = src.read_text(encoding="utf-8")
@@ -40,8 +44,11 @@ def _example(resolver: Resolver) -> str:
     return out.stdout if out.stdout.endswith("\n") else out.stdout + "\n"
 
 
-def init(ws: Workspace, root: Path) -> None:
-    """Prepare one repository's settings: the project copy and ``.daily-dev/config.example.json``."""
+def init(ws: Workspace, root: Path, *, add_only: bool = False) -> None:
+    """Prepare one repository's settings: the project copy and ``.daily-dev/config.example.json``.
+
+    ``add_only`` puts each in place only when it is missing and leaves an existing one alone, changed or not.
+    """
     tracked = gitops.tracked_resolver(root)
     if tracked:
         msg = f"git tracks a resolver in .daily-dev ({', '.join(tracked)}); daily-dev never runs or replaces one"
@@ -51,7 +58,8 @@ def init(ws: Workspace, root: Path) -> None:
     if not ws.exists(user):
         msg = f"the user copy {user} is missing; run daily-dev install first"
         raise StepFailed(msg)
-    in_sync = all(
+    present = all((project / n).is_file() for n in FILES)
+    in_sync = (add_only and present) or all(
         (project / n).is_file() and ws.read_text(user.parent / n) == (project / n).read_text(encoding="utf-8")
         for n in FILES
     )
@@ -68,11 +76,13 @@ def init(ws: Workspace, root: Path) -> None:
     example = root / ".daily-dev" / "config.example.json"
     current = ws.read_text(example)
     if in_sync:
+        if add_only and current is not None:
+            return
         text = _example(resolver)
         if current != text:
             ws.write_text(example, text, root=root)
             ws.change(example, "", Action.added if current is None else Action.changed)
-    else:
+    elif not (add_only and current is not None):
         # The project copy appears only when the sync runs, so the example is written after it.
         ws.change(example, "", Action.added if current is None else Action.changed)
         ws.act(lambda: atomic_write(example, _example(resolver), root=root))

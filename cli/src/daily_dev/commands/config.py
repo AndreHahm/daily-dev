@@ -5,21 +5,25 @@ project copy inside a repository, under ``core/resolver.py``'s rules) and report
 """
 
 import json
-from collections.abc import Callable
+import os
+import shutil
+import subprocess
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Any
 
 import typer
 
-from daily_dev.core import gitops
+from daily_dev.core import files, gitops
 from daily_dev.core.answers import Answers, Option, Question
 from daily_dev.core.lock import write_lock
 from daily_dev.core.resolver import Resolver, ResolverMissing, ResolverRun
-from daily_dev.core.result import Action, Change, Exit, Report, UsageProblem, run
+from daily_dev.core.result import Action, Change, Exit, Refused, Report, UsageProblem, run
 from daily_dev.core.target import NotARepository
 from daily_dev.ops import resolver_install
 from daily_dev.options import Answers as AnswersOption
-from daily_dev.options import ConfirmUserAnswers, Json, Layer, LayerOption, RepositoryRoot, Yes
+from daily_dev.options import ConfirmUserAnswers, DryRun, Json, Layer, LayerOption, RepositoryRoot, Yes
 
 config_app = typer.Typer(
     no_args_is_help=True,
@@ -51,13 +55,7 @@ def _resolver(root: Path | None, home: Path) -> Resolver:
 
 def _call(resolver: Resolver, args: list[str]) -> ResolverRun:
     """Run the resolver; its usage errors (exit 1), such as an unknown key or a layer refusal, end the run."""
-    out = resolver.run(args)
-    if out.code == 1 and not isinstance(out.data, dict):
-        message = out.stderr.strip().removeprefix("dd-config: ") or f"dd-config {args[0]} failed"
-        if message.startswith(("cannot write", "cannot read")):
-            raise LayerFileError(message)
-        raise UsageProblem(message)
-    return out
+    return _checked(resolver.run(args), args)
 
 
 def _resolved(report: Report, out: ResolverRun) -> dict[str, Any]:
@@ -194,15 +192,96 @@ def team_question(key: str, value: str | None, current: dict[str, Any], path: st
     )
 
 
-def _write(
+def _layer_files(resolver: Resolver, home: Path) -> dict[str, Path]:
+    """Where the resolver keeps each layer, by name; the dry run copies them, never reads their keys."""
+    out = {"user": home / ".daily-dev" / "config.json"}
+    if resolver.root is not None:
+        out["team"] = resolver.root / ".daily-dev.json"
+        out["local"] = gitops.main_checkout(resolver.root) / ".daily-dev" / "config.local.json"
+    return out
+
+
+def preview_copy(resolver: Resolver) -> Path:
+    """The copy a write would run, without restoring a missing project copy, which would be a write."""
+    if resolver.root is not None:
+        tracked = gitops.tracked_resolver(resolver.root)
+        if tracked:
+            msg = f"git tracks a resolver in .daily-dev ({', '.join(tracked)}); daily-dev never runs one git tracks"
+            raise Refused(msg)
+        project = resolver.root / ".daily-dev" / "bin" / "dd-config"
+        if project.is_file():
+            return project
+    if not resolver.user_copy.is_file():
+        msg = f"the settings resolver is not installed at {resolver.user_copy}"
+        raise ResolverMissing(msg)
+    return resolver.user_copy
+
+
+@contextmanager
+def _preview(resolver: Resolver, home: Path) -> Generator[Callable[[list[str]], ResolverRun]]:
+    """Run the resolver on copies of the layer files in a scratch folder, so a write there changes nothing real.
+
+    The resolver checks the key, the value, and the layer as it does for a real write; its output names the real
+    files. An ``artifactRoot`` value is checked against the scratch repository, not the real one.
+    """
+    executable = preview_copy(resolver)
+    scratch = files.temp_dir("config")
+    try:
+        scratch_home = scratch / "home"
+        cwd = scratch_home
+        layers = _layer_files(resolver, home)
+        copies = {"user": scratch_home / ".daily-dev" / "config.json"}
+        if resolver.root is not None:
+            cwd = scratch / "repo"
+            cwd.mkdir()
+            gitops.git(["init", "-q"], cwd)
+            copies["team"] = cwd / ".daily-dev.json"
+            copies["local"] = cwd / ".daily-dev" / "config.local.json"
+        for name, real in layers.items():
+            if real.is_file():
+                copies[name].parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(real, copies[name])
+        scratch_home.mkdir(exist_ok=True)
+        env = {**os.environ, "HOME": str(scratch_home)}
+        if resolver.root is None:
+            env["GIT_DIR"] = str(executable / "no-repository")  # only the user layer, as Resolver runs it
+
+        def call(args: list[str]) -> ResolverRun:
+            result = subprocess.run(  # noqa: S603 - a resolver path daily-dev checked, list arguments
+                [str(executable), *args], cwd=cwd, env=env, capture_output=True, text=True, check=False
+            )
+            out, err = result.stdout, result.stderr
+            for name, copy in copies.items():
+                for shown in {str(copy), os.path.realpath(copy)}:
+                    out, err = out.replace(shown, str(layers[name])), err.replace(shown, str(layers[name]))
+            return ResolverRun(result.returncode, out, err)
+
+        yield call
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+def _checked(out: ResolverRun, args: list[str]) -> ResolverRun:
+    """As ``_call``: the resolver's usage errors end the run."""
+    if out.code == 1 and not isinstance(out.data, dict):
+        message = out.stderr.strip().removeprefix("dd-config: ") or f"dd-config {args[0]} failed"
+        if message.startswith(("cannot write", "cannot read")):
+            raise LayerFileError(message)
+        raise UsageProblem(message)
+    return out
+
+
+def write(
     root: Path | None,
     key: str,
     value: str | None,
     layer: Layer,
     given: Callable[[], Answers],
     as_json: bool,
+    dry_run: bool = False,
 ) -> Callable[[], Report]:
     def body(resolver: Resolver, report: Report, _as_json: bool, home: Path) -> None:
+        report.dry_run = dry_run
         answers = given()  # inside the operation, so a bad answers file is a usage error
         top = resolver.root
         if layer is not Layer.user and top is None:
@@ -220,8 +299,14 @@ def _write(
         args = (
             ["set", key, value, "--layer", str(layer)] if value is not None else ["unset", key, "--layer", str(layer)]
         )
-        with write_lock(home):
-            written = _call(resolver, args)
+        if dry_run:
+            with _preview(resolver, home) as preview:
+                written = _checked(preview(args), args)
+                after = _checked(preview(["get", key]), ["get", key])
+        else:
+            with write_lock(home):
+                written = _call(resolver, args)
+            after = None
         if written.code != 0 or not isinstance(written.data, dict):
             report.problem("resolver-failed", written.stderr.strip() or f"dd-config exited {written.code}")
             return
@@ -232,7 +317,7 @@ def _write(
             report.changes.append(Change(file, key, action))
         else:
             notes.append(f"{key} is not set in the {layer} layer; nothing changed.")
-        effect = _resolved(report, _call(resolver, ["get", key])).get(key, {})
+        effect = _resolved(report, after or _call(resolver, ["get", key])).get(key, {})
         report.data.update(setting=key, layer=str(layer), path=file, changed=bool(written.data.get("changed")))
         report.data["value"] = effect.get("value")
         report.data["source"] = effect.get("source")
@@ -241,8 +326,11 @@ def _write(
             notes.append(f"The {source} layer still overrides it: {key} = {_text(effect.get('value'))}.")
         elif not as_json:
             notes.append(f"In effect now: {_line(key, effect)}.")
-        if layer is Layer.team and written.data.get("changed"):
+        if layer is Layer.team and written.data.get("changed") and not dry_run:
             notes.append(f"Commit {file} so the change reaches everyone else.")
+        if dry_run:
+            notes = [n.replace("In effect now:", "In effect after the write:") for n in notes]
+            notes.append("Dry run: nothing was written.")
         report.data["notes"] = notes
 
     return _operation(root, as_json, body)
@@ -258,13 +346,14 @@ def set_(
     answers: AnswersOption = None,
     confirm_user_answers: ConfirmUserAnswers = False,
     json: Json = False,
+    dry_run: DryRun = False,
 ) -> None:
     """Write one setting to a layer; the resolver checks the value and the layers the setting allows."""
 
     def given() -> Answers:
         return Answers(answers, yes=yes, confirm_user_answers=confirm_user_answers, json_output=json)
 
-    run(_write(root, key, value, layer, given, json), as_json=json)
+    run(write(root, key, value, layer, given, json, dry_run), as_json=json, dry_run=dry_run)
 
 
 @config_app.command("unset")
@@ -276,10 +365,11 @@ def unset(
     answers: AnswersOption = None,
     confirm_user_answers: ConfirmUserAnswers = False,
     json: Json = False,
+    dry_run: DryRun = False,
 ) -> None:
     """Remove one setting from a layer, so the next layer down applies."""
 
     def given() -> Answers:
         return Answers(answers, yes=yes, confirm_user_answers=confirm_user_answers, json_output=json)
 
-    run(_write(root, key, None, layer, given, json), as_json=json)
+    run(write(root, key, None, layer, given, json, dry_run), as_json=json, dry_run=dry_run)

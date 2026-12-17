@@ -24,6 +24,32 @@ def names(clone: Path) -> list[str]:
     return out.splitlines() if out else []
 
 
+def fork_remotes(clone: Path) -> bool:
+    """Whether the clone has a fork's remotes: ``origin`` to push to and ``upstream`` to update from."""
+    return {"origin", "upstream"} <= set(names(clone))
+
+
+def mode_mismatch(clone: Path, recorded: str | None) -> str | None:
+    """Why the recorded repo mode disagrees with the clone's remotes, or None when it agrees or none is recorded.
+
+    A fork has ``origin`` and ``upstream``; a clone or a source checkout has no ``upstream``, so the remotes cannot
+    tell those two apart and either agrees with them.
+    """
+    if recorded is None:
+        return None
+    fork = fork_remotes(clone)
+    if recorded in MODES and (recorded == "fork") == fork:
+        return None
+    have = (
+        "a fork's remotes, origin and upstream" if fork else "no upstream remote, as a clone or a source checkout has"
+    )
+    fix = "fork" if fork else "clone (or source, if you push to the Daily-Dev repository itself)"
+    return (
+        f"repoMode is {recorded}, but {clone} has {have}; run daily-dev upstream mode {fix} to record the mode "
+        "the remotes have"
+    )
+
+
 def url(clone: Path, remote: str) -> str | None:
     """The URL as configured; ``get-url`` would apply a ``url.insteadOf`` rewrite, which a switch must keep."""
     return gitops.try_git(["config", "--get", f"remote.{remote}.url"], clone)
