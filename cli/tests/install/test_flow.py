@@ -265,10 +265,14 @@ def test_the_cli_reinstalls_itself_only_with_the_user(home, clone, install, tool
     assert code == 0 and "tool install" not in tools.read_text(encoding="utf-8")
     code, out = install(*args, answers={**ANSWERS, "selfInstall": "install"}, confirm=True)
     assert code == 0, out["problems"]
-    assert f"tool install --reinstall --constraints {clone}/cli/constraints.txt {clone}/cli" in tools.read_text(
+    # The install exists now, so the CLI is built from the source tree of the commit it records.
+    head = git(clone, "rev-parse", "HEAD")
+    built = home / ".daily-dev/trees" / head / "cli"
+    assert f"tool install --reinstall --constraints {built}/constraints.txt {built}" in tools.read_text(
         encoding="utf-8"
     )
-    assert load(home / ".daily-dev/config.json")["cli"]["buildTree"] == git(clone, "rev-parse", "HEAD:cli")
+    cli = load(home / ".daily-dev/config.json")["cli"]
+    assert cli["buildTree"] == git(clone, "rev-parse", "HEAD:cli") and cli["buildRef"] == head
     code, out = install(*args, answers={**ANSWERS, "selfInstall": "install"}, confirm=True)
     assert code == 4 or out["changes"] == [], "a matching build tree asks nothing and changes nothing"
 

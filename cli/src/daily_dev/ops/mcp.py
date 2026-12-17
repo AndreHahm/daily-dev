@@ -32,13 +32,13 @@ def _resolver(ctx: Context) -> Resolver:
 
     A real run has installed the user copy and, in Repository scope, the project copy by now. A dry run has
     written neither, so it reads with the copy the real run would put in place: the project copy is a verified
-    copy of the user copy, and the user copy one of the clone's ``config/dd-config``.
+    copy of the user copy, and the user copy one of the source's ``config/dd-config``.
     """
     resolver = Resolver(ctx.target.root, home=ctx.home)
     if ctx.ws.dry_run:
         project = ctx.target.root / ".daily-dev" / "bin" / "dd-config" if ctx.target.root else None
         if not (project and project.is_file()):
-            copy = resolver.user_copy if resolver.user_copy.is_file() else ctx.clone / "config" / "dd-config"
+            copy = resolver.user_copy if resolver.user_copy.is_file() else ctx.source_base / "config" / "dd-config"
             resolver = Resolver(None, home=ctx.home, executable=copy, cwd=ctx.target.base)
     return resolver
 
@@ -60,7 +60,7 @@ def _read(ctx: Context, resolver: Resolver, names: list[str]) -> dict[str, bool]
 
 
 def plan(ctx: Context) -> None:
-    src = servers(ctx.clone)
+    src = servers(ctx.source_base)
     names = list(src)
     try:
         resolver = _resolver(ctx)

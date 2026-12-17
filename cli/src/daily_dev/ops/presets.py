@@ -14,7 +14,7 @@ READONLY, DEV_TOOLS = "dd-readonly", "dd-dev-tools"
 
 def _preset(ctx: Context, name: str) -> dict[str, Any]:
     folder = ctx.edition.presets
-    return json.loads((ctx.clone / str(folder) / f"{name}.json").read_text(encoding="utf-8"))
+    return json.loads((ctx.source_base / str(folder) / f"{name}.json").read_text(encoding="utf-8"))
 
 
 def chosen(ctx: Context) -> tuple[list[str], list[str]]:

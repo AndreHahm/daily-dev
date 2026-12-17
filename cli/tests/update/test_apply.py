@@ -33,12 +33,14 @@ def release(work: Path) -> None:
     (skills / "dd-new/SKILL.md").write_text(f"---\nname: dd-new\ndescription: new\n---\n{body}", encoding="utf-8")
 
 
-def test_an_update_brings_every_install_to_the_head(home, upstream, install, update, push, clone):
+def test_an_update_brings_every_install_to_the_latest_release(home, upstream, install, update, push, clone):
     installed(install, home)
+    before = git(clone, "rev-parse", "HEAD")
     head = push(release, "release")
     code, out = update("--yes")
     assert code == 0, out
-    assert git(clone, "rev-parse", "HEAD") == head
+    assert out["run"]["tag"] == "v0.1.1"
+    assert git(clone, "rev-parse", "HEAD") == before  # the clone's branch is left alone
     skills = home / ".claude/skills"
     assert "A new paragraph." in (skills / "dd-help/SKILL.md").read_text(encoding="utf-8")
     assert (skills / "dd-new").is_dir() and (skills / "dd-settings").is_dir()
@@ -247,8 +249,15 @@ def test_a_failed_reinstall_stops_before_any_install_changes(home, upstream, ins
     assert after.get("cli", {}).get("buildTree") == before.get("cli", {}).get("buildTree")
 
 
-def test_a_dirty_clone_is_stashed_when_the_user_says_so(home, upstream, install, update, push, clone):
-    installed(install, home)
+def link_record(head: str) -> dict:
+    rec: dict = {"ref": head, "configVersion": 12, "autoMode": "auto", "excludeSkills": []}
+    rec |= {"linkSkills": True, "secretProtection": {"enabled": False}, "taskContinuation": {"enabled": False}}
+    rec |= {"permissionPresets": {"presets": [], "managed": {"allow": [], "ask": [], "deny": []}}}
+    return rec
+
+
+def test_a_dirty_clone_is_stashed_for_a_link_mode_install_when_the_user_says_so(home, upstream, update, push, clone):
+    save(config(home), {"repoMode": "source", "claude": link_record(git(clone, "rev-parse", "HEAD"))})
     head = push(release, "release")
     (clone / "claude/skills/dd-help/local.md").write_text("draft\n", encoding="utf-8")
     code, out = update("--yes")
@@ -258,6 +267,19 @@ def test_a_dirty_clone_is_stashed_when_the_user_says_so(home, upstream, install,
     assert code == 0, out
     assert git(clone, "rev-parse", "HEAD") == head
     assert "daily-dev update" in git(clone, "stash", "list")
+
+
+def test_a_dirty_clone_is_left_alone_without_a_link_mode_install(home, upstream, install, update, push, clone):
+    installed(install, home)
+    before = git(clone, "rev-parse", "HEAD")
+    head = push(release, "release")
+    (clone / "claude/skills/dd-help/local.md").write_text("draft\n", encoding="utf-8")
+    code, out = update("--yes")
+    assert code == 0, out
+    assert "cloneDirty" not in {q["id"] for q in out.get("questions", [])}
+    assert git(clone, "rev-parse", "HEAD") == before and git(clone, "stash", "list") == ""
+    assert (clone / "claude/skills/dd-help/local.md").is_file()
+    assert load(config(home))["claude"]["ref"] == head
 
 
 def test_a_gone_repository_record_is_dropped(home, upstream, install, update, clone):

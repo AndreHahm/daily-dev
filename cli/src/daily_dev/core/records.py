@@ -126,7 +126,8 @@ class Oracle(Model):
 
 
 class Cli(Model):
-    buildTree: str | None = None  # git rev-parse HEAD:cli of the clone the installed CLI was built from
+    buildTree: str | None = None  # git rev-parse <commit>:cli of the commit the installed CLI was built from
+    buildRef: str | None = None  # that commit
 
 
 class SharedConfig(Model):

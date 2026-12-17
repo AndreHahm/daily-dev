@@ -13,9 +13,10 @@ from pathlib import Path
 from typing import Any
 
 from daily_dev.core import gitops, records, target
-from daily_dev.core.answers import Question
+from daily_dev.core.answers import Option, Question
 from daily_dev.core.editions import EDITIONS, Edition, Scope
 from daily_dev.core.files import read_json
+from daily_dev.core.releases import Release
 from daily_dev.core.target import InstallTarget
 from daily_dev.ops import shared_settings
 from daily_dev.ops.base import Context, Workspace
@@ -24,6 +25,7 @@ from daily_dev.update.migrations.base import Blocked, Step
 from daily_dev.update.migrations.claude import LEGACY_KEYS
 
 OBJECT_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+HEADING = re.compile(r"## \[?v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\b")
 
 
 def folder_name(t: InstallTarget) -> str:
@@ -218,3 +220,94 @@ def cli_change(clone: Path, head: str, built: str | None) -> dict[str, Any]:
         else None
     )
     return {"buildTree": built, "headTree": tree, "changed": changed, "diffstat": stat}
+
+
+def linked(ctx: Context) -> bool:
+    """Whether the install links its skills into the clone, so it follows the clone instead of a release."""
+    return recorded(ctx, "linkSkills") is True
+
+
+# Choosing the release.
+
+
+def _commit(clone: Path, ref: str | None) -> str | None:
+    """The commit ``ref`` names, or None when it is missing or the clone cannot resolve it."""
+    if not ref or not gitops.has_commit(clone, ref):
+        return None
+    return gitops.head(clone, ref)
+
+
+def major(clone: Path, found: list[Release], ref: str | None) -> int | None:
+    """The major of the install at ``ref``: its own release's, else the nearest release before it.
+
+    None for a ref the clone lacks or one no release comes before, such as a record from before the releases.
+    """
+    commit = _commit(clone, ref)
+    if commit is None:
+        return None
+    at = [r for r in found if r.commit == commit]
+    before = at or [r for r in found if gitops.is_ancestor(clone, r.commit, commit)]
+    return max(before).key[0] if before else None
+
+
+@dataclass(frozen=True)
+class Choice:
+    """The release an update moves to, and the latest release of the next major, which only the user may cross to."""
+
+    release: Release
+    newer: Release | None = None
+
+
+def choose(clone: Path, found: list[Release], refs: list[str | None]) -> Choice:
+    """The latest release of the oldest install's major; installs without a major take the latest of any.
+
+    ``found`` is not empty.
+    """
+    majors = [m for ref in refs if (m := major(clone, found, ref)) is not None]
+    if not majors:
+        return Choice(found[-1])
+    oldest = min(majors)
+    stay = max(r for r in found if r.key[0] == oldest)
+    later = [r for r in found if r.key[0] > oldest]
+    if not later:
+        return Choice(stay)
+    following = min(r.key[0] for r in later)
+    return Choice(stay, max(r for r in later if r.key[0] == following))
+
+
+def ahead(clone: Path, pin: str, ref: str | None) -> bool:
+    """Whether the install at ``ref`` is past ``pin``, which would move it backwards."""
+    commit = _commit(clone, ref)
+    return commit is not None and commit != pin and gitops.is_ancestor(clone, pin, commit)
+
+
+def major_question(choice: Choice) -> Question:
+    newer = choice.newer
+    assert newer is not None  # noqa: S101 - only asked when a newer major exists
+    now, next_ = choice.release.key[0], newer.key[0]
+    return Question(
+        "crossMajor",
+        f"Update to v{next_} (changelog below)?",
+        (
+            Option("stay", f"Stay on v{now}", f"Update to {choice.release.tag}, the latest v{now} release"),
+            Option("cross", f"Cross to v{next_}", f"Update to {newer.tag}; read its changelog first"),
+        ),
+        user_only=True,
+        yes="stay",
+    )
+
+
+def major_changelog(clone: Path, newer: Release) -> list[str]:
+    """The sections of ``CHANGELOG.md`` at ``newer`` for the releases of its major, newest first."""
+    text = gitops.try_git(["show", f"{newer.commit}:CHANGELOG.md"], clone) or ""
+    sections: list[list[str]] = []
+    current: list[str] | None = None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            match = HEADING.match(line)
+            current = [] if match and int(match[1]) == newer.key[0] else None
+            if current is not None:
+                sections.append(current)
+        if current is not None:
+            current.append(line)
+    return ["\n".join(s).strip() for s in sections]

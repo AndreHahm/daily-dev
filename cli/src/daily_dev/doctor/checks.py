@@ -434,12 +434,14 @@ class Doctor:
         ws = Workspace(self.home, dry_run=True)
         try:
             outdated = self_install.needed(ws, self.repo, self.config)
+            ref = self_install.reference(ws, self.repo)
         except ValueError:
-            outdated = False  # config.unreadable says why
+            outdated, ref = False, "HEAD"  # config.unreadable says why
         if outdated:
+            at = "the clone's HEAD" if ref == "HEAD" else f"{ref[:12]}, the commit the installs are at"
             self.note(
                 "cli.outdated",
-                f"daily-dev was not built from the clone's current cli/ ({self.repo}); daily-dev update "
+                f"daily-dev was not built from cli/ at {at} ({self.repo}); daily-dev update "
                 "--allow-self-update reinstalls it",
                 Fix.update,
             )

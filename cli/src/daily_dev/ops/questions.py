@@ -291,7 +291,7 @@ def shared(
             out.append(
                 Question(
                     "selfInstall",
-                    "Reinstall daily-dev itself from the clone, so the CLI matches it? This runs uv.",
+                    "Reinstall daily-dev itself from the commit the installs are at, so the CLI matches them? This runs uv.",
                     (O("install", "Reinstall it"), O("skip", "Skip")),
                     user_only=True,
                     yes="skip",
