@@ -69,13 +69,13 @@ def test_a_repo_mode_that_disagrees_with_the_remotes_is_a_problem(here, clone, u
     code, out = doctor()
     assert code == 1
     [finding] = [f for f in out["findings"] if f["id"] == "clone.mode"]
-    assert finding["fix"] == "user" and "daily-dev upstream mode fork" in finding["message"]
+    assert finding["fix"] == "user" and "daily-dev repo mode fork" in finding["message"]
 
 
 def test_the_mode_switch_named_by_the_finding_fixes_it(here, clone, upstream, doctor, run, tmp_path):  # noqa: F811
     git(clone, "remote", "rename", "origin", "upstream")
     git(clone, "remote", "add", "origin", str(tmp_path / "fork.git"))
-    result = run("upstream", "mode", "fork", "--json")
+    result = run("repo", "mode", "fork", "--json")
     assert result.exit_code == 0, result.stdout
     assert load(here / ".daily-dev/config.json")["repoMode"] == "fork"
     _, out = doctor()
@@ -249,8 +249,8 @@ def test_install_refuses_an_install_updated_elsewhere_and_points_to_update(team,
 def test_a_switch_that_still_disagrees_with_the_remotes_refuses(here, clone, run, tmp_path):
     git(clone, "remote", "rename", "origin", "upstream")
     git(clone, "remote", "add", "origin", str(tmp_path / "fork.git"))
-    result = run("upstream", "mode", "source", "--json")
-    assert result.exit_code == 3 and "upstream mode fork" in result.stdout, result.stdout
+    result = run("repo", "mode", "source", "--json")
+    assert result.exit_code == 3 and "repo mode fork" in result.stdout, result.stdout
     assert load(here / ".daily-dev/config.json")["repoMode"] == "clone"
 
 

@@ -6,7 +6,7 @@ Daily-Dev skills improve through daily use. When Claude learns something that wo
 
 During [Daily-Dev setup](SETUP.md) (`daily-dev install` or the manual path), choose **Contribute (fork)** when asked your relationship to Daily-Dev. This sets `repoMode: "fork"` in `~/.daily-dev/config.json` and configures the remotes so PRs target the upstream repo.
 
-If you already set up with clone mode, `daily-dev upstream mode fork` converts your clone to a fork, and `/dd-contribute-daily-dev` offers to do it for you.
+If you already set up with clone mode, `daily-dev repo mode fork` converts your clone to a fork, and `/dd-contribute-daily-dev` and `daily-dev contribute submit` offer to do it for you.
 
 ## How It Works
 

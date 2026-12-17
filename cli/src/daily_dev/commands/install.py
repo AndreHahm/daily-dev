@@ -84,7 +84,7 @@ def clone_mode(repo: Path, recorded: str | None, config: Path) -> tuple[str, str
         return "fork", None
     note = (
         f"Recorded repoMode clone, since {repo} has no upstream remote. If you push to the Daily-Dev repository "
-        "itself, run daily-dev upstream mode source."
+        "itself, run daily-dev repo mode source."
     )
     return "clone", note
 

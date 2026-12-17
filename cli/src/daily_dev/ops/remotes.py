@@ -1,4 +1,4 @@
-"""The clone's remotes: what each repo mode expects, and the git facts ``upstream`` and ``contribute`` read.
+"""The clone's remotes: what each repo mode expects, and the git facts ``repo`` and ``contribute`` read.
 
 A clone or a source checkout has ``origin`` at the upstream repository; a fork has its own ``origin`` and the
 upstream repository as ``upstream``. Nothing here fetches unless its name says so.
@@ -6,17 +6,37 @@ upstream repository as ``upstream``. Nothing here fetches unless its name says s
 
 import shutil
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from daily_dev.core import gitops
+from daily_dev.core import files, gitops
 from daily_dev.core.result import Action, Refused, Report
+from daily_dev.ops import clone as clone_ops
 from daily_dev.ops.base import Workspace
 from daily_dev.update.source import remote_for
 
 MODES = ("clone", "fork", "source")
+
+
+def require_clone(home: Path) -> Path:
+    """The clone, ``~/.daily-dev/repo``; refuses when it does not exist."""
+    repo = clone_ops.path(home)
+    if not clone_ops.check(home):
+        msg = f"{repo} does not exist; run daily-dev install first"
+        raise Refused(msg)
+    return repo
+
+
+def recorded_mode(home: Path) -> str:
+    """``repoMode`` from ``~/.daily-dev/config.json``, ``clone`` when it is missing or unknown."""
+    try:
+        value = (files.read_json(home / ".daily-dev" / "config.json") or {}).get("repoMode")
+    except ValueError as error:
+        msg = f"~/.daily-dev/config.json does not parse: {error}"
+        raise Refused(msg) from error
+    return value if isinstance(value, str) and value in MODES else "clone"
 
 
 def names(clone: Path) -> list[str]:
@@ -45,7 +65,7 @@ def mode_mismatch(clone: Path, recorded: str | None) -> str | None:
     )
     fix = "fork" if fork else "clone (or source, if you push to the Daily-Dev repository itself)"
     return (
-        f"repoMode is {recorded}, but {clone} has {have}; run daily-dev upstream mode {fix} to record the mode "
+        f"repoMode is {recorded}, but {clone} has {have}; run daily-dev repo mode {fix} to record the mode "
         "the remotes have"
     )
 
@@ -102,11 +122,38 @@ def current_branch(clone: Path) -> str | None:
     return gitops.try_git(["symbolic-ref", "--short", "-q", "HEAD"], clone)
 
 
-def require_clean(clone: Path, what: str) -> None:
-    """Refuse ``what`` while the clone has local changes or commits that are on no remote."""
-    dirty = gitops.status(clone)
+def _changes(clone: Path) -> list[list[str]]:
+    """Each local change's paths, unquoted: one, or for a rename or copy the new path and then the old one."""
+    items = gitops.git(["status", "--porcelain", "-z", "--untracked-files=normal"], clone).split("\0")
+    out: list[list[str]] = []
+    i = 0
+    while i < len(items):
+        entry = items[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        paths = [entry[3:]]
+        if "R" in entry[:2] or "C" in entry[:2]:
+            paths.append(items[i] if i < len(items) else "")
+            i += 1
+        out.append(paths)
+    return out
+
+
+def _under(path: str, folders: Sequence[str]) -> bool:
+    path = path.rstrip("/")
+    return any(path == folder or path.startswith(f"{folder}/") for folder in folders)
+
+
+def require_clean(clone: Path, what: str, keep: Sequence[str] = ()) -> None:
+    """Refuse ``what`` while the clone has local changes or commits that are on no remote.
+
+    A change under the folders in ``keep``, which the caller commits next, does not count; a rename or copy counts
+    unless both of its paths are under them.
+    """
+    dirty = [paths for paths in _changes(clone) if not (keep and all(_under(p, keep) for p in paths))]
     if dirty:
-        listed = ", ".join(line[3:] for line in dirty[:5])
+        listed = ", ".join(" -> ".join(reversed(paths)) for paths in dirty[:5])
         msg = f"{clone} has local changes ({listed}); commit or stash them before {what}"
         raise Refused(msg)
     count = unpushed(clone)
