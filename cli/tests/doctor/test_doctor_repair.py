@@ -392,6 +392,23 @@ def test_a_dead_skill_link_in_link_mode_is_relinked(
     assert link.is_symlink()
 
 
+def test_a_link_mode_install_behind_the_clone_points_to_update(
+    home, clone, install, machine, doctor, tmp_path, monkeypatch
+):
+    save(home / ".daily-dev" / "config.json", {"repoMode": "source"})
+    answers = {**FULL, "repoMode": "source", "claude.skillMode": "link", "claude.customized": "keep"}
+    code, out = install("--edition", "claude", "--scope", "user", "--yes", answers=answers)
+    assert code == 0, out
+    point_at_upstream(clone)
+    monkeypatch.chdir(tmp_path)
+    (clone / "NEWS").write_text("ahead\n", encoding="utf-8")
+    git(clone, "add", "NEWS")
+    git(clone, "commit", "-q", "-m", "ahead")
+    _, out = doctor()
+    [behind] = [f for f in out["findings"] if f["id"] == "update.behind"]
+    assert behind["fix"] == "update", "a link-mode install follows the clone's HEAD"
+
+
 # Regressions: what once crashed doctor or misled repair
 
 

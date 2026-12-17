@@ -8,6 +8,8 @@ import subprocess
 import pytest
 import tomlkit
 
+from daily_dev.ops import resolver_install
+from daily_dev.ops.base import Workspace
 from tests.fixtures import REPO, git, make_repo
 from tests.install.conftest import load, save
 
@@ -254,6 +256,28 @@ def test_a_second_init_leaves_existing_files_alone(prepared, run):
     (root / ".daily-dev/bin/dd-config").unlink()
     out = json.loads(run("init", "--root", str(root), "--json").stdout)
     assert [c["file"] for c in out["changes"]] == [str(root / ".daily-dev/bin")], "a missing copy comes back"
+
+
+@pytest.mark.parametrize("edited", [False, True])
+def test_a_resync_reports_the_example_only_when_its_content_changes(prepared, run, home, edited):
+    root = prepared
+    assert run("init", "--root", str(root), "--json").exit_code == 0
+    example = root / ".daily-dev/config.example.json"
+    fresh = example.read_text(encoding="utf-8")
+    if edited:
+        example.write_text('{"old": true}\n', encoding="utf-8")
+    before = example.stat().st_mtime_ns
+    copy = root / ".daily-dev/bin/config.schema.json"
+    copy.write_text(copy.read_text(encoding="utf-8") + "\n", encoding="utf-8")  # the project copy is out of sync
+    ws = Workspace(home)
+    resolver_install.init(ws, root)
+    ws.apply()
+    files = {c.file for c in ws.changes}
+    assert example.read_text(encoding="utf-8") == fresh
+    assert (str(example) in files) is edited, ws.changes
+    assert str(root / ".daily-dev/bin") in files
+    if not edited:
+        assert example.stat().st_mtime_ns == before, "an unchanged example is not written"
 
 
 def test_without_a_terminal_init_names_the_config_set_command(prepared, run):

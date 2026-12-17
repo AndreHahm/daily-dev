@@ -8,6 +8,7 @@ import pytest
 from daily_dev.core import files
 from daily_dev.core.editions import CLAUDE, CODEX
 from daily_dev.ops import clone as clone_op
+from daily_dev.ops import self_install
 from tests.fixtures import git, install_user_resolver, make_full_clone, make_repo, release
 from tests.install.conftest import load, save
 
@@ -276,6 +277,18 @@ def test_the_cli_reinstalls_itself_only_with_the_user(home, clone, install, tool
     assert cli["buildTree"] == git(clone, "rev-parse", "HEAD:cli") and cli["buildRef"] == head
     code, out = install(*args, answers={**ANSWERS, "selfInstall": "install"}, confirm=True)
     assert code == 4 or out["changes"] == [], "a matching build tree asks nothing and changes nothing"
+
+
+@pytest.mark.parametrize(("version", "asked"), [("0.1.1", False), ("0.1.2", False), ("0.1.0", True), (None, True)])
+def test_a_cli_with_no_build_ref_is_judged_by_its_version(home, clone, install, monkeypatch, version, asked):
+    (clone / "cli").mkdir()
+    (clone / "cli" / "pyproject.toml").write_text("[project]\nname = 'daily-dev'\n", encoding="utf-8")
+    git(clone, "add", "cli")
+    git(clone, "commit", "-q", "-m", "cli")
+    release(clone, "v0.1.1")
+    monkeypatch.setattr(self_install, "installed_version", lambda: version)
+    _, out = install("--edition", "claude", "--scope", "user", answers=ANSWERS)
+    assert ("selfInstall" in {q["id"] for q in out.get("questions", [])}) is asked, out
 
 
 @pytest.mark.parametrize("fail_at", range(1, 40, 3))

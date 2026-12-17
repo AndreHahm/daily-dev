@@ -261,12 +261,16 @@ def _plan(
         ws.warnings.append("--to pins a new copy-mode install only; daily-dev update --to moves one that exists")
     refs = {ctx.ref for ctx in contexts if ctx.ref} | source_tree.referenced(home)
     built = self_install.newest(repo, refs) or "HEAD"
+    tag = self_install.release_at(repo, built, mode)
 
     def build(answers: dict[str, Answer]) -> list:
         repository = install_scope is Scope.repository
         choices = bool(fresh) or opts.reconfigure
         shared = questions.shared(
-            self_install.needed(ws, repo, config, ref=built), contexts[0].source_base, repository, choices=choices
+            self_install.needed(ws, repo, config, ref=built, tag=tag),
+            contexts[0].source_base,
+            repository,
+            choices=choices,
         )
         found = list(shared(answers))
         for ctx in contexts:

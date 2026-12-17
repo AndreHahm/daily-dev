@@ -6,7 +6,10 @@ import typer.rich_utils
 from typer.testing import CliRunner, Result
 
 from daily_dev.app import app
+from daily_dev.ops import self_install
 from tests.fixtures import install_stubs
+
+INSTALLED_VERSION = self_install.installed_version
 
 
 @pytest.fixture(autouse=True)
@@ -18,6 +21,12 @@ def plain_rich_output(monkeypatch):
     """
     monkeypatch.setattr(typer.rich_utils, "FORCE_TERMINAL", False)
     monkeypatch.setattr(typer.rich_utils, "MAX_WIDTH", None)
+
+
+@pytest.fixture(autouse=True)
+def no_cli_version(monkeypatch):
+    """The test releases are not the CLI's own version, so the build trees decide unless a test sets one."""
+    monkeypatch.setattr(self_install, "installed_version", lambda: None)
 
 
 @pytest.fixture

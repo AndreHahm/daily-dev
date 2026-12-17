@@ -212,7 +212,7 @@ class Doctor:
         self._guarded("merges", self._merges, bool(unreadable))
         if have_clone:
             self._guarded("repo mode", self._mode, found if isinstance(found, str) else None)
-            self._guarded("CLI", self._cli)
+            self._guarded("CLI", self._cli, mode)
             source = self._guarded("resolver source", self._resolver_source)
             if source is not None:
                 self._drift(
@@ -524,11 +524,12 @@ class Doctor:
             ),
         )
 
-    def _cli(self) -> None:
+    def _cli(self, mode: str) -> None:
         ws = Workspace(self.home, dry_run=True)
         try:
-            outdated = self_install.needed(ws, self.repo, self.config)
             ref = self_install.reference(ws, self.repo)
+            tag = self_install.release_at(self.repo, ref, mode) if ref != "HEAD" else None
+            outdated = self_install.needed(ws, self.repo, self.config, ref=ref, tag=tag)
         except ValueError:
             outdated, ref = False, "HEAD"  # config.unreadable says why
         if outdated:
@@ -662,6 +663,9 @@ class Doctor:
         return ok
 
     def _behind(self, ctx: Context, label: str) -> None:
+        """Commits in the clone past the install's ref. Only a link-mode install follows the clone's HEAD, so only
+        its note names an update; for a copy-mode install the note only says that unreleased commits exist, and a
+        newer release is the update.release note's."""
         last = missing.recorded_ref(ctx)
         if last is None:
             return
@@ -680,7 +684,7 @@ class Doctor:
                 "update.behind",
                 f"the clone is {count} commit{'s' if count != '1' else ''} past the install's ref; daily-dev update "
                 "moves an install only to a newer release, and a link-mode install to the clone's HEAD",
-                Fix.update,
+                Fix.update if missing.linked(ctx) else Fix.none,
                 label,
             )
 

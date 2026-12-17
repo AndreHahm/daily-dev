@@ -432,7 +432,23 @@ If the update registered a new hook, or `/hooks` lists a Daily-Dev hook as modif
 
 ### Step 6: Refresh the Repository and MCP Servers
 
-1. **Project copy:** in Repository scope, invoke `$dd-config init` from `<root>`, which refreshes the project copy of the resolver from the user copy that Step 5 refreshed and rewrites `.daily-dev/config.example.json`, so that it lists keys the update added. If the session cannot load the skill, run `cd "$root" && ~/.daily-dev/bin/dd-config bin sync` instead.
+1. **Project copy:** in Repository scope, invoke `$dd-config init` from `<root>`, which refreshes the project copy of the resolver from the user copy that Step 5 refreshed and rewrites `.daily-dev/config.example.json`, so that it lists keys the update added. If the session cannot load the skill, run this block instead. It does the same: it does nothing outside Repository scope, stops when git tracks a resolver in `.daily-dev`, restores the project copy with `bin sync`, writes the example with that copy only when its content changed, and names each path git should ignore but does not:
+
+   ```bash
+   . ~/.daily-dev/target-codex.sh || exit 1
+   [ "$scope" = repository ] || { echo "User scope: no repository to refresh"; exit 0; }
+   cd "$root" || exit 1
+   ! git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)' || { echo "git tracks a resolver in .daily-dev; the project copy and the example left unchanged" >&2; exit 1; }
+   ~/.daily-dev/bin/dd-config bin sync >/dev/null || exit 1
+   ex=.daily-dev/config.example.json
+   .daily-dev/bin/dd-config example > "$ex.dd-tmp" || { rm -f "$ex.dd-tmp"; exit 1; }
+   if cmp -s "$ex.dd-tmp" "$ex"; then rm -f "$ex.dd-tmp"; echo "example: unchanged"; else mv "$ex.dd-tmp" "$ex"; echo "example: written"; fi
+   for p in .daily-dev/bin/dd-config .daily-dev/bin/config.schema.json .daily-dev/bin/SHA256SUMS .daily-dev/config.local.json; do
+     git check-ignore -q "$p" || echo "not ignored: $p"
+   done
+   ```
+
+   When it says that git tracks a resolver, report that and leave the repository's settings as they are. Report each `not ignored` path as a problem: it would show up in commits, and SETUP.md Step 2 adds `.daily-dev` to the global gitignore.
 2. **MCP servers:** follow [SETUP.md](SETUP.md) Step 10, "MCP Servers", from the block that prints the `[mcp_servers]` tables, without asking again. It reads the `mcpServers.<name>.enabled` settings again: write the servers that are now enabled with their current definitions from `mcp.json`, and remove the ones the settings now disable, as SETUP.md Step 10 describes for each scope. When it adds a server that needs a sign-in, tell the user as SETUP.md Step 10 says.
 
 Include the MCP servers added and removed in the final summary.
