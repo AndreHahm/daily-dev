@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4](https://github.com/AndreHahm/daily-dev/compare/v0.1.3...v0.1.4) (2026-12-17)
+
+
+### Features
+
+* uninstall from install records ([#99](https://github.com/AndreHahm/daily-dev/issues/99)) ([cb4c932](https://github.com/AndreHahm/daily-dev/commit/cb4c932f909bd42596d98d7f550dd59a4df33528))
+
 ## [0.1.3](https://github.com/AndreHahm/daily-dev/compare/v0.1.2...v0.1.3) (2026-12-17)
 
 
