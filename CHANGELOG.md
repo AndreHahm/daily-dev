@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.6](https://github.com/AndreHahm/daily-dev/compare/v0.1.5...v0.1.6) (2026-12-17)
+
+
+### Features
+
+* rename upstream to repo, and contribute against the install's release ([#103](https://github.com/AndreHahm/daily-dev/issues/103)) ([a995d8b](https://github.com/AndreHahm/daily-dev/commit/a995d8bafaf3b01046e7d7afd5dd8778a3eb7da5))
+
 ## [0.1.5](https://github.com/AndreHahm/daily-dev/compare/v0.1.4...v0.1.5) (2026-12-17)
 
 
