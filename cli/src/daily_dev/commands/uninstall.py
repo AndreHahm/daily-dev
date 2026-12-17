@@ -1,7 +1,10 @@
-"""``daily-dev uninstall``: remove one install of one edition, as both editions' SETUP.md Uninstall sections do.
+"""``daily-dev uninstall``: remove one install of one edition, or with ``--all`` every recorded install, as both
+editions' SETUP.md Uninstall sections do.
 
-Only what Daily-Dev added goes, and it goes to the trash. Every question is answered and the full removal list
-confirmed before anything changes; the steps then plan through the same workspace a dry run uses.
+Only what Daily-Dev added goes, and it goes to the trash. The skills and instruction sections come from the
+install's record, so the clone is needed only for a record without that list; a skill is compared with the source
+tree of the recorded commit when one is here. Every question is answered and the full removal list confirmed
+before anything changes; the steps then plan through the same workspace a dry run uses.
 """
 
 import dataclasses
@@ -10,7 +13,7 @@ from collections.abc import Callable
 from contextlib import nullcontext
 from pathlib import Path
 
-from daily_dev.core import files, gitops, source_tree, target
+from daily_dev.core import files, gitops, records, source_tree, target
 from daily_dev.core.answers import Answer, Answers, Option, Question
 from daily_dev.core.editions import EDITIONS, Scope
 from daily_dev.core.lock import write_lock
@@ -22,8 +25,10 @@ from daily_dev.ops import (
     codex_settings,
     gitignore,
     hooks,
+    installed,
     instructions,
     mcp,
+    missing,
     presets,
     questions,
     record,
@@ -31,8 +36,9 @@ from daily_dev.ops import (
     skills,
 )
 from daily_dev.ops.base import Context, StepFailed, Workspace, commit_list
+from daily_dev.options import All, ConfirmUserAnswers, DryRun, EditionOption, Json, Root, ScopeOption, Self, Yes
 from daily_dev.options import Answers as AnswersOption
-from daily_dev.options import ConfirmUserAnswers, DryRun, EditionOption, Json, Root, ScopeOption, Self, Yes
+from daily_dev.update.plan import prefix as install_prefix
 
 O = Option
 
@@ -94,6 +100,7 @@ class Options:
     answers: Answers
     dry_run: bool
     self_: bool = False
+    all_: bool = False
 
 
 def key(t: InstallTarget) -> str:
@@ -137,16 +144,16 @@ def others_remain(ws: Workspace, home: Path) -> bool:
     return projects.is_dir() and any(ws.exists(p) for p in projects.iterdir())
 
 
-def _left_after(home: Path, chosen: InstallTarget | None) -> bool:
-    """Whether an install would remain once ``chosen`` is removed, from the records on disk."""
+def _left_after(home: Path, chosen: list[InstallTarget]) -> bool:
+    """Whether an install would remain once ``chosen`` are removed, from the records on disk."""
     ws = Workspace(home, dry_run=True)
-    if chosen is not None:
-        raw = ws.read_json(chosen.record) or {}
-        raw.pop(chosen.edition.name, None)
-        if raw or chosen.scope is Scope.user:
-            ws.write_json(chosen.record, raw, root=None)
+    for t in chosen:
+        raw = ws.read_json(t.record) or {}
+        raw.pop(t.edition.name, None)
+        if raw or t.scope is Scope.user:
+            ws.write_json(t.record, raw, root=None)
         else:
-            ws.remove(chosen.record)
+            ws.remove(t.record)
     return others_remain(ws, home)
 
 
@@ -191,10 +198,48 @@ def _repo_mode(ws: Workspace, home: Path) -> str:
     return mode if isinstance(mode, str) else "clone"
 
 
-def _stage(ws: Workspace, home: Path, chosen: InstallTarget | None, answers: dict[str, Answer], opts: Options) -> None:
-    """Stage the whole uninstall in ``ws``: the install, then the Daily-Dev home, then the CLI."""
-    if chosen is not None:
-        remove_install(Context(ws, chosen, clone.path(home), answers, _repo_mode(ws, home)))
+def at_ref(ctx: Context) -> Context:
+    """The install comparing its parts with the source tree of its recorded ``ref``, when one is here.
+
+    That tree comes from the clone when it has the commit, else from the tree an install extracted before. A
+    link-mode install, and one without either, keep the clone's working tree, which may be missing too. The record
+    is checked first, so a record uninstall refuses never extracts a tree; a tree folder that is a link refuses.
+    """
+    installed.check(ctx)
+    if missing.linked(ctx):
+        return ctx
+    ref = missing.recorded_ref(ctx)
+    if ref is None or not records.COMMIT.fullmatch(ref):
+        return ctx
+    tree = source_tree.folder(ctx.home) / ref
+    if tree.is_symlink():
+        msg = f"{tree} is a symbolic link, so daily-dev does not use it as a source tree"
+        raise Refused(msg)
+    if ctx.clone.is_dir() and gitops.has_commit(ctx.clone, ref):
+        tree = source_tree.extract(ctx.clone, ref, ctx.home)
+    elif not tree.is_dir():
+        return ctx
+    return dataclasses.replace(ctx, source_root=tree, ref=ref)
+
+
+def _plain(ws: Workspace, t: InstallTarget, answers: dict[str, Answer], qid_prefix: str | None) -> Context:
+    return Context(ws, t, clone.path(t.home), answers, _repo_mode(ws, t.home), qid_prefix)
+
+
+def context(ws: Workspace, t: InstallTarget, answers: dict[str, Answer], qid_prefix: str | None = None) -> Context:
+    """The context that removes install ``t``."""
+    return at_ref(_plain(ws, t, answers, qid_prefix))
+
+
+def _prefix(t: InstallTarget, opts: Options) -> str | None:
+    """The question prefix: the edition for one install, and with --all each install's own, as update names it."""
+    return install_prefix(t) if opts.all_ else None
+
+
+def _stage(ws: Workspace, home: Path, chosen: list[InstallTarget], answers: dict[str, Answer], opts: Options) -> None:
+    """Stage the whole uninstall in ``ws``: each install, then the Daily-Dev home, then the CLI."""
+    for t in chosen:
+        remove_install(context(ws, t, answers, _prefix(t, opts)))
     folder = home / ".daily-dev"
     if answers.get("removeHome") == "remove" and folder.exists() and not others_remain(ws, home):
         ws.remove(folder)
@@ -219,7 +264,7 @@ def _removal_list(qid: str, changes: list[Change]) -> Question | None:
     return Question(qid, text, (O("remove", "Remove them"), O("stop", "Stop")))
 
 
-def _confirm(home: Path, chosen: InstallTarget | None, answers: dict[str, Answer], opts: Options) -> Question | None:
+def _confirm(home: Path, chosen: list[InstallTarget], answers: dict[str, Answer], opts: Options) -> Question | None:
     ws = Workspace(home, dry_run=True)
     _stage(ws, home, chosen, answers, opts)
     return _removal_list("confirm", ws.changes)
@@ -232,17 +277,23 @@ def confirm_question(qid: str, ctx: Context) -> Question | None:
     return _removal_list(qid, ws.changes)
 
 
-def _chosen(found: list[InstallTarget], answers: dict[str, Answer]) -> InstallTarget | None:
-    if len(found) == 1:
-        return found[0]
-    return next((t for t in found if key(t) == answers.get("install")), None)
+def _chosen(found: list[InstallTarget], answers: dict[str, Answer], opts: Options) -> list[InstallTarget]:
+    if opts.all_ or len(found) == 1:
+        return found
+    return [t for t in found if key(t) == answers.get("install")][:1]
 
 
-def _check(home: Path, chosen: InstallTarget) -> None:
-    if not clone.path(home).is_dir():
+def _check(ctx: Context) -> None:
+    """Refuse before anything changes: a record that does not validate, or one without the list of what the
+    install put in place while the clone that list comes from is missing. It runs before any source tree is
+    extracted."""
+    installed.check(ctx)
+    chosen = ctx.target
+    if installed.recorded(ctx) is None and not ctx.clone.is_dir():
         msg = (
-            f"uninstall reads the skill names and instruction headings from the clone at {clone.path(home)}, "
-            f"which is missing; restore it, then run uninstall again"
+            f"the {label(chosen)} install records no list of what it installed, so uninstall reads the skill names "
+            f"and instruction headings from the clone at {ctx.clone}, which is missing; restore the clone, then "
+            "run uninstall again"
         )
         raise Refused(msg)
     if chosen.root is not None and chosen.root.is_dir() and (tracked := gitops.tracked_resolver(chosen.root)):
@@ -250,9 +301,7 @@ def _check(home: Path, chosen: InstallTarget) -> None:
         raise Refused(msg)
 
 
-def _notes(chosen: InstallTarget | None, servers: list[str], answers: dict[str, Answer]) -> list[str]:
-    if chosen is None:
-        return []
+def _notes(chosen: InstallTarget, servers: list[str], answers: dict[str, Answer], qid_prefix: str | None) -> list[str]:
     notes = []
     kept = [".daily-dev entries in the gitignore files, since project .daily-dev folders may still exist"]
     if chosen.root is not None:
@@ -268,14 +317,17 @@ def _notes(chosen: InstallTarget | None, servers: list[str], answers: dict[str, 
     if servers and chosen.root is None:
         cli = "claude" if "s" in chosen.edition.settings else "codex"
         notes.append(f"OAuth tokens stay until you run {cli} mcp logout <name> for: {', '.join(servers)}.")
-    if answers.get(f"{chosen.edition.name}.removeShared") != "remove":
+    if answers.get(f"{qid_prefix or chosen.edition.name}.removeShared") != "remove":
         notes.append("The shared settings stayed; uninstall again to be asked about them.")
     return notes
 
 
 def uninstall_report(opts: Options, home: Path) -> Report:
-    found = matching(opts, home)
     filtered = opts.edition not in (None, "all") or opts.scope is not None or opts.root is not None
+    if opts.all_ and filtered:
+        msg = "--all removes every recorded install; leave out --edition, --scope, and --root"
+        raise UsageProblem(msg)
+    found = matching(opts, home)
     if not found and filtered and target.installs(home, partial=True):
         msg = "no recorded install matches the given --edition, --scope, and --root"
         raise UsageProblem(msg)
@@ -283,46 +335,61 @@ def uninstall_report(opts: Options, home: Path) -> Report:
 
     def build(answers: dict[str, Answer]) -> list[Question]:
         out: list[Question] = []
-        if len(found) > 1:
+        if not opts.all_ and len(found) > 1:
             out.append(_pick(found))
-        chosen = _chosen(found, answers)
-        if found and chosen is None:
+        chosen = _chosen(found, answers, opts)
+        if found and not chosen:
             return out
-        if chosen is not None:
-            _check(home, chosen)
-            ws = Workspace(home, dry_run=True)
-            out += questions.for_uninstall(Context(ws, chosen, clone.path(home), answers, _repo_mode(ws, home)))
+        ws = Workspace(home, dry_run=True)
+        plain = [_plain(ws, t, answers, _prefix(t, opts)) for t in chosen]
+        for ctx in plain:  # every refusal first, so a refused run extracts no source tree for any install
+            _check(ctx)
+        for ctx in plain:
+            out += questions.for_uninstall(at_ref(ctx))
+        if opts.all_ and not opts.dry_run:
+            # One confirmation of every install's removals; the home and CLI questions come after it.
+            if not all(q.id in answers for q in out):
+                return out
+            confirm = _confirm(home, chosen, answers, opts)
+            if confirm is not None:
+                out.append(confirm)
+                if answers.get("confirm") != "remove":
+                    return out
         if folder.exists() and not _left_after(home, chosen):
             out.append(home_question(home))
-            if not opts.self_ and chosen is not None:
+            if not opts.self_ and chosen:
                 out.append(SELF)
-        if not opts.dry_run and all(q.id in answers for q in out):
+        if not opts.all_ and not opts.dry_run and all(q.id in answers for q in out):
             confirm = _confirm(home, chosen, answers, opts)
             if confirm is not None:
                 out.append(confirm)
         return out
 
     answers = opts.answers.resolve_all(build)
-    chosen = _chosen(found, answers)
+    chosen = _chosen(found, answers, opts)
     ws = Workspace(home, dry_run=opts.dry_run)
     report = Report(changes=ws.changes, warnings=ws.warnings, dry_run=opts.dry_run)
     if answers.get("confirm") == "stop":
         report.data = {"notes": ["Stopped; nothing was removed."]}
         return report
-    servers = mcp.recorded(Context(ws, chosen, clone.path(home), answers, "clone")) if chosen is not None else []
+    servers = {key(t): mcp.recorded(context(ws, t, answers)) for t in chosen}
     _stage(ws, home, chosen, answers, opts)
     if not opts.dry_run:
-        source_tree.prune(home)  # the source trees only the removed install read from; under the write lock
+        source_tree.prune(home)  # the source trees only the removed installs read from; under the write lock
     ws.warnings.extend(w for w in opts.answers.warnings if w not in ws.warnings)
     # Every repository a removal touched, such as one whose own instructions file the additions also went to.
     parents = {Path(c.file).parent for c in ws.changes if Path(c.file).is_absolute()}
     roots = {top for folder in parents if folder.is_dir() and (top := gitops.toplevel(folder)) is not None}
-    roots |= {chosen.root} if chosen is not None and chosen.root is not None else set()
-    notes = _notes(chosen, servers, answers)
+    roots |= {t.root for t in chosen if t.root is not None}
+    notes = []
+    for t in chosen:
+        found_notes = _notes(t, servers[key(t)], answers, _prefix(t, opts))
+        notes += [f"{label(t)}: {n}" for n in found_notes] if len(chosen) > 1 else found_notes
     if not found:
         notes.insert(0, "No Daily-Dev install is recorded.")
     report.data = {
-        "target": chosen.to_json() if chosen is not None else None,
+        "target": chosen[0].to_json() if len(chosen) == 1 else None,
+        "targets": [t.to_json() for t in chosen],
         "commit": commit_list(ws, roots),
     }
     if report.data["commit"]:
@@ -347,6 +414,7 @@ def uninstall(
     edition: EditionOption = None,
     scope_: ScopeOption = None,
     root: Root = None,
+    all_: All = False,
     self_: Self = False,
     yes: Yes = False,
     answers: AnswersOption = None,
@@ -354,11 +422,12 @@ def uninstall(
     json: Json = False,
     dry_run: DryRun = False,
 ) -> None:
-    """Uninstall one install of Daily-Dev, moving what it added to the trash; --self also removes the CLI."""
+    """Uninstall one install of Daily-Dev, or every one with --all, moving what it added to the trash; --self also
+    removes the CLI."""
 
     def operation() -> Report:
         given = Answers(answers, yes=yes, confirm_user_answers=confirm_user_answers, json_output=json)
-        opts = Options(str(edition) if edition else None, scope_, root, given, dry_run, self_)
+        opts = Options(str(edition) if edition else None, scope_, root, given, dry_run, self_, all_)
         return execute(opts)
 
     run(operation, as_json=json, dry_run=dry_run)

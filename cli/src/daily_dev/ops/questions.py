@@ -334,10 +334,25 @@ def shared(
 def for_uninstall(ctx: Context) -> list[Question]:
     """The questions before one install is removed; each recommends keeping what may be the user's."""
     ed, out = ctx.edition, []
-    for name in skills.edited(ctx):
-        opts = (O("keep", "Keep it"), O("trash", "Move it to the trash too"))
-        text = f"{ctx.target.skills / name} differs from Daily-Dev's {name}, so you may have customized it."
-        out.append(_q(ctx, f"removeCustomized.{name}", text, opts))
+    changed = skills.edited(ctx, skills.removal_names(ctx))
+    loose = skills.uncompared(ctx, changed)
+    opts = (O("keep", "Keep it"), O("trash", "Move it to the trash too"))
+    for name in changed:
+        if name not in loose:
+            text = f"{ctx.target.skills / name} differs from Daily-Dev's {name}, so you may have customized it."
+            out.append(_q(ctx, f"removeCustomized.{name}", text, opts))
+    if loose:
+        text = (
+            f"{len(loose)} skill{'s' if len(loose) != 1 else ''} in {ctx.target.skills} cannot be compared with "
+            "Daily-Dev's, since neither the clone nor a source tree of the install's commit holds them, so any may "
+            f"hold your changes: {', '.join(loose)}."
+        )
+        group = (O("keep", "Keep them all"), O("trash", "Move them all to the trash"), O("each", "Ask about each"))
+        out.append(_q(ctx, skills.UNCOMPARED, text, group))
+        if ctx.answer(skills.UNCOMPARED) == "each":
+            for name in loose:
+                text = f"{ctx.target.skills / name} cannot be compared with Daily-Dev's {name}; keep it?"
+                out.append(_q(ctx, f"removeCustomized.{name}", text, opts))
     found = instructions.removable(ctx)
     if found:
         listing = "\n".join(

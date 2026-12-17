@@ -63,6 +63,9 @@ Reconfigure = Annotated[
 Self = Annotated[
     bool, typer.Option("--self", help="Also uninstall the daily-dev command itself (uv tool uninstall daily-dev).")
 ]
+All = Annotated[
+    bool, typer.Option("--all", help="Remove every recorded install, after one confirmation of the full list.")
+]
 To = Annotated[
     str | None,
     typer.Option(

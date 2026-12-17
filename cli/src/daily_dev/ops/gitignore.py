@@ -85,10 +85,20 @@ def remove_lines(ws: Workspace, path: Path, lines: list[str], *, root: Path | No
 
 
 def _shares_exclude(ctx: Context, exclude: Path) -> list[Path]:
-    """Other installs of this edition in a worktree of the same repository, which share its exclude file."""
+    """Other installs of this edition in a worktree of the same repository, which share its exclude file.
+
+    An install whose record this run already removed no longer counts, so removing several in one run plans
+    what the real run does.
+    """
     out = []
     for other in targets.installs(ctx.home, partial=True):
         if other.edition != ctx.edition or other.root is None or other.root == ctx.target.root:
+            continue
+        try:
+            still = isinstance((ctx.ws.read_json(other.record) or {}).get(other.edition.name), dict)
+        except ValueError:
+            still = True
+        if not still:
             continue
         if _exclude(other.root) == exclude:
             out.append(other.root)

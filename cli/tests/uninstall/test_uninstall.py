@@ -291,13 +291,6 @@ def test_the_cli_stays_unless_the_user_asks(home, clone, install, uninstall, too
     assert "tool uninstall" not in tools.read_text(encoding="utf-8"), "--yes never removes the CLI"
 
 
-def test_a_missing_clone_refuses(home, clone, install, uninstall):
-    install(*USER, answers=FULL)
-    shutil.rmtree(clone)
-    code, out = uninstall(*USER, answers=ALL)
-    assert code == 3 and "clone" in out["problems"][0]["message"]
-
-
 def test_install_can_uninstall_the_other_scope_first(home, clone, install):
     install(*USER, answers=FULL)
     root = make_repo(home / "work")

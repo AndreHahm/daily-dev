@@ -34,8 +34,9 @@
   │             Repository scope; a rerun adds only what is missing.             │
   │ init        Prepare a repository's settings: add the resolver's project copy │
   │             and the example settings when missing.                           │
-  │ uninstall   Uninstall one install of Daily-Dev, moving what it added to the  │
-  │             trash; --self also removes the CLI.                              │
+  │ uninstall   Uninstall one install of Daily-Dev, or every one with --all,     │
+  │             moving what it added to the trash; --self also                   │
+  │             removes the CLI.                                                 │
   │ update      Update every Daily-Dev install to the latest release:            │
   │             migrations, skills, settings, hooks, and the CLI.                │
   │ doctor      Check Daily-Dev's installs here and report every problem; exit 1 │
@@ -76,8 +77,9 @@
   │             Repository scope; a rerun adds only what is missing.             │
   │ init        Prepare a repository's settings: add the resolver's project copy │
   │             and the example settings when missing.                           │
-  │ uninstall   Uninstall one install of Daily-Dev, moving what it added to the  │
-  │             trash; --self also removes the CLI.                              │
+  │ uninstall   Uninstall one install of Daily-Dev, or every one with --all,     │
+  │             moving what it added to the trash; --self also                   │
+  │             removes the CLI.                                                 │
   │ update      Update every Daily-Dev install to the latest release:            │
   │             migrations, skills, settings, hooks, and the CLI.                │
   │ doctor      Check Daily-Dev's installs here and report every problem; exit 1 │

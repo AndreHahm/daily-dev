@@ -1,10 +1,13 @@
 """Claude Code settings (I10, I11, I19): skill permissions, the task tools, and the status line."""
 
+import re
+
 from daily_dev.core.result import Action
-from daily_dev.ops import clone, skills
+from daily_dev.ops import skills
 from daily_dev.ops.base import Context
 
 TASK_TOOLS = "CLAUDE_CODE_ENABLE_TODO_TOOLS"
+RULE = re.compile(r"Skill\((dd-[a-z0-9-]+)(?: \*)?\)")
 RULES = "skillRules"  # the record key of the skill permission rules install added
 STATUS_LINE = {
     "type": "command",
@@ -58,6 +61,11 @@ def recorded_rules(ctx: Context) -> list[str]:
     obj = (ctx.ws.read_json(ctx.target.record) or {}).get(ctx.edition.name)
     value = obj.get(RULES) if isinstance(obj, dict) else None
     return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def _rule_names(found: list[str]) -> list[str]:
+    """The skill names in recorded ``Skill(...)`` rules, so every rule the record holds goes with its skill."""
+    return [m.group(1) for r in found if (m := RULE.fullmatch(r))]
 
 
 def claim_rules(ctx: Context, added: list[str]) -> None:
@@ -131,7 +139,7 @@ def remove(ctx: Context) -> None:
             del shared["env"]
         ws.change(s, f"env.{TASK_TOOLS}", Action.removed)
         ws.save_json(s, shared, root=ctx.root_for(s))
-    remove_rules(ctx, clone.skill_names(ctx.clone, ctx.edition.source))
+    remove_rules(ctx, sorted({*skills.removal_names(ctx), *_rule_names(recorded_rules(ctx))}))
     personal = ws.read_json(sl)
     if personal is None:
         return
