@@ -18,15 +18,16 @@ from typing import Any
 
 import typer
 
-from daily_dev.core import files, gitops, source_tree, validate
+from daily_dev.core import files, gitops, releases, source_tree, validate
 from daily_dev.core.answers import Answer, Answers, Option, Question
 from daily_dev.core.editions import Scope
 from daily_dev.core.lock import write_lock
 from daily_dev.core.records import REMOVE
+from daily_dev.core.releases import Release
 from daily_dev.core.resolver import ResolverError
 from daily_dev.core.result import Action, InputNeeded, Refused, Report, run
 from daily_dev.core.target import InstallTarget
-from daily_dev.ops import clone, gitignore, questions, record, resolver_install, self_install
+from daily_dev.ops import clone, gitignore, missing, questions, record, resolver_install, self_install
 from daily_dev.ops.base import Context, StepFailed, Workspace, commit_list, copy_tree
 from daily_dev.options import (
     AllowSelfUpdate,
@@ -225,6 +226,13 @@ class Plan:
     tree: Path  # the pin's source tree
     cli_offered: bool = True  # whether the update may rebuild the CLI from the pin
     resolver_kept: bool = False  # whether the resolver user copy stays, being newer than the pin's
+    # Committed Repository installs whose files a teammate's update moved to a newer release, by install key.
+    adopted: dict[str, Release] = dataclasses.field(default_factory=dict)
+
+    def ref_of(self, ctx: Context) -> str | None:
+        """The commit the install is at: the release its committed files hold when adopted, else its ``ref``."""
+        found = self.adopted.get(install_key(ctx))
+        return found.commit if found is not None else plan.recorded_ref(ctx)
 
     @functools.cached_property
     def link_tree(self) -> Path:
@@ -245,7 +253,7 @@ class Plan:
         """Whether ``--to`` moves the install back past its ``ref``, which the user approved while planning."""
         if plan.linked(ctx) or self.pinned.to is None:
             return False
-        return plan.ahead(self.repo, self.pinned.head, plan.recorded_ref(ctx))
+        return plan.ahead(self.repo, self.pinned.head, self.ref_of(ctx))
 
     def skipped(self, ctx: Context) -> bool:
         return self.blocked is not None and plan.linked(ctx)
@@ -271,26 +279,26 @@ class Plan:
 
     def own_head(self, ctx: Context) -> str:
         """The commit the install is at, for an install ahead of the pin, whose migrations read it."""
-        return gitops.head(self.repo, str(plan.recorded_ref(ctx)))
+        return gitops.head(self.repo, str(self.ref_of(ctx)))
 
     def ahead(self, ctx: Context) -> bool:
         """Whether the install is past the release, which it then keeps; ``--to`` may move it anywhere."""
         if plan.linked(ctx) or self.pinned.to is not None:
             return False
-        return plan.ahead(self.repo, self.pinned.head, plan.recorded_ref(ctx))
+        return plan.ahead(self.repo, self.pinned.head, self.ref_of(ctx))
 
     def additions(self, ctx: Context) -> Path:
         return (self.link_tree if plan.linked(ctx) else self.tree) / ctx.edition.source / "ADDITIONS.md"
 
     def additions_changed(self, ctx: Context) -> bool:
-        last = plan.recorded_ref(ctx)
+        last = self.ref_of(ctx)
         if last is None or not gitops.has_commit(self.repo, last):
             return True
         return changelog.additions(self.repo, ctx.edition.source, last, self.head_for(ctx)) is not None
 
     def entries(self, ctx: Context) -> list[matrix.Entry]:
         """The audit matrix of one install, from the source trees at its ref and at the pin."""
-        last = plan.recorded_ref(ctx)
+        last = self.ref_of(ctx)
         old_ref = last if last is not None and gitops.has_commit(ctx.clone, last) else None
         old = apply.old_skills(ctx.clone, old_ref, ctx, self.trees)
         return matrix.build(ctx, old_ref, self.pinned.head, old, ctx.source("skills"))
@@ -308,7 +316,9 @@ class Plan:
             if self.skipped(ctx):
                 continue
             stale = plan.recorded_version(ctx) < ctx.edition.config_version
-            if stale or (not self.ahead(ctx) and plan.recorded_ref(ctx) != self.head_for(ctx)):
+            if stale or install_key(ctx) in self.adopted:
+                return True
+            if not self.ahead(ctx) and self.ref_of(ctx) != self.head_for(ctx):
                 return True
         return False
 
@@ -352,9 +362,36 @@ def update_report(opts: Options, home: Path) -> Report:
     trees = files.temp_dir("update")
     try:
         p = Plan(home, repo, mode, pinned, found, trees, tree)
+        p.adopted = _adopted(p)
         return _run(opts, p, saved, digest, info)
     finally:
         shutil.rmtree(trees, ignore_errors=True)  # daily-dev's own temporary trees, rebuilt on every run
+
+
+def install_key(ctx: Context) -> str:
+    return f"{ctx.edition.name}:{ctx.target.record.stem}"
+
+
+def _adopted(p: Plan) -> dict[str, Release]:
+    """The committed Repository installs a teammate's update moved to a newer release than this machine records."""
+    found = releases.releases(p.repo, p.pinned.remote, p.pinned.branch)
+    ws = Workspace(p.home, dry_run=True)
+    out = {}
+    for ctx in p.contexts(ws, {}):
+        newer = missing.updated_elsewhere(dataclasses.replace(ctx, answers=recorded.answers(ctx)), found)
+        if newer is not None:
+            out[install_key(ctx)] = newer
+    return out
+
+
+def _adopt(a: apply.Apply, ctx: Context, release: Release) -> None:
+    """Record the release the committed files hold as the install's ``ref``, writing no file of the install."""
+    key = f"{install_key(ctx)}:adopt"
+    if a.done(key):
+        return
+    at = dataclasses.replace(ctx, source_root=source_tree.extract(a.repo, release.commit, a.ws.home))
+    a.ws.record(ctx.target.record, record.complete(at, release.commit))
+    a.mark(key)
 
 
 def _run(opts: Options, p: Plan, saved: state.RunState | None, digest: str, info: dict[str, Any]) -> Report:
@@ -402,7 +439,7 @@ def _run(opts: Options, p: Plan, saved: state.RunState | None, digest: str, info
                 asked.append(questions.auto_mode(ctx))
             if p.additions_changed(ctx):
                 asked += questions.replace_sections(full, p.additions(ctx), keep_on_yes=True)
-            if p.copies(ctx) and plan.recorded_ref(ctx) != p.head_for(ctx):
+            if p.copies(ctx) and p.ref_of(ctx) != p.head_for(ctx):
                 asked += [q for e in p.entries(ctx) if (q := e.question(ctx)) is not None]
         return list({q.id: q for q in asked}.values())
 
@@ -474,8 +511,20 @@ def _plan_report(
 
 
 def _target(ctx: Context, p: Plan, report: Report) -> dict[str, Any]:
+    out = _target_plan(ctx, p, report)
+    adopted = p.adopted.get(install_key(ctx))
+    out["adopted"] = adopted.tag if adopted is not None else None
+    if adopted is not None:
+        ctx.ws.warnings.append(
+            f"{_label(ctx.target)}: updated elsewhere; its committed files are {adopted.tag}, which the update "
+            "records as its ref without rewriting them"
+        )
+    return out
+
+
+def _target_plan(ctx: Context, p: Plan, report: Report) -> dict[str, Any]:
     head = p.head_for(ctx)
-    last = plan.recorded_ref(ctx)
+    last = p.ref_of(ctx)
     if p.skipped(ctx):
         report.problem("clone-blocked", f"{_label(ctx.target)}: {p.blocked}; then run update again")
         version = plan.recorded_version(ctx)
@@ -573,6 +622,9 @@ def _apply(opts: Options, p: Plan, answers: dict[str, Answer], run_state: state.
         key = f"{ctx.edition.name}:{ctx.target.record.stem}"
         if p.skipped(ctx):
             continue
+        adopted = p.adopted.get(install_key(ctx))
+        if adopted is not None:
+            _adopt(a, ctx, adopted)
         if p.ahead(ctx):
             apply.migrate_only(a, ctx, key, p.own_head(ctx))
             continue

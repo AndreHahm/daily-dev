@@ -103,6 +103,8 @@ def _set_layer(ctx: Context, resolver: Resolver, names: list[str], chosen: list[
                 raise StepFailed(msg)
 
         ctx.ws.act(write)
+    # In User scope the layer is the record file itself: the writes go first, so a record edit reads them.
+    ctx.ws.apply()
 
 
 def _managed(ctx: Context) -> list[str]:
@@ -115,14 +117,21 @@ def _record(ctx: Context, managed: list[str]) -> None:
     ctx.ws.record(ctx.target.record, [ctx.edit(("mcpServers",), {"managed": managed})])
 
 
+def _removes(ctx: Context) -> bool:
+    """Whether the run removes a server the settings turned off: not an add-only run, unless it reconfigures."""
+    return not ctx.add_only or ctx.reconfigure
+
+
 def _claude_project(ctx: Context, src: dict[str, Any], on: list[str], off: list[str]) -> None:
     path = ctx.target.base / ".mcp.json"
     old = ctx.ws.read_json(path)
     doc = json.loads(json.dumps(old or {}))
     if "mcpServers" in doc or on:
-        current = {k: v for k, v in (doc.get("mcpServers") or {}).items() if k not in off}
+        drop = off if _removes(ctx) else []
+        current = {k: v for k, v in (doc.get("mcpServers") or {}).items() if k not in drop}
         for name in on:
-            current[name] = src[name]
+            if not (ctx.add_only and name in current):  # add-only leaves a server that is there alone
+                current[name] = src[name]
         doc["mcpServers"] = current
     _record(ctx, on)
     if json.dumps(doc, sort_keys=True) == json.dumps(old or {}, sort_keys=True):
@@ -130,7 +139,8 @@ def _claude_project(ctx: Context, src: dict[str, Any], on: list[str], off: list[
     for name in sorted(set((old or {}).get("mcpServers", {})) - set(doc.get("mcpServers", {}))):
         ctx.ws.change(path, f"mcpServers.{name}", Action.removed)
     for name in on:
-        if (old or {}).get("mcpServers", {}).get(name) != src[name]:
+        have = (old or {}).get("mcpServers", {}).get(name)
+        if have != src[name] and not (ctx.add_only and have is not None):
             ctx.ws.change(path, f"mcpServers.{name}", Action.added)
     if doc == {"mcpServers": {}}:
         ctx.ws.remove(path)
@@ -164,8 +174,9 @@ def _claude_user(ctx: Context, src: dict[str, Any], on: list[str]) -> None:
         if name in own:
             ctx.ws.warnings.append(f"kept your own server: {name}")
     add = [n for n in on if n not in own]
-    remove = [n for n in had if n not in on]
-    stale = [n for n in add if configured.get(n) != src[n]]  # missing, or not what mcp.json holds
+    remove = [n for n in had if n not in on] if _removes(ctx) else []
+    # Missing, or not what mcp.json holds; an add-only run puts back only a missing one.
+    stale = [n for n in add if (n not in configured if ctx.add_only else configured.get(n) != src[n])]
     if not remove and not stale:
         if sorted(had) != sorted(add):
             _record(ctx, sorted(add))
@@ -223,7 +234,11 @@ def _codex(ctx: Context, src: dict[str, Any], on: list[str], off: list[str]) -> 
             ctx.ws.warnings.append(f"kept your own server: {name}")
         write = [n for n in on if n not in own]
         remove = [n for n in had if n not in on]
+    if not _removes(ctx):
+        remove = []
     managed = list(write)
+    if ctx.add_only:
+        write = [n for n in write if n not in existing]
     _record(ctx, sorted(set(managed) | (set(had) & set(remove))))
     changed = False
     for name in write:

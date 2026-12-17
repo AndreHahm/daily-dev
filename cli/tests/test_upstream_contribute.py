@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.fixtures import git, install_stubs, make_full_clone
+from tests.fixtures import git, install_stubs, make_full_clone, publish
 from tests.install.conftest import install, load, save, tools  # noqa: F401 - the install fixtures, shared
 from tests.uninstall.conftest import FULL, fallback_trash  # noqa: F401
 
@@ -32,10 +32,7 @@ def clone(home):
 @pytest.fixture
 def upstream(tmp_path, clone):
     """The clone's origin: a bare repository standing in for upstream."""
-    bare = tmp_path / "upstream.git"
-    subprocess.run(["git", "clone", "-q", "--bare", str(clone), str(bare)], check=True)
-    git(clone, "remote", "add", "origin", str(bare))
-    git(clone, "fetch", "-q", "origin")
+    bare = publish(clone, tmp_path / "upstream.git")
     git(clone, "branch", "-q", "--set-upstream-to=origin/main")
     git(clone, "remote", "set-head", "origin", "main")
     return bare

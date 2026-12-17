@@ -10,7 +10,7 @@ from collections.abc import Callable
 from contextlib import nullcontext
 from pathlib import Path
 
-from daily_dev.core import files, gitops, target
+from daily_dev.core import files, gitops, source_tree, target
 from daily_dev.core.answers import Answer, Answers, Option, Question
 from daily_dev.core.editions import EDITIONS, Scope
 from daily_dev.core.lock import write_lock
@@ -311,6 +311,8 @@ def uninstall_report(opts: Options, home: Path) -> Report:
         return report
     servers = mcp.recorded(Context(ws, chosen, clone.path(home), answers, "clone")) if chosen is not None else []
     _stage(ws, home, chosen, answers, opts)
+    if not opts.dry_run:
+        source_tree.prune(home)  # the source trees only the removed install read from; under the write lock
     ws.warnings.extend(w for w in opts.answers.warnings if w not in ws.warnings)
     # Every repository a removal touched, such as one whose own instructions file the additions also went to.
     parents = {Path(c.file).parent for c in ws.changes if Path(c.file).is_absolute()}

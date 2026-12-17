@@ -69,8 +69,9 @@ def reference(ws: Workspace, clone: Path) -> str:
     return newest(clone, source_tree.referenced(ws.home)) or "HEAD"
 
 
-def needed(ws: Workspace, clone: Path, config: Path) -> bool:
-    ref = reference(ws, clone)
+def needed(ws: Workspace, clone: Path, config: Path, *, ref: str | None = None) -> bool:
+    """Whether to offer a reinstall from ``ref``, by default the commit ``reference`` names."""
+    ref = ref or reference(ws, clone)
     tree = build_tree(clone, ref)
     refs = sorted(source_tree.referenced(ws.home))
     if tree is None or tree == recorded(ws, config):

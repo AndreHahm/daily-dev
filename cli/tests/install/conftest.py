@@ -4,12 +4,15 @@ from pathlib import Path
 
 import pytest
 
-from tests.fixtures import install_stubs, make_full_clone
+from tests.fixtures import install_stubs, make_full_clone, publish
 
 
 @pytest.fixture
-def clone(home: Path) -> Path:
-    return make_full_clone(home)
+def clone(home: Path, tmp_path: Path) -> Path:
+    """The stand-in clone, whose origin is a bare upstream that released its HEAD as ``v0.1.0``."""
+    repo = make_full_clone(home)
+    publish(repo, tmp_path / "upstream.git")
+    return repo
 
 
 @pytest.fixture

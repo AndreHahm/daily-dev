@@ -6,7 +6,7 @@ import shutil
 import pytest
 
 from daily_dev.update import state
-from tests.doctor.conftest import FULL, ids
+from tests.doctor.conftest import FULL, ids, point_at_upstream
 from tests.fixtures import git, make_repo
 from tests.install.conftest import load, save
 
@@ -242,13 +242,13 @@ def test_an_invalid_setting_is_unset_only_with_consent(here, doctor, repair):
 
 @pytest.fixture
 def repository(home, clone, install, machine, tmp_path, monkeypatch):
-    git(clone, "remote", "add", "origin", "https://github.com/AndreHahm/daily-dev.git")
     root = make_repo(tmp_path / "project")
     answers = {**FULL, "codex.trust": "add"}
     code, out = install(
         "--edition", "all", "--scope", "repository", "--root", str(root), "--yes", answers=answers, confirm=True
     )
     assert code == 0, out
+    point_at_upstream(clone)
     monkeypatch.chdir(root)
     return root
 
@@ -379,11 +379,11 @@ def test_two_records_for_one_root_are_a_collision(repository, home, doctor):
 def test_a_dead_skill_link_in_link_mode_is_relinked(
     home, clone, install, machine, doctor, repair, tmp_path, monkeypatch
 ):
-    git(clone, "remote", "add", "origin", "https://github.com/AndreHahm/daily-dev.git")
     save(home / ".daily-dev" / "config.json", {"repoMode": "source"})  # link mode is for maintainers
     answers = {**FULL, "repoMode": "source", "claude.skillMode": "link", "claude.customized": "keep"}
     code, out = install("--edition", "claude", "--scope", "user", "--yes", answers=answers)
     assert code == 0, out
+    point_at_upstream(clone)
     monkeypatch.chdir(tmp_path)
     link = home / ".claude" / "skills" / "dd-help"
     assert link.is_symlink()

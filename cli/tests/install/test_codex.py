@@ -140,6 +140,9 @@ def test_trust_entry_needs_the_user(home, clone, install):
         else True
     )
     code, out = install(*args, answers=answers, confirm=True)
+    user_toml = home / ".codex/config.toml"
+    assert code == 0 and (not user_toml.exists() or "trust_level" not in user_toml.read_text(encoding="utf-8"))
+    code, out = install(*args, "--reconfigure", answers=answers, confirm=True)
     assert code == 0, out["problems"]
     doc = tomlkit.parse((home / ".codex/config.toml").read_text(encoding="utf-8")).unwrap()
     assert doc["projects"][str(root)]["trust_level"] == "trusted"

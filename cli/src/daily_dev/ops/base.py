@@ -60,6 +60,11 @@ class Workspace:
         path = _abs(path)
         return self._text[path] is not None if path in self._text else path.exists()
 
+    def removed(self, path: Path) -> bool:
+        """Whether a removal of ``path`` is staged, as a dry run keeps it without applying it."""
+        path = _abs(path)
+        return path in self._text and self._text[path] is None
+
     def read_json(self, path: Path) -> dict[str, Any] | None:
         text = self.read_text(path)
         if text is None:
@@ -224,7 +229,9 @@ class Context:
     """One edition's install: its target, the clone, the answers, and the workspace.
 
     Files to install come from the source root, a source tree of one commit or by default the clone's working
-    tree; git calls always use the clone.
+    tree; git calls always use the clone. ``ref`` is the commit that source is, which install records. With
+    ``add_only``, a step adds only the parts that are missing and leaves a part that exists alone, changed or not;
+    ``reconfigure`` lets an add-only run take answers that differ from the record.
     """
 
     ws: Workspace
@@ -235,6 +242,9 @@ class Context:
     # The question ids' prefix: the edition, or for one of several installs in a run, the install's own.
     qid_prefix: str | None = None
     source_root: Path | None = None
+    ref: str | None = None
+    add_only: bool = False
+    reconfigure: bool = False
 
     @property
     def prefix(self) -> str:

@@ -282,3 +282,46 @@ def test_a_value_that_starts_with_a_dash_goes_after_the_separator(run, repo, hom
     )
     assert result.exit_code == 0, result.stdout
     assert json.loads(result.stdout)["value"] == "-k {target}"
+
+
+@pytest.mark.parametrize("layer", ["user", "local", "team"])
+def test_set_dry_run_writes_no_layer_file_and_lists_the_change(config, home, repo, tmp_path, layer):
+    files = {
+        "user": home / ".daily-dev" / "config.json",
+        "local": repo / ".daily-dev" / "config.local.json",
+        "team": repo / ".daily-dev.json",
+    }
+    extra = confirm_team(tmp_path) if layer == "team" else []
+    code, out = config("set", "peerReview.mode", "off", "--layer", layer, "--dry-run", *extra)
+    assert code == 0, out
+    assert out["dryRun"] is True
+    assert out["changes"] == [{"file": str(files[layer]), "key": "peerReview.mode", "action": "changed"}]
+    assert (out["value"], out["source"]) == ("off", layer), "the value in effect after the write"
+    assert not any(path.exists() for path in files.values())
+
+
+def test_a_team_dry_run_still_asks_first(config, repo):
+    code, out = config("set", "peerReview.mode", "off", "--layer", "team", "--dry-run")
+    assert code == 4 and out["questions"][0]["id"] == "config.teamWrite"
+    assert not (repo / ".daily-dev.json").exists()
+
+
+def test_set_dry_run_still_refuses_an_invalid_value_or_key(config, home):
+    code, out = config("set", "peerReview.mode", "sometimes", "--layer", "user", "--dry-run")
+    assert code == 2 and "peerReview.mode" in out["problems"][0]["message"]
+    code, out = config("set", "no.such.key", "1", "--layer", "user", "--dry-run")
+    assert code == 2 and "unknown setting" in out["problems"][0]["message"]
+    assert not (home / ".daily-dev" / "config.json").exists()
+
+
+def test_unset_dry_run_leaves_the_layer_file_as_it_is(config, home):
+    code, _ = config("set", "commands.devServerPort", "3000", "--layer", "user")
+    assert code == 0
+    path = home / ".daily-dev" / "config.json"
+    before = path.read_bytes()
+    code, out = config("unset", "commands.devServerPort", "--layer", "user", "--dry-run")
+    assert code == 0, out
+    assert out["changes"] == [{"file": str(path), "key": "commands.devServerPort", "action": "removed"}]
+    assert out["source"] == "default" and path.read_bytes() == before
+    code, out = config("unset", "peerReview.mode", "--layer", "user", "--dry-run")
+    assert code == 0 and out["changes"] == [] and path.read_bytes() == before

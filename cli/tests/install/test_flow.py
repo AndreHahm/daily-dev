@@ -8,25 +8,26 @@ import pytest
 from daily_dev.core import files
 from daily_dev.core.editions import CLAUDE, CODEX
 from daily_dev.ops import clone as clone_op
-from tests.fixtures import git, install_user_resolver, make_full_clone, make_repo
+from tests.fixtures import git, install_user_resolver, make_full_clone, make_repo, release
 from tests.install.conftest import load, save
 
 ANSWERS = {"repoMode": "clone", "claude.excludeSkills": [], "claude.agentBrowser": "skip", "codex.excludeSkills": []}
 
 
 def tree(path):
+    """Every file under ``path``, apart from git's and the source-tree cache, which a dry run may fill."""
     return {
         str(p): None if p.is_symlink() or p.is_dir() else p.read_bytes()
         for p in sorted(path.rglob("*"))
-        if ".git" not in p.parts
+        if ".git" not in p.parts and "trees" not in p.parts
     }
 
 
 def test_without_a_terminal_every_open_question_is_listed(home, clone, install):
     code, out = install()
     assert code == 4
-    assert [q["id"] for q in out["questions"]] == ["edition", "scope", "repoMode"]
-    code, out = install(answers={"edition": "claude", "scope": "user", "repoMode": "clone"})
+    assert [q["id"] for q in out["questions"]] == ["edition", "scope"], "the clone exists, so its mode is known"
+    code, out = install(answers={"edition": "claude", "scope": "user"})
     assert code == 4
     ids = [q["id"] for q in out["questions"]]
     assert ids[:3] == ["mcp", "claude.excludeSkills", "claude.autoMode"] and "claude.tripwires" not in ids
@@ -93,6 +94,7 @@ def test_a_dry_run_without_the_clone_stops_after_planning_it(home, install, tool
 def test_install_clones_and_a_fork_gets_upstream(home, install, tmp_path, monkeypatch):
     shutil.rmtree(home / ".daily-dev" / "repo")
     source = make_full_clone(tmp_path / "upstream-home")
+    git(source, "tag", "v0.1.0")
     monkeypatch.setattr(clone_op, "UPSTREAM", str(source))
     monkeypatch.setattr(clone_op, "fork_url", lambda user: str(source))
     code, out = install(
@@ -155,11 +157,9 @@ def test_instruction_sections_merge_by_heading(home, clone, install):
     install(*args, answers={**ANSWERS, "claude.replaceSection.skill-loading": "keep"})
     text = instr.read_text(encoding="utf-8")
     assert "my own version" in text and "# User Input Gates" in text and text.startswith("# My Rules\n\nBe kind.\n")
-    install(*args, answers=ANSWERS)
-    text = instr.read_text(encoding="utf-8")
-    assert "my own version" not in text and text.count("# Skill Loading") == 1 and "Be kind." in text
     code, again = install(*args, answers=ANSWERS)
-    assert again["changes"] == []
+    assert code == 0 and again["changes"] == [], "the install exists, so a section the user changed stays"
+    assert instr.read_text(encoding="utf-8") == text
 
 
 def test_core_excludesfile_is_where_the_global_entry_goes(home, clone, install, tmp_path, monkeypatch):
@@ -260,6 +260,7 @@ def test_the_cli_reinstalls_itself_only_with_the_user(home, clone, install, tool
     (clone / "cli" / "pyproject.toml").write_text("[project]\nname = 'daily-dev'\n", encoding="utf-8")
     git(clone, "add", "cli")
     git(clone, "commit", "-q", "-m", "cli")
+    release(clone, "v0.1.1")
     args = ("--edition", "claude", "--scope", "user", "--yes")
     code, out = install(*args, answers=ANSWERS)
     assert code == 0 and "tool install" not in tools.read_text(encoding="utf-8")

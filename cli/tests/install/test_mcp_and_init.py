@@ -109,6 +109,9 @@ def test_claude_repository_servers_follow_the_team_layer(home, clone, install):
     save(team, {"mcpServers": {"notion": {"enabled": True}, "serena": {"enabled": False}}})
     install(*repo_args(root), answers=CLAUDE)
     servers = load(mcp)["mcpServers"]
+    assert sorted(servers) == ["linear", "mine", "notion", "serena"], "an add-only run adds notion and keeps serena"
+    install(*repo_args(root), "--reconfigure", answers=CLAUDE)
+    servers = load(mcp)["mcpServers"]
     assert sorted(servers) == ["linear", "mine", "notion"] and servers["notion"] == SRC["notion"]
 
 
@@ -122,12 +125,14 @@ def test_claude_repository_mcp_file_comes_and_goes(home, clone, install):
     assert not (root / ".mcp.json").exists()
     choose = {**CLAUDE, "mcp": "choose", "mcpServers": ["gitnexus"]}
     code, out = install(*repo_args(root), answers=choose)
+    assert code == 0 and not (root / ".daily-dev.json").exists(), "the MCP choice is asked again only to reconfigure"
+    code, out = install(*repo_args(root), "--reconfigure", answers=choose)
     assert code == 4 and out["questions"][0]["id"] == "mcpServers", "a team write is the user's answer"
-    code, out = install(*repo_args(root), answers=choose, confirm=True)
+    code, out = install(*repo_args(root), "--reconfigure", answers=choose, confirm=True)
     assert code == 0, out["problems"]
     assert load(root / ".daily-dev.json")["mcpServers"] == {"gitnexus": {"enabled": True}}
     assert load(root / ".mcp.json") == {"mcpServers": {"gitnexus": SRC["gitnexus"]}}
-    code, out = install(*repo_args(root), answers={**choose, "mcpServers": []}, confirm=True)
+    code, out = install(*repo_args(root), "--reconfigure", answers={**choose, "mcpServers": []}, confirm=True)
     assert load(root / ".daily-dev.json")["mcpServers"] == {"gitnexus": {"enabled": False}}
     assert not (root / ".mcp.json").exists(), "an .mcp.json left with no server is removed"
 
@@ -222,3 +227,84 @@ def test_mcp_json_names_variables_instead_of_secrets():
     for spec in SRC.values():
         assert spec.get("type") == "http" or "command" in spec
         assert not spec.get("headers") and all(str(v).startswith("${") for v in (spec.get("env") or {}).values())
+
+
+@pytest.fixture
+def prepared(home, clone, install):
+    code, out = install("--edition", "claude", "--scope", "user", "--yes", answers={"claude.agentBrowser": "skip"})
+    assert code == 0, out
+    root = make_repo(home / "work")
+    (root / ".git/info/exclude").write_text("/.daily-dev/\n", encoding="utf-8")
+    return root
+
+
+def test_a_second_init_leaves_existing_files_alone(prepared, run):
+    root = prepared
+    assert json.loads(run("init", "--root", str(root), "--json").stdout)["changes"]
+    example = root / ".daily-dev/config.example.json"
+    example.write_text('{"mine": true}\n', encoding="utf-8")
+    copy = root / ".daily-dev/bin/config.schema.json"
+    copy.write_text(copy.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    result = run("init", "--root", str(root), "--json")
+    out = json.loads(result.stdout)
+    assert result.exit_code == 0 and out["changes"] == [], out
+    assert example.read_text(encoding="utf-8") == '{"mine": true}\n' and copy.read_text(encoding="utf-8").endswith(
+        "\n\n"
+    )
+    (root / ".daily-dev/bin/dd-config").unlink()
+    out = json.loads(run("init", "--root", str(root), "--json").stdout)
+    assert [c["file"] for c in out["changes"]] == [str(root / ".daily-dev/bin")], "a missing copy comes back"
+
+
+def test_without_a_terminal_init_names_the_config_set_command(prepared, run):
+    out = json.loads(run("init", "--root", str(prepared), "--json").stdout)
+    assert any("daily-dev config set" in n for n in out["notes"]), out["notes"]
+    assert "questions" not in out or out["questions"] == []
+
+
+def offer(answers: dict, *, yes: bool = False):
+    """Answers as a terminal gives them, one prompt at a time; each question asked is recorded."""
+    from daily_dev.core.answers import Answers
+
+    asked = []
+
+    def ask(question):
+        asked.append(question.id)
+        return answers[question.id]
+
+    return Answers(yes=yes, interactive=True, ask=ask), asked
+
+
+def test_yes_runs_the_config_set_flow(prepared, home):
+    from daily_dev.commands.init import init_report
+
+    given, asked = offer(
+        {"setSettings": "yes", "settingKey": "peerReview.mode", "settingValue": "off", "settingLayer": "local"}
+    )
+    report = init_report(prepared, dry_run=False, home=home, answers=given)
+    assert asked == ["setSettings", "settingKey", "settingValue", "settingLayer"], "the setting comes from example"
+    assert load(prepared / ".daily-dev/config.local.json") == {"peerReview": {"mode": "off"}}
+    assert str(prepared / ".daily-dev/config.local.json") in {c.file for c in report.changes}
+
+
+def test_a_dry_run_init_passes_dry_run_to_the_config_set_flow(prepared, home):
+    from daily_dev.commands.init import init_report
+
+    given, _ = offer(
+        {"setSettings": "yes", "settingKey": "peerReview.mode", "settingValue": "off", "settingLayer": "local"}
+    )
+    report = init_report(prepared, dry_run=True, home=home, answers=given)
+    assert not (prepared / ".daily-dev").exists(), "a dry run writes nothing, the setting included"
+    assert any(c.key == "peerReview.mode" for c in report.changes)
+
+
+def test_no_and_yes_set_nothing(prepared, home):
+    from daily_dev.commands.init import init_report
+
+    given, asked = offer({"setSettings": "no"})
+    init_report(prepared, dry_run=False, home=home, answers=given)
+    assert asked == ["setSettings"] and not (prepared / ".daily-dev/config.local.json").exists()
+    given, asked = offer({}, yes=True)
+    init_report(prepared, dry_run=False, home=home, answers=given)
+    assert asked == [], "--yes answers no"
+    assert not (prepared / ".daily-dev/config.local.json").exists() and not (prepared / ".daily-dev.json").exists()

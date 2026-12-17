@@ -53,6 +53,13 @@ ConfirmUserAnswers = Annotated[
     ),
 ]
 DryRun = Annotated[bool, typer.Option("--dry-run", help="Report the changes without writing them.")]
+Reconfigure = Annotated[
+    bool,
+    typer.Option(
+        "--reconfigure",
+        help="Ask the recorded feature choices again, then add what is newly on and remove what is now off.",
+    ),
+]
 Self = Annotated[
     bool, typer.Option("--self", help="Also uninstall the daily-dev command itself (uv tool uninstall daily-dev).")
 ]

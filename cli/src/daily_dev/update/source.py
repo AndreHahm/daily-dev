@@ -54,11 +54,13 @@ def _remembered_default(clone: Path, remote: str) -> str | None:
     return out.removeprefix(f"{remote}/") if out and out.startswith(f"{remote}/") else None
 
 
-def _unreachable(clone: Path, remote: str, error: gitops.GitError) -> Refused:
-    return Refused(f"could not fetch from {remote} ({error}); check that {clone} can reach it, then run update again")
+def _unreachable(clone: Path, remote: str, error: gitops.GitError, command: str) -> Refused:
+    return Refused(
+        f"could not fetch from {remote} ({error}); check that {clone} can reach it, then run {command} again"
+    )
 
 
-def fetch(clone: Path, mode: str) -> Fetched:
+def fetch(clone: Path, mode: str, command: str = "update") -> Fetched:
     """Fetch the remote's default branch and its ``v*`` tags; refuse, writing nothing else, when it is out of reach."""
     remote = remote_for(mode)
     if gitops.try_git(["remote", "get-url", "--", remote], clone) is None:
@@ -72,8 +74,10 @@ def fetch(clone: Path, mode: str) -> Fetched:
         gitops.fetch(clone, remote, f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}")
         warnings = releases.fetch(clone, remote)
     except gitops.GitError as error:
-        raise _unreachable(clone, remote, error) from error
+        raise _unreachable(clone, remote, error, command) from error
     tip = gitops.head(clone, f"refs/remotes/{remote}/{branch}")
+    # Remember the default branch, so doctor, which never fetches, can tell the releases on it.
+    gitops.try_git(["symbolic-ref", f"refs/remotes/{remote}/HEAD", f"refs/remotes/{remote}/{branch}"], clone)
     return Fetched(remote, branch, tip, releases.releases(clone, remote, branch), warnings)
 
 

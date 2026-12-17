@@ -31,9 +31,9 @@
   ╰──────────────────────────────────────────────────────────────────────────────╯
   ╭─ Commands ───────────────────────────────────────────────────────────────────╮
   │ install     Install Daily-Dev for one or both editions, in User or           │
-  │             Repository scope.                                                │
-  │ init        Prepare a repository's settings: the resolver's project copy and │
-  │             the example settings file.                                       │
+  │             Repository scope; a rerun adds only what is missing.             │
+  │ init        Prepare a repository's settings: add the resolver's project copy │
+  │             and the example settings when missing.                           │
   │ uninstall   Uninstall one install of Daily-Dev, moving what it added to the  │
   │             trash; --self also removes the CLI.                              │
   │ update      Update every Daily-Dev install to the latest release:            │
@@ -73,9 +73,9 @@
   ╰──────────────────────────────────────────────────────────────────────────────╯
   ╭─ Commands ───────────────────────────────────────────────────────────────────╮
   │ install     Install Daily-Dev for one or both editions, in User or           │
-  │             Repository scope.                                                │
-  │ init        Prepare a repository's settings: the resolver's project copy and │
-  │             the example settings file.                                       │
+  │             Repository scope; a rerun adds only what is missing.             │
+  │ init        Prepare a repository's settings: add the resolver's project copy │
+  │             and the example settings when missing.                           │
   │ uninstall   Uninstall one install of Daily-Dev, moving what it added to the  │
   │             trash; --self also removes the CLI.                              │
   │ update      Update every Daily-Dev install to the latest release:            │

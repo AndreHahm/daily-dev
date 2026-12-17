@@ -732,6 +732,22 @@ def dd_hooks(settings, home, edition):
     return out
 
 
+def pin_working_tree(home):
+    """Commit the working-tree files make_home copied into the scratch clone; return the commit to install.
+
+    A new install lands on a release and reads its parts from that commit, never the clone's working tree, so
+    the comparison installs this commit with --to. The clone's origin is this checkout, whose HEAD may be
+    detached (CI), so its default branch is named as the remembered one when git cannot tell it."""
+    repo = os.path.join(home, ".daily-dev/repo")
+    env = {**os.environ, **GIT_ENV}
+    git = ["git", "-C", repo, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+    if subprocess.run(git + ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"], env=env, capture_output=True).returncode:
+        subprocess.run(git + ["remote", "set-head", "origin", "main"], env=env, capture_output=True)
+    subprocess.run(git + ["add", "-A"], check=True, env=env)
+    subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "the working tree under test"], check=True, env=env)
+    return subprocess.run(git + ["rev-parse", "HEAD"], check=True, env=env, capture_output=True, text=True).stdout.strip()
+
+
 def test_blocks_match_cli(tmp):
     """The kept blocks and daily-dev install leave the same hooks, rules, and record entries in a seeded HOME."""
     # Opt in, so an older daily-dev installed on this machine does not fail the run; CI sets it after installing
@@ -751,12 +767,15 @@ def test_blocks_match_cli(tmp):
         for marker, subst in spec["blocks"]:
             run(f"{edition}/SETUP.md", marker, bhome, subst)
 
+        commit = pin_working_tree(chome)
         answers = os.path.join(chome, "answers.json")
-        save(answers, {"repoMode": "clone", "mcp": "keep", **{f"{edition}.{k}": v for k, v in spec["answers"].items()}})
+        # offBranch: the commit is this checkout's working tree, which no default branch holds yet.
+        save(answers, {"offBranch": "install", "mcp": "keep", **{f"{edition}.{k}": v for k, v in spec["answers"].items()}})
         env = {"HOME": chome, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C", **GIT_ENV}
         if os.environ.get("TMPDIR"):
             env["TMPDIR"] = os.environ["TMPDIR"]
-        r = subprocess.run([cli, "install", "--edition", edition, "--scope", "user", "--yes", "--json", "--answers", answers],
+        r = subprocess.run([cli, "install", "--edition", edition, "--scope", "user", "--yes", "--json", "--answers", answers,
+                            "--confirm-user-answers", "--to", commit],
                            cwd=chome, env=env, capture_output=True, text=True)
         if r.returncode != 0:
             fail(f"{edition} daily-dev install exited {r.returncode}: {r.stdout.strip()[-2000:]} {r.stderr.strip()[-2000:]}")

@@ -20,10 +20,15 @@ def machine(tmp_path, monkeypatch, tools):  # noqa: F811
 @pytest.fixture
 def installed(home, clone, install, machine):  # noqa: F811
     """Both editions installed in User scope with every feature on, from a clone whose origin is upstream."""
-    git(clone, "remote", "add", "origin", UPSTREAM)
     code, out = install("--edition", "all", "--scope", "user", "--yes", answers=FULL)
     assert code == 0, out
+    point_at_upstream(clone)
     return home
+
+
+def point_at_upstream(repo):
+    """The clone's origin named as a real clone has it, which doctor checks; doctor and repair never fetch."""
+    git(repo, "remote", "set-url", "origin", UPSTREAM)
 
 
 @pytest.fixture

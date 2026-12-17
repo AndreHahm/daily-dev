@@ -9,7 +9,7 @@ from daily_dev.core.editions import EDITIONS, Scope
 from daily_dev.core.target import InstallTarget
 from daily_dev.ops.base import Context, Workspace
 from daily_dev.update import plan
-from tests.fixtures import git
+from tests.fixtures import git, publish
 from tests.install.conftest import clone, install, load, save, tools  # noqa: F401 - the install fixtures, shared
 from tests.uninstall.conftest import FULL, fallback_trash, snapshot_tree  # noqa: F401
 
@@ -33,11 +33,9 @@ def upstream(tmp_path, clone) -> Path:  # noqa: F811
     branch, which is no release.
     """
     bare = tmp_path / "upstream.git"
-    subprocess.run(["git", "clone", "-q", "--bare", str(clone), str(bare)], check=True)
-    git(bare, "tag", "v0.1.0", "HEAD")
+    if not bare.exists():  # a test module's own clone may come without one
+        publish(clone, bare)
     off_main(bare, OFF_MAIN)
-    git(clone, "remote", "add", "origin", str(bare))
-    git(clone, "fetch", "-q", "origin")
     return bare
 
 

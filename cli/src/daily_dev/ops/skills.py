@@ -29,6 +29,9 @@ def customized(ctx: Context) -> list[str]:
 def plan(ctx: Context) -> None:
     ws, dest_root = ctx.ws, ctx.target.skills
     link = ctx.answer("skillMode") == "link"
+    if ctx.add_only:
+        add_missing(ctx, link=link)
+        return
     keep = set(customized(ctx)) if link and ctx.answer("customized") == "keep" else set()
     root = ctx.root_for(dest_root)
     for name in names(ctx):
@@ -50,6 +53,22 @@ def plan(ctx: Context) -> None:
             ws.act(_linker(source, dest))
         elif copy_tree(ws, source, dest, root=root):
             ws.change(dest, "", Action.changed if dest.exists() else Action.added)
+
+
+def add_missing(ctx: Context, *, link: bool, only: str | None = None) -> None:
+    """Put each skill (or just ``only``) in place that has no entry at all; an entry that exists stays as it is."""
+    root = ctx.root_for(ctx.target.skills)
+    for name in [only] if only is not None else names(ctx):
+        source, dest = ctx.source("skills", name), ctx.target.skills / name
+        if (dest.exists() or dest.is_symlink()) and not ctx.ws.removed(dest):
+            continue
+        if link:
+            if root is not None:
+                files.write_target(dest, root, ctx.ws.home)
+            ctx.ws.change(dest, "", Action.added, str(source))
+            ctx.ws.act(_linker(source, dest))
+        elif copy_tree(ctx.ws, source, dest, root=root):
+            ctx.ws.change(dest, "", Action.added)
 
 
 def _linker(source: Path, dest: Path):
@@ -75,12 +94,13 @@ def edited(ctx: Context) -> list[str]:
     return found
 
 
-def remove(ctx: Context) -> None:
-    """Move each of the clone's skills to the trash: copies, and links into the clone; other links stay."""
+def remove(ctx: Context, only: list[str] | None = None) -> None:
+    """Move each of the clone's skills (or those in ``only``) to the trash: copies, and links into the clone; other
+    links stay."""
     ws, folder = ctx.ws, ctx.target.skills
     root = ctx.root_for(folder)
     changed = set(edited(ctx))
-    for name in clone.skill_names(ctx.clone, ctx.edition.source):
+    for name in clone.skill_names(ctx.clone, ctx.edition.source) if only is None else only:
         dest = folder / name
         if dest.is_symlink():
             if not _ours(ctx, dest):

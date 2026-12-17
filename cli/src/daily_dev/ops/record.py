@@ -45,9 +45,12 @@ def _strings(value: object) -> list[str]:
 
 
 def excluded(ctx: Context) -> list[str]:
-    """The recorded exclusion list, else the answer; clone mode always leaves out the contribute skill."""
+    """The recorded exclusion list, else the answer (the answer first when reconfiguring); clone mode always
+    leaves out the contribute skill."""
     current = _current(ctx).get("excludeSkills")
     chosen = ctx.answer("excludeSkills")
+    if ctx.reconfigure and isinstance(chosen, list):
+        current = None
     names = list(current) if isinstance(current, list) else list(chosen) if isinstance(chosen, list) else []
     if ctx.repo_mode == "clone" and CONTRIBUTE not in names:
         names.append(CONTRIBUTE)
@@ -78,6 +81,8 @@ def owned(ctx: Context, name: str, *, present_only: bool = True) -> bool:
     if dest.is_dir():
         if not _link_mode(ctx):
             return True
+        if ctx.add_only:
+            return False  # an add-only run never replaces a folder with a link
         kept = ctx.answer("customized") == "keep" and _differs(ctx.source("skills", name), dest)
         return not present_only and not kept
     return not present_only
@@ -117,16 +122,18 @@ def complete(ctx: Context, ref: str, *, present_only: bool = True) -> list:
 
 
 def finish(ctx: Context) -> None:
-    """Mark the install as existing, only after every other step succeeded."""
+    """Mark the install as existing, only after every other step succeeded.
+
+    ``ref`` is the commit the install read its parts from: the release a new install lands on, the commit an
+    existing one is at, which an add-only run never moves, or for a link-mode install the clone's HEAD, which it
+    follows. An add-only run leaves ``configVersion`` too: the migrations up to the current one are the update's.
+    """
     link = ctx.answer("skillMode") == "link"
-    ctx.ws.record(
-        ctx.target.record,
-        [
-            ctx.edit(("linkSkills",), True if link else REMOVE),
-            ctx.edit(("configVersion",), ctx.edition.config_version),
-            *complete(ctx, gitops.head(ctx.clone), present_only=False),
-        ],
-    )
+    ref = gitops.head(ctx.clone) if link or ctx.ref is None else ctx.ref
+    edits = [ctx.edit(("linkSkills",), True if link else REMOVE)]
+    if not ctx.add_only or not isinstance(_current(ctx).get("configVersion"), int):
+        edits.append(ctx.edit(("configVersion",), ctx.edition.config_version))
+    ctx.ws.record(ctx.target.record, [*edits, *complete(ctx, ref, present_only=False)])
 
 
 def remove(ctx: Context) -> None:

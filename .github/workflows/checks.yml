@@ -58,6 +58,11 @@ jobs:
         with:
           working-directory: cli
       - run: uv tool install --constraints cli/constraints.txt ./cli
+      # A new install lands on the latest release on the default branch, which the scratch clones below read from
+      # this checkout. A pull-request checkout is a detached merge commit with no local branch, so give it a local
+      # main at origin/main; each scratch clone then names it as its origin's default branch.
+      - name: Local main for the scratch clones
+        run: git rev-parse --verify -q refs/heads/main >/dev/null || git branch main origin/main
       # With daily-dev on PATH, the block tests also compare the kept SETUP.md blocks with daily-dev install.
       - name: Setup blocks against the installed CLI
         env:
@@ -67,6 +72,7 @@ jobs:
         run: |
           export HOME="$(mktemp -d "${RUNNER_TEMP}/daily-dev-home.XXXXXX")" GIT_CONFIG_GLOBAL=/dev/null
           git clone --quiet "$GITHUB_WORKSPACE" "$HOME/.daily-dev/repo"
+          git -C "$HOME/.daily-dev/repo" remote set-head origin main
           daily-dev --version
           daily-dev help --json | jq -e '.help.commands | map(.name) | index("install")'
           printf '%s' '{"repoMode": "clone", "claude.agentBrowser": "skip"}' > "$RUNNER_TEMP/answers.json"

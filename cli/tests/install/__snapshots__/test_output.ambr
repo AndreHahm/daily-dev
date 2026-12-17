@@ -29,6 +29,12 @@
             "env.CLAUDE_CODE_ENABLE_TODO_TOOLS",
             "statusLine"
           ],
+          "skillRules": [
+            "Skill(dd-config *)",
+            "Skill(dd-config)",
+            "Skill(dd-help *)",
+            "Skill(dd-help)"
+          ],
           "secretProtection": {
             "enabled": true,
             "presets": [
@@ -722,6 +728,12 @@
           "settingsAdded": [
             "env.CLAUDE_CODE_ENABLE_TODO_TOOLS",
             "statusLine"
+          ],
+          "skillRules": [
+            "Skill(dd-config *)",
+            "Skill(dd-config)",
+            "Skill(dd-help *)",
+            "Skill(dd-help)"
           ],
           "secretProtection": {
             "enabled": true,
