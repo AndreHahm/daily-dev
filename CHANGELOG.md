@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/AndreHahm/daily-dev/compare/v0.1.4...v0.1.5) (2026-12-17)
+
+
+### Features
+
+* status command and doctor --online ([#101](https://github.com/AndreHahm/daily-dev/issues/101)) ([e4d34df](https://github.com/AndreHahm/daily-dev/commit/e4d34df004e46f27276564b7d029bd9cd4cd375d))
+
 ## [0.1.4](https://github.com/AndreHahm/daily-dev/compare/v0.1.3...v0.1.4) (2026-12-17)
 
 
