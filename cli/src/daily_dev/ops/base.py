@@ -267,9 +267,14 @@ class Context:
             return None
         return root if _abs(path).is_relative_to(root) else None
 
+    @property
+    def source_base(self) -> Path:
+        """The source root: a source tree of one commit, or the clone's working tree."""
+        return self.source_root or self.clone
+
     def source(self, *parts: str) -> Path:
         """A path in this edition's folder of the source root."""
-        return (self.source_root or self.clone) / self.edition.source / Path(*parts)
+        return self.source_base / self.edition.source / Path(*parts)
 
     def edit(self, key: Sequence[str], value: Any) -> records.Edit:
         """A record edit of a key in this edition's object."""

@@ -1,43 +1,93 @@
-"""The CLI itself: reinstall daily-dev from the clone's ``cli/`` so it matches the clone.
+"""The CLI itself: reinstall daily-dev from ``cli/`` of one commit, read from that commit's source tree.
 
-The tree hash of ``cli/`` at the clone's HEAD, recorded as ``cli.buildTree``, decides whether a reinstall is
-needed. ``uv tool install`` ignores ``uv.lock``, so the install pins the dependencies with ``constraints.txt``.
+The tree hash of ``cli/`` at that commit is recorded as ``cli.buildTree`` and the commit as ``cli.buildRef``. A
+reinstall is offered only when the tree differs and the commit is not one the installed CLI was built past, so the
+CLI never moves backwards. The update builds from its pin; install and doctor judge against the newest commit the
+install records name (the clone's HEAD before any install), never the clone's checkout once an install exists. ``uv tool install`` ignores ``uv.lock``, so the install pins the dependencies with ``constraints.txt``.
 """
 
 import os
 import shutil
 import subprocess
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-from daily_dev.core import gitops
+from daily_dev.core import gitops, source_tree
 from daily_dev.core.result import Action
 from daily_dev.ops.base import StepFailed, Workspace
 
 
-def build_tree(clone: Path) -> str | None:
-    return gitops.try_git(["rev-parse", "HEAD:cli"], clone)
+def build_tree(clone: Path, ref: str = "HEAD") -> str | None:
+    return gitops.try_git(["rev-parse", "--verify", "--end-of-options", f"{ref}:cli"], clone)
+
+
+def _cli(ws: Workspace, config: Path) -> dict:
+    value = (ws.read_json(config) or {}).get("cli")
+    return value if isinstance(value, dict) else {}
 
 
 def recorded(ws: Workspace, config: Path) -> str | None:
-    value = ((ws.read_json(config) or {}).get("cli") or {}).get("buildTree")
+    value = _cli(ws, config).get("buildTree")
     return value if isinstance(value, str) else None
 
 
+def built_from(ws: Workspace, clone: Path, config: Path, refs: Sequence[str] = ()) -> str | None:
+    """The commit the installed CLI was built from: ``cli.buildRef``, or else one of ``refs`` whose ``cli/`` is the
+    recorded tree, as for a CLI an older daily-dev installed."""
+    value = _cli(ws, config).get("buildRef")
+    if isinstance(value, str) and gitops.has_commit(clone, value):
+        return gitops.head(clone, value)
+    tree = recorded(ws, config)
+    for ref in refs:
+        if tree is not None and gitops.has_commit(clone, ref) and build_tree(clone, ref) == tree:
+            return gitops.head(clone, ref)
+    return None
+
+
+def backwards(clone: Path, ref: str, built: str | None) -> bool:
+    """Whether building from ``ref`` would replace a CLI built from a later commit."""
+    if built is None or not gitops.has_commit(clone, ref):
+        return False
+    commit = gitops.head(clone, ref)
+    return commit != built and gitops.is_ancestor(clone, commit, built)
+
+
+def newest(clone: Path, refs: Iterable[str]) -> str | None:
+    """The newest of ``refs`` the clone has: one every other comes before, else the first found."""
+    best = None
+    for ref in sorted(refs):
+        if not gitops.has_commit(clone, ref):
+            continue
+        if best is None or gitops.is_ancestor(clone, best, ref):
+            best = ref
+    return best
+
+
+def reference(ws: Workspace, clone: Path) -> str:
+    """The commit install and doctor judge the CLI against: the newest commit an install record names, or the
+    clone's HEAD before any install exists."""
+    return newest(clone, source_tree.referenced(ws.home)) or "HEAD"
+
+
 def needed(ws: Workspace, clone: Path, config: Path) -> bool:
-    tree = build_tree(clone)
-    return tree is not None and tree != recorded(ws, config)
+    ref = reference(ws, clone)
+    tree = build_tree(clone, ref)
+    refs = sorted(source_tree.referenced(ws.home))
+    if tree is None or tree == recorded(ws, config):
+        return False
+    return not backwards(clone, ref, built_from(ws, clone, config, refs))
 
 
-def plan(ws: Workspace, clone: Path, config: Path) -> bool:
-    """Stage the reinstall; return whether one is staged."""
-    tree = build_tree(clone)
+def plan(ws: Workspace, clone: Path, config: Path, *, ref: str = "HEAD", source: Path | None = None) -> bool:
+    """Stage the reinstall from ``cli/`` at ``ref``, whose files are under ``source`` (the clone by default)."""
+    tree = build_tree(clone, ref)
     if tree is None or tree == recorded(ws, config):
         return False
     if shutil.which("uv") is None:
         ws.warnings.append("uv is missing, so daily-dev keeps running from where it was installed")
         return False
-    source = clone / "cli"
-    command = ["uv", "tool", "install", "--reinstall", "--constraints", str(source / "constraints.txt"), str(source)]
+    cli = (source or clone) / "cli"
+    command = ["uv", "tool", "install", "--reinstall", "--constraints", str(cli / "constraints.txt"), str(cli)]
     ws.change("uv tool daily-dev", "", Action.changed, tree)
 
     def install() -> None:
@@ -47,7 +97,7 @@ def plan(ws: Workspace, clone: Path, config: Path) -> bool:
             raise StepFailed(msg)
 
     ws.act(install)
-    ws.record(config, [(("cli", "buildTree"), tree)])
+    ws.record(config, [(("cli", "buildTree"), tree), (("cli", "buildRef"), gitops.head(clone, ref))])
     return True
 
 

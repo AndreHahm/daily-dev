@@ -16,7 +16,9 @@ def installed(install, home: Path) -> dict:
 
 
 def files(home: Path) -> dict[str, bytes]:
-    return snapshot_tree(home, skip=(home / ".daily-dev/repo", home / ".daily-dev/.lock"))
+    # A dry run may fill the source-tree cache, and nothing else.
+    skip = (home / ".daily-dev/repo", home / ".daily-dev/.lock", home / ".daily-dev/trees")
+    return snapshot_tree(home, skip=skip)
 
 
 def test_an_install_at_the_head_is_current_and_nothing_is_written(home, upstream, install, update):
@@ -141,6 +143,7 @@ def test_a_fork_updates_from_upstream_and_its_default_branch(home, update, clone
     bare = tmp_path / "real-upstream.git"
     git(clone, "branch", "-m", "main", "trunk")
     git(tmp_path, "clone", "-q", "--bare", str(clone), str(bare))
+    git(bare, "tag", "v0.1.0", "HEAD")
     git(clone, "remote", "add", "upstream", str(bare))
     head = git(clone, "rev-parse", "HEAD")
     save(config(home), {"repoMode": "fork", "claude": {"ref": head, "configVersion": 12, "autoMode": "add"}})

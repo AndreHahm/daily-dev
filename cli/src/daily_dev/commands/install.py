@@ -6,7 +6,7 @@ from contextlib import nullcontext
 from pathlib import Path
 
 from daily_dev.commands import uninstall
-from daily_dev.core import gitops, target
+from daily_dev.core import gitops, source_tree, target
 from daily_dev.core.answers import Answer, Answers
 from daily_dev.core.editions import Scope, selected
 from daily_dev.core.lock import write_lock
@@ -160,7 +160,10 @@ def install_report(opts: Options, home: Path) -> Report:
     ws.record(config, [(("repoMode",), mode)])
     resolver_install.user_copy(ws, repo)
     if answers.get("selfInstall") == "install":
-        self_install.plan(ws, repo, config)
+        # From the commit the installs are at, never a clone checkout that moved past them.
+        built = self_install.reference(ws, repo)
+        tree = source_tree.extract(repo, built, home) if built != "HEAD" else None
+        self_install.plan(ws, repo, config, ref=built, source=tree)
     if any(not ctx.repository for ctx in contexts):
         gitignore.user_scope(ws)
     oracle.plan(ws, config, answers)

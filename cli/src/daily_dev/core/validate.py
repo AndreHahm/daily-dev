@@ -48,3 +48,21 @@ def branch_name(name: str, cwd: Path) -> str:
         msg = f"{name!r} is not a valid branch name"
         raise InvalidInput(msg)
     return name
+
+
+COMMIT_ID = re.compile(r"[0-9a-f]{40}")
+RELEASE_TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+
+
+def ref(value: str, cwd: Path) -> str:
+    """A ref to update to: a full commit id, a ``vX.Y.Z`` tag, or a name ``git check-ref-format`` accepts.
+
+    No ``:``, ``+``, or leading ``-``, so the value can never become a refspec that writes a ref or an option.
+    """
+    if COMMIT_ID.fullmatch(value) or RELEASE_TAG.fullmatch(value):
+        return value
+    bad = not value or value.startswith("-") or ":" in value or "+" in value
+    if bad or gitops.try_git(["check-ref-format", "--allow-onelevel", value], cwd) is None:
+        msg = f"{value!r} is not a commit id, a vX.Y.Z tag, or a ref name"
+        raise InvalidInput(msg)
+    return value

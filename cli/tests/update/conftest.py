@@ -13,30 +13,55 @@ from tests.fixtures import git
 from tests.install.conftest import clone, install, load, save, tools  # noqa: F401 - the install fixtures, shared
 from tests.uninstall.conftest import FULL, fallback_trash, snapshot_tree  # noqa: F401
 
+IDENTITY = ("-c", "user.name=Test", "-c", "user.email=test@example.invalid")
+OFF_MAIN = "v0.9.0"
+
+
+def off_main(bare: Path, name: str, parent: str = "HEAD") -> str:
+    """Tag a commit that is not on the default branch, as a stolen token could push; returns the commit."""
+    base = git(bare, "rev-parse", parent)
+    side = git(bare, *IDENTITY, "commit-tree", "-p", base, "-m", f"off main: {name}", f"{base}^{{tree}}")
+    git(bare, "tag", name, side)
+    return side
+
 
 @pytest.fixture
 def upstream(tmp_path, clone) -> Path:  # noqa: F811
-    """A bare repository the clone's ``origin`` points at, as a clone install has."""
+    """A bare repository the clone's ``origin`` points at, as a clone install has.
+
+    Its first commit, the clone's HEAD, is the release ``v0.1.0``; ``v0.9.0`` tags a commit off the default
+    branch, which is no release.
+    """
     bare = tmp_path / "upstream.git"
     subprocess.run(["git", "clone", "-q", "--bare", str(clone), str(bare)], check=True)
+    git(bare, "tag", "v0.1.0", "HEAD")
+    off_main(bare, OFF_MAIN)
     git(clone, "remote", "add", "origin", str(bare))
     git(clone, "fetch", "-q", "origin")
     return bare
 
 
 @pytest.fixture
-def push(tmp_path, upstream) -> Callable[[Callable[[Path], None], str], str]:
-    """Commit a change upstream, as a later Daily-Dev release; returns the new commit."""
+def push(tmp_path, upstream) -> Callable[..., str]:
+    """Commit a change upstream, as a later Daily-Dev release ``v0.1.<n>``; returns the new commit.
+
+    ``tag`` names the release instead, and ``tag=None`` pushes a commit no release tags.
+    """
     work = tmp_path / "upstream-work"
     subprocess.run(["git", "clone", "-q", str(upstream), str(work)], check=True)
     git(work, "config", "user.email", "test@example.invalid")
     git(work, "config", "user.name", "Test")
+    patch = iter(range(1, 1000))
 
-    def call(change: Callable[[Path], None], message: str = "change") -> str:
+    def call(change: Callable[[Path], None], message: str = "change", *, tag: str | None | bool = True) -> str:
         change(work)
         git(work, "add", "-A")
         git(work, "commit", "-q", "-m", message)
         git(work, "push", "-q", "origin", "HEAD")
+        if tag:
+            name = f"v0.1.{next(patch)}" if tag is True else str(tag)
+            git(work, "tag", name)
+            git(work, "push", "-q", "origin", f"refs/tags/{name}")
         return git(work, "rev-parse", "HEAD")
 
     return call

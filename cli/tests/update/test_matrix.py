@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from daily_dev.core import source_tree
 from daily_dev.core.editions import EDITIONS, Scope
 from daily_dev.core.target import InstallTarget
 from daily_dev.ops.base import Context, Workspace
@@ -71,10 +72,9 @@ def three_trees(home, clone):
 def build(home, clone, old, new, tmp_path, dry_run=True):
     ws = Workspace(home, dry_run=dry_run)
     ctx = Context(ws, InstallTarget(EDITIONS["claude"], Scope.user, home, config(home)), clone, {}, "clone")
-    trees = tmp_path / "trees"
-    matrix.extract(clone, old, SKILLS, trees / "old")
-    new_root = matrix.extract(clone, new, SKILLS, trees / "new")
-    return ctx, matrix.build(ctx, old, new, trees), new_root
+    old_root = source_tree.extract(clone, old, home) / SKILLS if old else tmp_path / "empty" / SKILLS
+    new_root = source_tree.extract(clone, new, home) / SKILLS
+    return ctx, matrix.build(ctx, old, new, old_root, new_root), new_root
 
 
 EXPECTED = {

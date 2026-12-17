@@ -75,13 +75,16 @@ def test_the_version_is_derived_from_the_ref(home, upstream, install, update, pu
         (work / "claude/skills/dd-new").mkdir()
         (work / "claude/skills/dd-new/SKILL.md").write_text("---\nname: dd-new\n---\n", encoding="utf-8")
 
-    newer = push(add_skill, "new skill")
+    newer = push(add_skill, "new skill", tag="v0.2.0")
     code, out = update("--yes")
     assert code == 0, out
     assert out["targets"][0]["ref"] == head  # the update's plan names the ref the install was at
     rec = load(config(home))["claude"]
     assert rec["ref"] == newer and "dd-new" in rec["installed"]["skills"]
-    assert releases.version_of(clone, rec["ref"], "origin", "main") is None  # an untagged commit
+    assert releases.version_of(clone, rec["ref"], "origin", "main") == "0.2.0"
+    untagged = push(lambda w: (w / "claude/NEWS").write_text("x\n", encoding="utf-8"), tag=None)
+    git(clone, "fetch", "-q", "--no-tags", "origin")
+    assert releases.version_of(clone, untagged, "origin", "main") is None  # an untagged commit
 
 
 @pytest.mark.parametrize("edition", ["claude", "codex"])

@@ -1,20 +1,16 @@
 """The audit matrix: every skill in the union of the old upstream, the new upstream, and the installed folder.
 
-Each skill falls in one of UPDATE.md's categories, from the old tree (the install's ``ref``), the new tree (the
-pinned head), and the installed copy. Destructive actions follow the category alone. The categories that need a
+Each skill falls in one of UPDATE.md's categories, from the old source tree (the install's ``ref``), the new one
+(the pin), and the installed copy. Destructive actions follow the category alone. The categories that need a
 user's choice (customized skills, collisions) are left as they are here, and the install keeps its ``ref`` until
 they are resolved.
 """
 
-import io
 import stat
-import subprocess
-import tarfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from daily_dev.core import gitops
 from daily_dev.core.answers import Option, Question
 from daily_dev.core.result import Action
 from daily_dev.ops import record
@@ -121,24 +117,6 @@ class Entry:
         return out | ({"from": self.renamed_from} if self.renamed_from else {})
 
 
-def extract(clone: Path, ref: str | None, folder: str, dest: Path) -> Path:
-    """Write ``folder`` at commit ``ref`` under ``dest``; a commit without it, or no commit, gives an empty folder."""
-    out = dest / folder
-    out.mkdir(parents=True, exist_ok=True)
-    if ref is None or not gitops.has_commit(clone, ref):
-        return out
-    result = subprocess.run(  # noqa: S603 - list arguments, never a shell
-        ["git", "archive", "--format=tar", ref, "--", f"{folder}/"],  # noqa: S607 - ref is a commit has_commit checked
-        cwd=clone,
-        capture_output=True,
-        check=False,
-    )
-    if result.returncode == 0:
-        with tarfile.open(fileobj=io.BytesIO(result.stdout)) as archive:
-            archive.extractall(dest, filter="data")
-    return out
-
-
 def same_tree(a: Path, b: Path) -> bool:
     """Whether two skill folders hold the same files, links, and executable bits, as ``git diff --no-index`` sees."""
     if a.is_symlink() or b.is_symlink():
@@ -157,10 +135,11 @@ def same_tree(a: Path, b: Path) -> bool:
     return all(same_tree(a / n, b / n) for n in names)
 
 
-def build(ctx: Context, old_ref: str | None, head: str, trees: Path) -> list[Entry]:
-    """Every skill's category for one install; ``trees`` holds the old and new trees after ``extract``."""
-    folder = f"{ctx.edition.source}/skills"
-    old_root, new_root = trees / "old" / folder, trees / "new" / folder
+def build(ctx: Context, old_ref: str | None, head: str, old_root: Path, new_root: Path) -> list[Entry]:
+    """Every skill's category for one install, from the edition's skills folder of the old and the new source tree.
+
+    ``old_root`` is that folder at the install's ``ref`` (an empty or missing folder for a commit the clone lacks).
+    """
     installed = ctx.target.skills
     excluded = set(record.excluded(ctx))
     old = {p.name for p in old_root.iterdir() if (p / "SKILL.md").is_file()} if old_root.is_dir() else set()

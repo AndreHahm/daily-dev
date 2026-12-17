@@ -36,8 +36,8 @@
   │             the example settings file.                                       │
   │ uninstall   Uninstall one install of Daily-Dev, moving what it added to the  │
   │             trash; --self also removes the CLI.                              │
-  │ update      Update every Daily-Dev install: migrations, skills, settings,    │
-  │             hooks, and the CLI itself.                                       │
+  │ update      Update every Daily-Dev install to the latest release:            │
+  │             migrations, skills, settings, hooks, and the CLI.                │
   │ doctor      Check Daily-Dev's installs here and report every problem; exit 1 │
   │             when there is one.                                               │
   │ repair      Fix the problems doctor finds: put back what install writes, and │
@@ -78,8 +78,8 @@
   │             the example settings file.                                       │
   │ uninstall   Uninstall one install of Daily-Dev, moving what it added to the  │
   │             trash; --self also removes the CLI.                              │
-  │ update      Update every Daily-Dev install: migrations, skills, settings,    │
-  │             hooks, and the CLI itself.                                       │
+  │ update      Update every Daily-Dev install to the latest release:            │
+  │             migrations, skills, settings, hooks, and the CLI.                │
   │ doctor      Check Daily-Dev's installs here and report every problem; exit 1 │
   │             when there is one.                                               │
   │ repair      Fix the problems doctor finds: put back what install writes, and │
