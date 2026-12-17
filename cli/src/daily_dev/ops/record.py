@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from daily_dev.core import gitops
-from daily_dev.core.records import REMOVE
+from daily_dev.core.records import REMOVE, TOP_LEVEL_KEYS, top_level_legacy
 from daily_dev.core.result import Action
 from daily_dev.core.validate import SKILL_NAME
 from daily_dev.ops import instructions
@@ -140,10 +140,14 @@ def remove(ctx: Context) -> None:
     """Remove the edition's object from its record (D8), and a Repository record once it holds nothing else."""
     ws, path = ctx.ws, ctx.target.record
     raw = ws.read_json(path) or {}
-    if ctx.edition.name not in raw:
+    # A User install an earlier daily-dev recorded with its keys at the top level goes with those keys.
+    legacy = not ctx.repository and top_level_legacy(raw, ctx.edition.name)
+    if ctx.edition.name not in raw and not legacy:
         return
     if ctx.repository and set(raw) == {ctx.edition.name}:
         ws.remove(path)
         ws.change(path, "", Action.removed)
     else:
-        ws.record(path, [ctx.edit((), REMOVE)])
+        edits: list = [ctx.edit((), REMOVE)] if ctx.edition.name in raw else []
+        edits += [((key,), REMOVE) for key in TOP_LEVEL_KEYS if legacy and key in raw]
+        ws.record(path, edits)

@@ -197,12 +197,45 @@ REMOVE: Any = _Remove()
 Edit = tuple[Sequence[str], Any]
 
 
-def completed_ref(obj: object) -> str | None:
-    """The commit a completed install is at: ``ref``, or ``lastUpdateHead`` for a record not yet migrated."""
-    if not isinstance(obj, dict):
-        return None
-    value = obj.get("ref") or obj.get("lastUpdateHead")
+def _text(obj: object, key: str) -> str | None:
+    value = obj.get(key) if isinstance(obj, dict) else None
     return value if isinstance(value, str) and value else None
+
+
+def completed_ref(obj: object) -> str | None:
+    """The commit a completed install is at: its ``ref``."""
+    return _text(obj, "ref")
+
+
+def legacy_ref(obj: object) -> str | None:
+    """The commit as ``ref`` or as ``lastUpdateHead``, the key an earlier daily-dev wrote.
+
+    Only update reads the old key, to find a record its migrations have not reached yet and to migrate it.
+    """
+    return completed_ref(obj) or _text(obj, "lastUpdateHead")
+
+
+TOP_LEVEL_KEYS = ("lastUpdateHead", "excludeSkills", "configVersion")
+"""The keys of an install recorded before the edition's keys moved into its object."""
+
+
+def top_level_legacy(raw: object, edition: str) -> bool:
+    """An install from before the edition's keys moved into its object, recorded only at the top level."""
+    if not isinstance(raw, dict) or not EDITIONS[edition].legacy_top_level:
+        return False
+    return legacy_ref(raw.get(edition)) is None and legacy_ref(raw) is not None
+
+
+def unmigrated(raw: object, edition: str) -> bool:
+    """Whether the edition's record in ``raw`` names its commit only as ``lastUpdateHead``.
+
+    Such a record is a complete install that an earlier daily-dev wrote: every command reports that it needs
+    ``daily-dev update``, the only command that migrates it, and none reads the old key as the install's commit.
+    """
+    obj = raw.get(edition) if isinstance(raw, dict) else None
+    if completed_ref(obj) is not None:
+        return False
+    return _text(obj, "lastUpdateHead") is not None or top_level_legacy(raw, edition)
 
 
 def model_for(path: Path) -> RecordModel:

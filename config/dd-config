@@ -6,6 +6,8 @@
   dd-config validate                        problems in each layer (exit 1 if any)
   dd-config set KEY VALUE --layer LAYER     write one key (VALUE is JSON, or a plain string)
   dd-config unset KEY --layer LAYER         remove one key
+      --dry-run (last)                      check the write as set or unset does, write nothing,
+                                            and print the key as get would resolve it afterwards
   dd-config example                         every key with its default and description
   dd-config bin status                      checksums of both copies, and whether they match
   dd-config bin sync [--from user|project]  copy this resolver over the other copy
@@ -556,7 +558,9 @@ def write_json(path, data):
         raise
 
 
-def write_layer(resolver, key, layer, raw, remove):
+def write_layer(resolver, key, layer, raw, remove, dry_run=False):
+    """Write or remove one key; a dry run checks the same things, writes nothing, and changes only
+    the resolver's own values, so a later resolve shows the effect."""
     spec = resolver.leaves.get(key)
     if spec is None:
         raise UsageError(f"unknown setting {key}")
@@ -604,6 +608,13 @@ def write_layer(resolver, key, layer, raw, remove):
             del data["settings"]
     else:
         chain[-1][leaf] = normalize(spec, value)
+    if dry_run:
+        values = resolver.values.setdefault(layer, {})
+        if remove:
+            values.pop(key, None)
+        else:
+            values[key] = normalize(spec, value)
+        return True
     try:
         write_json(path, data)
     except OSError as err:
@@ -640,11 +651,17 @@ def run(argv):
         return 0
     elif cmd in ("set", "unset"):
         want = 2 if cmd == "set" else 1
+        dry_run = len(args) == want + 3 and args[-1] == "--dry-run"
+        if dry_run:
+            args = args[:-1]
         if len(args) != want + 2 or args[want] != "--layer":
-            raise UsageError(f"usage: dd-config {cmd} KEY{' VALUE' if cmd == 'set' else ''} --layer LAYER")
+            raise UsageError(f"usage: dd-config {cmd} KEY{' VALUE' if cmd == 'set' else ''} --layer LAYER [--dry-run]")
         key, layer = args[0], args[want + 1]
-        changed = write_layer(resolver, key, layer, args[1] if cmd == "set" else None, cmd == "unset")
-        print(json.dumps({"key": key, "layer": layer, "path": resolver.paths[layer], "changed": changed}))
+        changed = write_layer(resolver, key, layer, args[1] if cmd == "set" else None, cmd == "unset", dry_run)
+        out = {"key": key, "layer": layer, "path": resolver.paths[layer], "changed": changed}
+        if dry_run:
+            out = {**out, "dryRun": True, **resolver.report([key])}
+        print(json.dumps(out, indent=2 if dry_run else None))
         return 0
     else:
         raise UsageError(f"unknown command {cmd}; run dd-config --help")

@@ -22,7 +22,7 @@ from typing import Any
 import tomlkit.exceptions
 
 from daily_dev.commands import uninstall
-from daily_dev.core import files, gitops, releases, source_tree, target, tomlfile
+from daily_dev.core import files, gitops, records, releases, source_tree, target, tomlfile
 from daily_dev.core.answers import Option, Question
 from daily_dev.core.editions import EDITIONS, Edition, Scope
 from daily_dev.core.releases import Release
@@ -569,7 +569,15 @@ class Doctor:
             return
         probe = self._context(Workspace(self.home, dry_run=True), t, mode)
         version = plan.recorded_version(probe)
-        if version < t.edition.config_version:
+        if records.unmigrated(_safe(t.record), t.edition.name):
+            self.problem(
+                "update.migrations",
+                f"{t.record} names the install's commit as lastUpdateHead, the key an earlier daily-dev wrote, so "
+                "its parts are not checked; daily-dev update migrates the record",
+                Fix.update,
+                label,
+            )
+        elif version < t.edition.config_version:
             self.problem(
                 "update.migrations",
                 f"the install is at version {version} and Daily-Dev at {t.edition.config_version}; daily-dev update "
@@ -654,7 +662,7 @@ class Doctor:
         return ok
 
     def _behind(self, ctx: Context, label: str) -> None:
-        last = plan.recorded_ref(ctx)
+        last = missing.recorded_ref(ctx)
         if last is None:
             return
         if not gitops.has_commit(self.repo, last):
@@ -679,7 +687,7 @@ class Doctor:
     def _release(self, ctx: Context, mode: str, label: str) -> None:
         """A trusted release newer than the install's commit, from the tags as last fetched; a link-mode install
         follows the clone instead, and a ref the clone lacks is the update.behind note's."""
-        ref = plan.recorded_ref(ctx)
+        ref = missing.recorded_ref(ctx)
         if missing.linked(ctx) or ref is None or not gitops.has_commit(self.repo, ref):
             return
         at = standing(self.repo, ref, missing.trusted(self.repo, mode))

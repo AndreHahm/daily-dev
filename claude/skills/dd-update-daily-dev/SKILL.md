@@ -45,7 +45,7 @@ Each merge names an install, a `skill`, and a `folder` holding `base` (the old u
 1. Read every file in `result` the manifest marks `conflict` without `needsResolution`, next to its versions in `base`, `ours`, and `theirs`. Keep both the user's customization and the upstream change, and remove every conflict marker.
 2. For an entry with `needsResolution` (a binary file, a link, a file deleted on one side and changed on the other, a path that is a file in one tree and a folder in another), the right version is the user's call: use `AskUserQuestion` to offer the versions that exist, put the chosen one in `result`, and set `"resolved": true` in its manifest entry. For a path that is a file in one tree and a folder in another, `result` can only hold the files the manifest lists.
 
-Output what each merge keeps from the user's copy and what it takes from upstream. Then use `AskUserQuestion` to offer **Install the merges** (Recommended) and **Leave them for later**. To install, run `daily-dev update --finish-merges --json`. When it refuses (exit 3), its problem's message lists, one per line, what keeps a merge from installing: a conflict marker, an unresolved entry, or a file the manifest does not name, which you fix in `result` or `manifest.json` before running it again. A line that says to run `daily-dev update` means that merge must be prepared again: go back to Step 2. To leave them, say that `daily-dev update --finish-merges` installs them later and that the install keeps its last update head until then.
+Output what each merge keeps from the user's copy and what it takes from upstream. Then use `AskUserQuestion` to offer **Install the merges** (Recommended) and **Leave them for later**. To install, run `daily-dev update --finish-merges --json`. When it refuses (exit 3), its problem's message lists, one per line, what keeps a merge from installing: a conflict marker, an unresolved entry, or a file the manifest does not name, which you fix in `result` or `manifest.json` before running it again. A line that says to run `daily-dev update` means that merge must be prepared again: go back to Step 2. To leave them, say that `daily-dev update --finish-merges` installs them later and that the install keeps its `ref` until then.
 
 ## Step 4: Report
 
@@ -60,13 +60,16 @@ Read `~/.daily-dev/config.json` to determine `repoMode`. Determine the upstream 
 - Clone or source: `origin`
 - Fork: `upstream`
 
-Fetch the remote, then read the latest UPDATE.md:
+Read the guide from the head of the remote's default branch, the newest guide, which knows how to update to releases; an older checkout's guide may not. Fetch only that branch, without tags, so the clone's own tags stay as they are. Set `r` to the remote:
 
 ```bash
-git -C ~/.daily-dev/repo fetch <remote>
-git -C ~/.daily-dev/repo show <remote>/main:claude/UPDATE.md
+r=origin   # a fork: r=upstream
+b=$(git -C ~/.daily-dev/repo ls-remote --symref -- "$r" HEAD | awk '$1 == "ref:" && $3 == "HEAD" { sub("^refs/heads/", "", $2); print $2; exit }')
+git -C ~/.daily-dev/repo check-ref-format "refs/heads/$b" || { echo "cannot tell the default branch of $r (got '$b')" >&2; exit 1; }
+git -C ~/.daily-dev/repo fetch --quiet --no-tags -- "$r" "+refs/heads/$b:refs/remotes/$r/$b" &&
+  git -C ~/.daily-dev/repo show "refs/remotes/$r/$b:claude/UPDATE.md"
 ```
 
-Follow the fetched UPDATE.md instructions from start to finish. The fetch above satisfies Phase 1 Step 1's fetch requirement.
+Follow the fetched UPDATE.md instructions from start to finish. Its Phase 1 Step 1 fetches the releases and picks the one each install updates to; an update moves an install only to a release, never to the branch's newest commit.
 
 Then use the TaskList tool and proceed to any remaining task.

@@ -110,7 +110,7 @@ def _standing(t: InstallTarget, repo: Path, mode: str) -> tuple[dict[str, Any], 
     ctx = Context(Workspace(t.home, dry_run=True), t, repo, {}, mode, plan.prefix(t))
     try:
         linked = missing.linked(ctx)
-        ref = plan.recorded_ref(ctx)
+        ref = missing.recorded_ref(ctx)
     except (OSError, ValueError):
         linked, ref = False, None
     have = repo.is_dir() and gitops.toplevel(repo) is not None

@@ -12,7 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from daily_dev.core import gitops, releases, source_tree
-from daily_dev.core.records import completed_ref
+from daily_dev.core.records import completed_ref, unmigrated
 from daily_dev.core.releases import Release
 from daily_dev.core.result import Refused
 from daily_dev.ops import (
@@ -87,6 +87,12 @@ def at_ref(ctx: Context) -> Context:
     if linked(ctx):
         return dataclasses.replace(ctx, source_root=None, ref=gitops.head(ctx.clone))
     ref = recorded_ref(ctx)
+    if ref is None and unmigrated(ctx.ws.read_json(ctx.target.record) or {}, ctx.edition.name):
+        msg = (
+            f"the {ctx.edition.title} install in {ctx.target.base} records its commit as lastUpdateHead, the key an "
+            "earlier daily-dev wrote; run daily-dev update first, which migrates the record"
+        )
+        raise NoRef(msg)
     if ref is None or not gitops.has_commit(ctx.clone, ref):
         shown = "no commit" if ref is None else f"{ref[:12]}, which {ctx.clone} does not have"
         msg = (

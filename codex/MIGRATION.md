@@ -6,7 +6,7 @@ Migrations run in ascending order during an update (`daily-dev update`, or the C
 
 Each install target (see [SETUP.md](SETUP.md) Step 1, "Install Scope") keeps its own `codex.configVersion`: the User install in `~/.daily-dev/config.json`, a Repository install in its file in `~/.daily-dev/projects/`. A migration applies to User scope only unless it says otherwise, since Versions 1 to 5 edit user-level files and predate Repository scope; a Repository install starts at the current version. A new migration names the scopes it applies to and, for Repository scope, uses the files from SETUP.md's "Install Target" table.
 
-The daily-dev CLI runs every migration as code. Versions 1 to 6 keep runnable **Steps** for installs that update without it; from Version 7 on, an entry states its condition and effect, links the module that implements it, and only the CLI runs it, as part of `daily-dev update` (see [`cli/README.md`](../cli/README.md)).
+The daily-dev CLI runs every migration as code. Versions 1 to 6 keep runnable **Steps** for installs that update without it, where `<pin>` is the release that UPDATE.md's Phase 1 Step 1 picks; from Version 7 on, an entry states its condition and effect, links the module that implements it, and only the CLI runs it, as part of `daily-dev update` (see [`cli/README.md`](../cli/README.md)).
 
 ## Version 1: Initial Codex Edition
 
@@ -33,7 +33,7 @@ Every Daily-Dev skill now carries the `dd-` prefix (for example `$finalize` is n
 
 ### Steps
 
-1. List the new skill names from the fetched remote: `git -C ~/.daily-dev/repo ls-tree --name-only <remote>/main codex/skills/`. Each `dd-<name>` maps the old name `<name>` to the new one.
+1. List the new skill names from the fetched remote: `git -C ~/.daily-dev/repo ls-tree --name-only <pin> codex/skills/`. Each `dd-<name>` maps the old name `<name>` to the new one.
 2. In `~/.daily-dev/config.json`, replace each mapped old name in `codex.excludeSkills` with its `dd-` name. Keep every other key unchanged, then write the file back.
 3. Tell the user that their own instructions, memory, or custom workflows that invoke Daily-Dev skills by their old names (such as `$finalize`) need updating to the `dd-` names.
 
@@ -47,7 +47,7 @@ Daily-Dev now ships optional hooks that keep the agent from printing credentials
 
 ### Steps
 
-1. Read the Secret Protection step from the fetched remote (`git -C ~/.daily-dev/repo show <remote>/main:codex/SETUP.md`, Step 7). Explain the feature and its limits to the user, and ask whether to enable the hooks.
+1. Read the Secret Protection step from the fetched remote (`git -C ~/.daily-dev/repo show <pin>:codex/SETUP.md`, Step 7). Explain the feature and its limits to the user, and ask whether to enable the hooks.
 2. Record the answer in `~/.daily-dev/config.json` as `codex.secretProtection`, without running the step's commands: `{"enabled": true}` or `{"enabled": false}`.
 3. Phase 3 Step 5 (Refresh Hooks) of the update then installs and registers the hooks. Tell the user to trust both hooks in `/hooks` in the next Codex session; Codex skips them until then.
 
@@ -74,7 +74,7 @@ Daily-Dev now ships an optional hook that reminds Codex to restore its plan afte
 
 ### Steps
 
-1. Read the Task Continuation step from the fetched remote (`git -C ~/.daily-dev/repo show <remote>/main:codex/SETUP.md`, Step 8). Explain the hook to the user and ask whether to enable it.
+1. Read the Task Continuation step from the fetched remote (`git -C ~/.daily-dev/repo show <pin>:codex/SETUP.md`, Step 8). Explain the hook to the user and ask whether to enable it.
 2. Record the answer in `~/.daily-dev/config.json` as `codex.taskContinuation`, without running the step's commands: `{"enabled": true}` or `{"enabled": false}`.
 3. Phase 3 Step 5 (Refresh Hooks) of the update then installs and registers the hook. Tell the user to trust it in `/hooks` in the next Codex session; Codex skips it until then.
 
@@ -96,9 +96,9 @@ Daily-Dev now ships a command-line tool, `daily-dev`, that updates every install
 
    ```bash
    ok=; tmp=$(mktemp -d "${TMPDIR:-/tmp}/daily-dev-cli.XXXXXX") || exit 1
-   git -C ~/.daily-dev/repo archive <remote>/main cli | tar -x -C "$tmp" &&
+   git -C ~/.daily-dev/repo archive <pin> cli | tar -x -C "$tmp" &&
    uv tool install --reinstall --constraints "$tmp/cli/constraints.txt" "$tmp/cli" &&
-   tree=$(git -C ~/.daily-dev/repo rev-parse <remote>/main:cli) &&
+   tree=$(git -C ~/.daily-dev/repo rev-parse <pin>:cli) &&
    jq --arg t "$tree" '.cli.buildTree = $t' ~/.daily-dev/config.json > ~/.daily-dev/config.json.dd-tmp &&
    mv ~/.daily-dev/config.json.dd-tmp ~/.daily-dev/config.json && ok=1
    rm -rf "$tmp"

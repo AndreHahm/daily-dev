@@ -11,7 +11,7 @@ from contextlib import nullcontext
 from pathlib import Path
 
 from daily_dev.commands import uninstall
-from daily_dev.core import files, gitops, source_tree, target, validate
+from daily_dev.core import files, gitops, records, source_tree, target, validate
 from daily_dev.core.answers import Answer, Answers, Option, Question
 from daily_dev.core.editions import Scope, selected
 from daily_dev.core.lock import write_lock
@@ -124,8 +124,13 @@ def _pin(ws: Workspace, repo: Path, mode: str, opts: Options) -> str:
 
 
 def _existing(ctx: Context) -> bool:
-    """Whether the install is complete: its record names the commit it is at."""
-    return missing.recorded_ref(ctx) is not None
+    """Whether the install is complete: its record names the commit it is at, or an earlier daily-dev wrote it.
+
+    Install never takes the fresh path over the second kind; reading its parts refuses until update migrates it.
+    """
+    if missing.recorded_ref(ctx) is not None:
+        return True
+    return records.unmigrated(ctx.ws.read_json(ctx.target.record) or {}, ctx.edition.name)
 
 
 @dataclasses.dataclass

@@ -30,7 +30,7 @@ uv tool install --constraints ~/.daily-dev/repo/cli/constraints.txt ~/.daily-dev
 daily-dev install
 ```
 
-`daily-dev install` asks the questions setup asks, then installs one or both editions (`--edition claude|codex|all`). It is safe to repeat: a second run reports no changes, and a run that stopped partway resumes. See [`cli/README.md`](cli/README.md) for every command and its flags.
+`daily-dev install` asks the questions setup asks, then installs one or both editions (`--edition claude|codex|all`) from the latest release. It is safe to repeat: a second run adds only what is missing and asks only the choices it has no answer for yet, and a run that stopped partway resumes. To change a choice you made, run `daily-dev install --reconfigure`. See [`cli/README.md`](cli/README.md) for every command and its flags.
 
 ### Manual Setup
 
@@ -48,7 +48,7 @@ Setup first asks where Daily-Dev should live (`daily-dev install --scope`, with 
 
 ### Updating
 
-Run `daily-dev update`. The [`/dd-update-daily-dev`](claude/skills/dd-update-daily-dev/SKILL.md) (Claude Code) and [`$dd-update-daily-dev`](codex/skills/dd-update-daily-dev/SKILL.md) (Codex) skills do the same: they use the CLI when it is installed and otherwise follow the edition's `UPDATE.md`. An update covers every install from one commit: it shows the changelog and each skill's fate first, asks how to handle skills you customized (merge, overwrite, skip, or exclude), and runs pending migrations.
+Run `daily-dev update`. The [`/dd-update-daily-dev`](claude/skills/dd-update-daily-dev/SKILL.md) (Claude Code) and [`$dd-update-daily-dev`](codex/skills/dd-update-daily-dev/SKILL.md) (Codex) skills do the same: they use the CLI when it is installed and otherwise follow the edition's `UPDATE.md`. An update moves every install to the latest release, a `vX.Y.Z` tag on the Daily-Dev repository's default branch, never to newer commits that no release holds yet (`daily-dev update --to <ref>` names another commit). It shows the changelog and each skill's fate first, asks how to handle skills you customized (merge, overwrite, skip, or exclude), and runs pending migrations. `daily-dev status` shows each install's release.
 
 If something seems off, run `daily-dev doctor`, which checks prerequisites, the local repo, pending migrations, installed skills, settings, hooks, and MCP servers, and changes nothing; `daily-dev repair` then fixes what it safely can. [`/dd-check-daily-dev`](claude/skills/dd-check-daily-dev/SKILL.md) (Claude Code) or [`$dd-check-daily-dev`](codex/skills/dd-check-daily-dev/SKILL.md) (Codex) does the same from inside the agent.
 

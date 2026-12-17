@@ -3,7 +3,7 @@
 from typing import Any
 
 from daily_dev.core.answers import Answer
-from daily_dev.core.records import REMOVE
+from daily_dev.core.records import REMOVE, TOP_LEVEL_KEYS
 from daily_dev.core.result import Action
 from daily_dev.ops import claude_settings, presets, questions
 from daily_dev.ops.base import Context
@@ -20,7 +20,7 @@ from daily_dev.update.migrations.base import (
     transition,
 )
 
-LEGACY_KEYS = ("lastUpdateHead", "excludeSkills", "configVersion")
+LEGACY_KEYS = TOP_LEVEL_KEYS
 
 
 # Version 1: an install by `npx skills`, which the CLI reports instead of migrating.

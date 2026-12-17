@@ -216,6 +216,36 @@ def test_yellow_for_a_pending_migration(here, status, home):
     assert states(status()) == {"claude": YELLOW, "codex": GREEN}
 
 
+def test_yellow_for_a_record_an_earlier_daily_dev_wrote(here, status, run, home):
+    config = home / ".daily-dev/config.json"
+    rec = load(config)
+    rec["codex"]["lastUpdateHead"] = rec["codex"].pop("ref")
+    save(config, rec)
+    out = status()
+    assert states(out) == {"claude": GREEN, "codex": YELLOW}
+    codex = out["installs"]["codex"]
+    # Its commit is unknown until update migrates the record, so it is not at the newest release either.
+    assert codex["ref"] is None and codex["reasons"] == ["update.migrations", "release.behind"]
+    result = run("doctor", "--json")
+    found = [f for f in json.loads(result.stdout)["findings"] if f["id"] == "update.migrations"]
+    assert len(found) == 1 and "lastUpdateHead" in found[0]["message"] and found[0]["fix"] == "update"
+
+
+def test_yellow_for_a_claude_record_with_its_keys_at_the_top_level(here, status, run, home):
+    config = home / ".daily-dev/config.json"
+    rec = load(config)
+    claude = rec.pop("claude")
+    rec.update(lastUpdateHead=claude["ref"], excludeSkills=claude.get("excludeSkills", []), configVersion=2)
+    save(config, rec)
+    out = status()
+    assert states(out) == {"claude": YELLOW, "codex": GREEN}
+    assert out["installs"]["claude"]["reasons"] == ["update.migrations", "release.behind"]
+    result = run("doctor", "--json")
+    found = [f for f in json.loads(result.stdout)["findings"] if f["id"] == "update.migrations"]
+    assert len(found) == 1 and "lastUpdateHead" in found[0]["message"] and found[0]["install"].startswith("Claude")
+    assert not any(f["id"] == "install.none" for f in json.loads(result.stdout)["findings"])
+
+
 @pytest.mark.usefixtures("upstream", "machine")
 def test_yellow_for_an_install_updated_elsewhere(clone, push, install, tmp_path, monkeypatch, status, run):  # noqa: F811
     root = make_repo(tmp_path / "team")

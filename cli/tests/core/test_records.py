@@ -156,15 +156,29 @@ def test_a_malformed_installed_is_rejected(config, installed):
         patch(config, [(["codex", "configVersion"], 9)])  # no edit writes a malformed record back
 
 
-def test_the_completed_ref_falls_back_to_the_old_key_during_the_transition():
-    assert (
-        records.completed_ref({"ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "lastUpdateHead": "old"})
-        == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    )
-    assert records.completed_ref({"lastUpdateHead": "old"}) == "old"
+def test_only_update_reads_the_old_key_as_the_commit():
+    a = "a" * 40
+    assert records.completed_ref({"ref": a, "lastUpdateHead": "old"}) == a
+    assert records.completed_ref({"lastUpdateHead": "old"}) is None
     assert records.completed_ref({"ref": ""}) is None
     assert records.completed_ref({"ref": 3}) is None
     assert records.completed_ref(None) is None
+    assert records.legacy_ref({"ref": a, "lastUpdateHead": "old"}) == a
+    assert records.legacy_ref({"lastUpdateHead": "old"}) == "old"
+    assert records.legacy_ref({"lastUpdateHead": ""}) is None
+
+
+def test_a_record_an_earlier_daily_dev_wrote_is_unmigrated():
+    a = "a" * 40
+    assert records.unmigrated({"codex": {"lastUpdateHead": a}}, "codex")
+    assert not records.unmigrated({"codex": {"ref": a, "lastUpdateHead": a}}, "codex")
+    assert not records.unmigrated({"codex": {"excludeSkills": []}}, "codex")
+    # Claude's keys once sat at the top level; Codex's never did.
+    assert records.unmigrated({"lastUpdateHead": a}, "claude")
+    assert records.unmigrated({"lastUpdateHead": a, "claude": {"excludeSkills": []}}, "claude")
+    assert not records.unmigrated({"lastUpdateHead": a, "claude": {"ref": a}}, "claude")
+    assert not records.unmigrated({"lastUpdateHead": a}, "codex")
+    assert not records.unmigrated(None, "claude")
 
 
 @pytest.mark.parametrize("ref", ["main", "HEAD", "abc123", "A" * 40, "a" * 39, "a" * 41, "-" + "a" * 39])
