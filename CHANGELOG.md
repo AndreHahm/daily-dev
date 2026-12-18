@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/AndreHahm/daily-dev/compare/v0.2.1...v0.2.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* cover every CLI decision with tests and fix the gaps they found ([#110](https://github.com/AndreHahm/daily-dev/issues/110)) ([315c477](https://github.com/AndreHahm/daily-dev/commit/315c477482c1ce82669e15c0bd12398ff1f447dd))
+
 ## [0.2.1](https://github.com/AndreHahm/daily-dev/compare/v0.2.0...v0.2.1) (2026-12-17)
 
 
