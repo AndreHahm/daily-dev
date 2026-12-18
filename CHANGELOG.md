@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.3](https://github.com/AndreHahm/daily-dev/compare/v0.2.2...v0.2.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* keep uninstall's claim on the shared settings it leaves in place ([#113](https://github.com/AndreHahm/daily-dev/issues/113)) ([bf6b7a0](https://github.com/AndreHahm/daily-dev/commit/bf6b7a08ad15745387cc0b3f310349a9fbd798c2))
+
 ## [0.2.2](https://github.com/AndreHahm/daily-dev/compare/v0.2.1...v0.2.2) (2026-12-18)
 
 
