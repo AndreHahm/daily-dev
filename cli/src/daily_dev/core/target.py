@@ -9,7 +9,7 @@ from typing import Any
 from daily_dev.core import gitops
 from daily_dev.core.editions import EDITIONS, REPOSITORY_HOOK_TAIL, Edition, Scope
 from daily_dev.core.files import read_json
-from daily_dev.core.records import completed_ref, unmigrated
+from daily_dev.core.records import claim_only, completed_ref, unmigrated
 from daily_dev.core.result import Refused
 
 
@@ -160,12 +160,13 @@ def resolve(edition: Edition, scope: Scope, root: Path | None = None, *, home: P
     )
 
 
-def installs(home: Path | None = None, *, partial: bool = False) -> list[InstallTarget]:
+def installs(home: Path | None = None, *, partial: bool = False, claims: bool = False) -> list[InstallTarget]:
     """Every install from the records, without asking git: the User installs first, then each repository's.
 
     A User install counts once it is complete (it records its ``ref``), or when an earlier daily-dev wrote its
     record (see ``records.unmigrated``), which then needs ``daily-dev update``; with ``partial``, so does one an
-    interrupted install left behind, which uninstall still removes.
+    interrupted install left behind, which uninstall still removes. The claim an uninstall kept on shared settings
+    it left in place (``records.claim_only``) is no install and counts only with ``claims``, for uninstall.
     """
     home = home or Path.home()
     found = []
@@ -173,14 +174,15 @@ def installs(home: Path | None = None, *, partial: bool = False) -> list[Install
     shared = _safe_read(config)
     for edition in EDITIONS.values():
         obj = shared.get(edition.name)
-        done = isinstance(obj, dict) and (completed_ref(obj) or (partial and obj))
+        claim = claim_only(obj)
+        done = isinstance(obj, dict) and (completed_ref(obj) or (partial and obj and not claim) or (claims and claim))
         if done or unmigrated(shared, edition.name):  # an old record may have its keys at the top level only
             found.append(InstallTarget(edition, Scope.user, home, config))
     for path in sorted((daily_dev_home(home) / "projects").glob("*.json")):
         raw = _safe_read(path)
         for edition in EDITIONS.values():
             obj = raw.get(edition.name)
-            if isinstance(obj, dict) and isinstance(obj.get("root"), str):
+            if isinstance(obj, dict) and isinstance(obj.get("root"), str) and (claims or not claim_only(obj)):
                 name = obj.get("instructions")
                 found.append(
                     InstallTarget(
@@ -230,5 +232,5 @@ def scope_conflicts(edition: Edition, scope: Scope, skill_names: set[str], *, ho
     return [
         f"a Repository-scope {edition.title} install for {obj.get('root', path.name)} ({path})"
         for path in sorted((daily_dev_home(home) / "projects").glob("*.json"))
-        if isinstance(obj := _safe_read(path).get(edition.name), dict)
+        if isinstance(obj := _safe_read(path).get(edition.name), dict) and not claim_only(obj)
     ]

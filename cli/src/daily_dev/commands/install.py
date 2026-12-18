@@ -26,6 +26,7 @@ from daily_dev.ops import (
     prereqs,
     questions,
     reconfigure,
+    record,
     remotes,
     resolver_install,
     scope,
@@ -192,6 +193,11 @@ def install_report(opts: Options, home: Path) -> Report:
     contexts, answers = planned.contexts, planned.answers
     for other in planned.removals:
         uninstall.remove_install(other)
+        if record.claim_only(other):
+            notes.append(
+                f"The shared settings of the {other.target.label} install stayed; a later daily-dev uninstall can "
+                "remove them."
+            )
 
     ws.record(config, [(("repoMode",), mode)])
     _user_copy(ws, repo, config, planned.built, add_only=not planned.fresh)
@@ -265,12 +271,15 @@ def _plan(
     refs = {ctx.ref for ctx in contexts if ctx.ref} | source_tree.referenced(home)
     built = self_install.newest(repo, refs) or "HEAD"
     tag = self_install.release_at(repo, built, mode)
+    # Records whose commits the clone lacks, or interrupted ones with none, leave only the clone's checkout, which
+    # never judges the CLI, as in doctor; with no record at all, HEAD is what a new link-mode install records.
+    judged = built != "HEAD" or not target.installs(home, partial=True)
 
     def build(answers: dict[str, Answer]) -> list:
         repository = install_scope is Scope.repository
         choices = bool(fresh) or opts.reconfigure
         shared = questions.shared(
-            self_install.needed(ws, repo, config, ref=built, tag=tag),
+            judged and self_install.needed(ws, repo, config, ref=built, tag=tag),
             contexts[0].source_base,
             repository,
             choices=choices,

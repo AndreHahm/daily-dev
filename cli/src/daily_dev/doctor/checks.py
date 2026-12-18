@@ -207,6 +207,7 @@ class Doctor:
             self._guarded("release fetch", self._fetch, mode)
         self._guarded("prerequisites", self._prerequisites, {t.edition.name: t.edition for t in installs}.values())
         unreadable = self._guarded("records", self._records)
+        self._guarded("kept shared settings", self._kept_shared)
         self._guarded("update state", self._update_state)
         self._guarded("merges", self._merges, bool(unreadable))
         if have_clone:
@@ -426,6 +427,21 @@ class Doctor:
                 )
         return unreadable
 
+    def _kept_shared(self) -> None:
+        """The claims earlier uninstalls kept on shared settings they left in place: a note, never an install."""
+        for t in target.installs(self.home, partial=True, claims=True):
+            obj = _safe(t.record).get(t.edition.name)
+            if not isinstance(obj, dict) or not records.claim_only(obj):
+                continue
+            kept = [*(obj.get("settingsAdded") or []), *(obj.get("skillRules") or [])]
+            self.note(
+                "install.sharedKept",
+                f"shared settings kept by an earlier uninstall are still claimed in {t.record} ({len(kept)} "
+                "entries); daily-dev uninstall asks about them again",
+                Fix.user,
+                f"{t.label} (shared settings kept)",
+            )
+
     def _gone(self, t: InstallTarget) -> None:
         question = _question(
             f"repair.dropRecord.{t.edition.name}.{_slug(t.record.stem)}",
@@ -528,14 +544,17 @@ class Doctor:
         try:
             ref = self_install.reference(ws, self.repo)
             tag = self_install.release_at(self.repo, ref, mode) if ref != "HEAD" else None
-            outdated = self_install.needed(ws, self.repo, self.config, ref=ref, tag=tag)
+            # With no recorded commit the clone has, there is no release the installs are at, and the clone's
+            # checkout is no measure of the CLI, so doctor makes no claim; install judges the CLI against the
+            # release it installs.
+            outdated = ref != "HEAD" and self_install.needed(ws, self.repo, self.config, ref=ref, tag=tag)
         except ValueError:
             outdated, ref = False, "HEAD"  # config.unreadable says why
         if outdated:
-            at = "the clone's HEAD" if ref == "HEAD" else f"{ref[:12]}, the commit the installs are at"
             self.note(
                 "cli.outdated",
-                f"daily-dev was not built from cli/ at {at} ({self.repo}); daily-dev update "
+                f"daily-dev was not built from cli/ at {ref[:12]}, the commit the installs are at ({self.repo}); "
+                "daily-dev update "
                 "--allow-self-update reinstalls it",
                 Fix.update,
             )

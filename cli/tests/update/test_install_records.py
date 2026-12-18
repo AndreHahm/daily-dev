@@ -258,7 +258,9 @@ def test_uninstall_of_a_top_level_claude_record_removes_its_keys(home, install, 
     save(config(home), data)
     result = run("uninstall", "--edition", "claude", "--scope", "user", "--yes", "--json")
     assert result.exit_code == 0, result.stdout
-    assert sorted(load(config(home))) == ["codex", "repoMode"]
+    data = load(config(home))
+    assert sorted(data) == ["claude", "codex", "repoMode"], "the top-level keys went"
+    assert records.claim_only(data["claude"]), "--yes kept the shared settings, so their claim stays"
     assert [t.edition.name for t in target.installs(home)] == ["codex"]
 
 

@@ -5,7 +5,9 @@ reinstall is offered only when the tree differs and the commit is not one the in
 CLI never moves backwards. With no ``cli.buildRef`` recorded, as after a plain ``uv tool install``, the CLI's own
 version decides against the release compared with: at that release it is current, and past it no reinstall is
 offered, since that would move it back. The update builds from its pin; install and doctor judge against the newest commit the
-install records name (the clone's HEAD before any install), never the clone's checkout once an install exists. ``uv tool install`` ignores ``uv.lock``, so the install pins the dependencies with ``constraints.txt``.
+install records name, never the clone's checkout once an install exists. Before any install, install judges against
+the release it installs (the clone's HEAD for a new link-mode install). Doctor makes no claim when no install
+records a commit the clone has, since ``reference`` then falls back to the clone's checkout. ``uv tool install`` ignores ``uv.lock``, so the install pins the dependencies with ``constraints.txt``.
 """
 
 import os

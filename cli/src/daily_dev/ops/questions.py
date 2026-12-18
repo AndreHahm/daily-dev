@@ -16,7 +16,7 @@ from daily_dev.core import tomlfile
 from daily_dev.core.answers import Answer, Option, Question
 from daily_dev.core.editions import EDITIONS
 from daily_dev.core.target import InstallTarget
-from daily_dev.ops import clone, codex_settings, instructions, mcp, skills
+from daily_dev.ops import clone, codex_settings, instructions, mcp, record, shared_settings, skills
 from daily_dev.ops.base import Context
 
 O = Option
@@ -331,8 +331,29 @@ def shared(
     return build
 
 
+def _remove_shared(ctx: Context) -> Question:
+    t = ctx.target
+    if "sl" in ctx.edition.settings:
+        text = (
+            f"Remove the shared settings too: the task-tools setting in {t.settings('s')}, which other tools may "
+            f"rely on, and the skill permissions and status line in {t.settings('sl')}?"
+        )
+    else:
+        text = (
+            f"Remove the Codex settings in {t.settings('toml')} too (tools.update_plan.enabled, "
+            "features.default_mode_request_user_input, agents.max_threads)? Other workflows may rely on them."
+        )
+    return _q(ctx, "removeShared", text, (O("keep", "Keep them"), O("remove", "Remove them")))
+
+
 def for_uninstall(ctx: Context) -> list[Question]:
-    """The questions before one install is removed; each recommends keeping what may be the user's."""
+    """The questions before one install is removed; each recommends keeping what may be the user's.
+
+    What an earlier uninstall left to claim the shared settings it kept is asked about only those settings, and
+    not at all once none of them holds Daily-Dev's value any more: that claim just goes.
+    """
+    if record.claim_only(ctx):
+        return [_remove_shared(ctx)] if shared_settings.claimable(ctx) else []
     ed, out = ctx.edition, []
     changed = skills.edited(ctx, skills.removal_names(ctx))
     loose = skills.uncompared(ctx, changed)
@@ -363,18 +384,7 @@ def for_uninstall(ctx: Context) -> list[Question]:
         edited = any(e for *_, e in found)  # --yes keeps text the user wrote
         text = f"Remove Daily-Dev's instruction sections? A copy of each file goes to the trash.\n{listing}"
         out.append(_q(ctx, "removeSections", text, opts, yes="keep" if edited else None))
-    t = ctx.target
-    if "sl" in ed.settings:
-        text = (
-            f"Remove the shared settings too: the task-tools setting in {t.settings('s')}, which other tools may "
-            f"rely on, and the skill permissions and status line in {t.settings('sl')}?"
-        )
-    else:
-        text = (
-            f"Remove the Codex settings in {t.settings('toml')} too (tools.update_plan.enabled, "
-            "features.default_mode_request_user_input, agents.max_threads)? Other workflows may rely on them."
-        )
-    out.append(_q(ctx, "removeShared", text, (O("keep", "Keep them"), O("remove", "Remove them"))))
+    out.append(_remove_shared(ctx))
     if ctx.repository and "toml" in ed.settings:
         user_toml = ctx.home / ".codex" / "config.toml"
         if user_toml.is_file() and tomlfile.get(tomlfile.load(user_toml), codex_settings.trust_entry(ctx)):

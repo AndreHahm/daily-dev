@@ -63,6 +63,14 @@ def recorded_rules(ctx: Context) -> list[str]:
     return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
 
 
+def kept_rules(ctx: Context) -> list[str]:
+    """The recorded skill rules still in the allow list, which the record keeps claiming when they stay."""
+    data = ctx.ws.read_json(ctx.target.settings("sl")) or {}
+    perms = data.get("permissions")
+    allow = perms.get("allow") if isinstance(perms, dict) else None
+    return [r for r in recorded_rules(ctx) if isinstance(allow, list) and r in allow]
+
+
 def _rule_names(found: list[str]) -> list[str]:
     """The skill names in recorded ``Skill(...)`` rules, so every rule the record holds goes with its skill."""
     return [m.group(1) for r in found if (m := RULE.fullmatch(r))]

@@ -176,13 +176,16 @@ def test_a_record_naming_something_else_refuses_and_touches_nothing(home, clone,
 
 
 def _answer_until_confirm(uninstall, answers: dict) -> tuple[int, dict]:
-    """Answer every question with its recommended option until only the confirmation is left."""
+    """Answer every question with its recommended option until only the confirmation is left, apart from the
+    shared settings, which go too, so no claim on them keeps a record."""
     while True:
         code, out = uninstall("--all", answers=answers, confirm=True)
         rest = [q for q in out.get("questions", []) if q["id"] != "confirm"]
         if code != 4 or not rest:
             return code, out
-        answers.update({q["id"]: q["options"][0]["value"] for q in rest})
+        answers.update(
+            {q["id"]: "remove" if q["id"].endswith(".removeShared") else q["options"][0]["value"] for q in rest}
+        )
 
 
 def _two_installs(home: Path, install) -> Path:

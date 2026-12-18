@@ -238,6 +238,20 @@ def unmigrated(raw: object, edition: str) -> bool:
     return _text(obj, "lastUpdateHead") is not None or top_level_legacy(raw, edition)
 
 
+CLAIM_KEYS = ("settingsAdded", "skillRules")
+"""The record keys that claim shared settings as Daily-Dev's, the only ones a claim-only object keeps."""
+
+
+def claim_only(obj: object) -> bool:
+    """Whether an edition object is what an uninstall that kept the shared settings left: their claim only.
+
+    It holds ``settingsAdded``, perhaps ``skillRules``, and in Repository scope ``root``, and nothing else, so it
+    is no install: only uninstall finds it, to ask about those settings again. An install's record always holds
+    ``excludeSkills`` from its first step on, so an interrupted install never looks like one.
+    """
+    return isinstance(obj, dict) and "settingsAdded" in obj and set(obj) <= {*CLAIM_KEYS, "root"}
+
+
 def model_for(path: Path) -> RecordModel:
     return SharedConfig if path.name == "config.json" and path.parent.name == ".daily-dev" else ProjectRecord
 
