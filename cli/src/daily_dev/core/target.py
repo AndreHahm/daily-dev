@@ -111,6 +111,12 @@ class InstallTarget:
         return Path(name) if name.startswith("/") else self.base / name
 
     @property
+    def label(self) -> str:
+        """The install's name in messages, such as "Claude Code, User scope"."""
+        where = "User scope" if self.root is None else f"Repository scope in {self.root}"
+        return f"{self.edition.title}, {where}"
+
+    @property
     def exclude(self) -> Path | None:
         """The repository's exclude file, shared by all its worktrees."""
         return gitops.exclude_file(self.root) if self.root is not None else None

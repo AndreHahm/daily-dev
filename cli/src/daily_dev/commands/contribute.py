@@ -19,7 +19,6 @@ from typing import Annotated
 
 import typer
 
-from daily_dev.commands.uninstall import label
 from daily_dev.core import files, gitops, records, source_tree, target, validate
 from daily_dev.core.answers import Answers, Option, Question
 from daily_dev.core.editions import EDITIONS
@@ -97,7 +96,7 @@ def _base(t: InstallTarget, repo: Path, home: Path, report: Report) -> tuple[Pat
     try:
         raw = files.read_json(t.record) or {}
     except ValueError as error:
-        report.warn(f"the {label(t)} install's record {t.record} does not parse ({error}), {caveat}; fix that file")
+        report.warn(f"the {t.label} install's record {t.record} does not parse ({error}), {caveat}; fix that file")
         return repo, None
     rec = raw.get(t.edition.name)
     if isinstance(rec, dict) and rec.get("linkSkills") is True:
@@ -107,12 +106,12 @@ def _base(t: InstallTarget, repo: Path, home: Path, report: Report) -> tuple[Pat
         return source_tree.extract(repo, ref, home), ref
     if ref is None and records.unmigrated(raw, t.edition.name):
         report.warn(
-            f"the {label(t)} install records its commit as lastUpdateHead, the key an earlier daily-dev wrote, "
+            f"the {t.label} install records its commit as lastUpdateHead, the key an earlier daily-dev wrote, "
             f"{caveat}; daily-dev update migrates the record"
         )
         return repo, None
     shown = "no commit" if ref is None else f"{ref[:12]}, which is not a commit {repo} has"
-    report.warn(f"the {label(t)} install records {shown}, {caveat}; daily-dev update records a release")
+    report.warn(f"the {t.label} install records {shown}, {caveat}; daily-dev update records a release")
     return repo, None
 
 
@@ -149,7 +148,7 @@ def status_report(edition: str | None, *, as_json: bool, home: Path | None = Non
                 }
             )
             notes.append(
-                f"{name} ({label(t)}): {len(diff['added'])} added, {len(diff['changed'])} changed, "
+                f"{name} ({t.label}): {len(diff['added'])} added, {len(diff['changed'])} changed, "
                 f"{len(diff['removed'])} removed"
                 + (f"; the clone copy has {len(pending)} uncommitted" if pending else "")
             )
