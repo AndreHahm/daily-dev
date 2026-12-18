@@ -63,12 +63,19 @@ class Question:
             raise UsageProblem(msg)
         return value
 
+    def _marked(self, index: int, option: Option) -> bool:
+        """Whether ``option`` is recommended: for a multi-choice question, one of the values ``--yes`` gives."""
+        if self.multiple:
+            chosen = self.recommended
+            return isinstance(chosen, list) and option.value in chosen
+        return index == 0
+
     def to_json(self) -> dict[str, Any]:
         return {
             "id": self.id,
             "text": self.text,
             "options": [
-                {"value": o.value, "label": o.label, "description": o.description, "recommended": i == 0}
+                {"value": o.value, "label": o.label, "description": o.description, "recommended": self._marked(i, o)}
                 for i, o in enumerate(self.options)
             ],
             "multiple": self.multiple,
@@ -93,8 +100,11 @@ def prompt(question: Question) -> Answer:
             validate=lambda text: bool(re.fullmatch(pattern, text)) or f"must match {pattern}",
         ).unsafe_ask()
     elif question.multiple:
+        # Checked as --yes would answer, so Enter keeps the default (for a reconfigure, the recorded values).
+        chosen = question.recommended if isinstance(question.recommended, list) else []
         choices = [
-            questionary.Choice(o.label, value=o.value, description=o.description or None) for o in question.options
+            questionary.Choice(o.label, value=o.value, description=o.description or None, checked=o.value in chosen)
+            for o in question.options
         ]
         answer = questionary.checkbox(question.text, choices=choices).unsafe_ask()
     else:

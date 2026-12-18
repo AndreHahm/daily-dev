@@ -1,8 +1,11 @@
 """A new install lands on the latest release; a rerun adds only the missing parts, from the source tree at ``ref``."""
 
+import os
 import shutil
+import sys
 from pathlib import Path
 
+import pytest
 import tomlkit
 
 from tests.fixtures import git, install_user_resolver
@@ -264,3 +267,130 @@ def test_install_to_a_commit_off_the_default_branch_asks_first(home, clone, inst
 def test_install_to_rejects_a_refspec(home, clone, install):
     code, out = install(*ARGS, "--to", "+refs/heads/x:refs/heads/main", answers=FULL)
     assert code == 2 and not (home / ".claude").exists(), out
+
+
+def test_a_refusal_keeps_a_clone_it_did_not_make_and_writes_no_config(
+    home,
+    clone,
+    upstream,  # noqa: F811
+    install,
+):
+    git(upstream, "tag", "-d", "v0.1.0")
+    assert not config(home).exists()
+    head = git(clone, "rev-parse", "HEAD")
+    code, out = install(*ARGS, answers=FULL)
+    assert code == 3 and "install --to" in out["problems"][0]["message"], out
+    assert git(clone, "rev-parse", "HEAD") == head, "the clone was there before, so the refusal keeps it"
+    assert not config(home).exists() and not (home / ".claude").exists()
+
+
+@pytest.mark.parametrize("newline", [b"\n", b"\r\n"], ids=["lf", "crlf"])
+def test_a_refusal_puts_back_the_config_it_found_byte_for_byte(home, install, tmp_path, monkeypatch, newline):
+    from daily_dev.ops import clone as clone_op
+    from tests.fixtures import make_full_clone
+
+    shutil.rmtree(home / ".daily-dev" / "repo")
+    install_user_resolver(home)
+    text = b'{\n  "settings": {"commands": {"devServerPort": 3000}}\n}\n'
+    config(home).write_bytes(text.replace(b"\n", newline))
+    before = config(home).read_bytes()
+    source = make_full_clone(tmp_path / "upstream-home")  # no release
+    monkeypatch.setattr(clone_op, "UPSTREAM", str(source))
+    code, out = install("--edition", "claude", "--scope", "user", "--yes", answers={**FULL, "repoMode": "clone"})
+    assert code == 3 and "install --to" in out["problems"][0]["message"], out
+    assert not (home / ".daily-dev/repo").exists(), "the clone this run made goes"
+    assert config(home).read_bytes() == before, "the repoMode it wrote before refusing goes too"
+    assert not (home / ".claude").exists()
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a file without read permission")
+def test_a_config_install_cannot_read_leaves_no_new_clone(home, install, tmp_path, monkeypatch):
+    from daily_dev.ops import clone as clone_op
+    from tests.fixtures import make_full_clone
+
+    shutil.rmtree(home / ".daily-dev" / "repo")
+    save(config(home), {"settings": {}})
+    config(home).chmod(0)
+    source = make_full_clone(tmp_path / "upstream-home")
+    git(source, "tag", "v0.1.0")
+    monkeypatch.setattr(clone_op, "UPSTREAM", str(source))
+    try:
+        code, out = install("--edition", "claude", "--scope", "user", "--yes", answers={**FULL, "repoMode": "clone"})
+    finally:
+        config(home).chmod(0o600)
+    assert code != 0, out
+    assert not (home / ".daily-dev/repo").exists(), "no new clone is left behind"
+
+
+def test_a_run_that_stops_for_answers_keeps_the_new_clone_and_the_mode_it_recorded(
+    home, install, tmp_path, monkeypatch
+):
+    from daily_dev.ops import clone as clone_op
+    from tests.fixtures import make_full_clone
+
+    shutil.rmtree(home / ".daily-dev" / "repo")
+    save(config(home), {"settings": {"commands": {"devServerPort": 3000}}})
+    source = make_full_clone(tmp_path / "upstream-home")
+    git(source, "tag", "v0.1.0")
+    monkeypatch.setattr(clone_op, "UPSTREAM", str(source))
+    code, out = install("--edition", "claude", "--scope", "user", answers={"repoMode": "clone"})
+    assert code == 4 and out["questions"], out
+    assert (home / ".daily-dev/repo/.git").exists(), "the next run continues from the clone"
+    kept = load(config(home))
+    assert kept["repoMode"] == "clone" and kept["settings"] == {"commands": {"devServerPort": 3000}}
+    assert "claude" not in kept
+
+
+def test_reconfigure_asks_the_recorded_choices_with_the_recorded_answers_first(home, clone, install):
+    chosen = {
+        "claude.autoMode": "auto",
+        "claude.secretProtection": "skip",
+        "claude.taskContinuation": "skip",
+        "claude.permissionPresets": "readonly-dev",
+        "claude.agentBrowser": "skip",
+    }
+    code, fresh = install("--edition", "claude", "--scope", "user", answers={})
+    assert code == 4
+    fresh_first = {q["id"]: q["options"][0]["value"] for q in fresh["questions"]}
+    assert all(fresh_first[qid] != value for qid, value in chosen.items()), "each choice differs from a new install's"
+    code, out = install("--edition", "claude", "--scope", "user", "--yes", answers={**FULL, **chosen})
+    assert code == 0, out["problems"]
+    before = load(config(home))
+    code, out = install("--edition", "claude", "--scope", "user", "--reconfigure")
+    assert code == 4, out
+    asked = {q["id"]: q for q in out["questions"]}
+    for qid, value in chosen.items():
+        first = asked[qid]["options"][0]
+        assert (first["value"], first["recommended"]) == (value, True), asked[qid]
+    assert load(config(home)) == before, "nothing changes before every answer is in"
+
+
+def marked(question: dict) -> list[str]:
+    return [o["value"] for o in question["options"] if o["recommended"]]
+
+
+def test_the_skill_exclusions_mark_the_yes_default_for_a_new_install_and_a_reconfigure(home, clone, install):
+    code, fresh = install("--edition", "claude", "--scope", "user", answers={})
+    assert code == 4
+    [new] = [q for q in fresh["questions"] if q["id"] == "claude.excludeSkills"]
+    new_default = [] if sys.platform == "darwin" else ["dd-consult-oracle"]  # what --yes gives a new install
+    assert marked(new) == new_default, "a new install marks its --yes default"
+    code, out = install("--edition", "claude", "--scope", "user", "--yes", "--dry-run", answers={})
+    assert code == 0, out["problems"]
+    planned = {c["file"] for c in out["changes"]}
+    assert (str(home / ".claude/skills/dd-consult-oracle") in planned) is not bool(new_default), "--yes agrees"
+    for excluded in (["dd-help"], []):
+        answers = {**FULL, "claude.excludeSkills": excluded}
+        code, out = install("--edition", "claude", "--scope", "user", "--yes", "--reconfigure", answers=answers)
+        assert code == 0, out["problems"]
+        recorded = load(config(home))["claude"]["excludeSkills"]
+        assert ("dd-help" in recorded) is bool(excluded)
+        code, out = install("--edition", "claude", "--scope", "user", "--reconfigure")
+        assert code == 4, out
+        [asked] = [q for q in out["questions"] if q["id"] == "claude.excludeSkills"]
+        offered = {o["value"] for o in asked["options"]}
+        assert asked["multiple"] is True and marked(asked) == [n for n in recorded if n in offered], asked
+        assert ("dd-help" in marked(asked)) is bool(excluded)
+        code, out = install("--edition", "claude", "--scope", "user", "--yes", "--reconfigure")
+        assert code == 0 and out["changes"] == [], "--yes keeps the recorded exclusions"
+        assert load(config(home))["claude"]["excludeSkills"] == recorded

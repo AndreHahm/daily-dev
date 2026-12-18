@@ -43,12 +43,24 @@ Checks:
      MIGRATION.md equals the CLI's config_version for that edition
      (cli/src/daily_dev/core/editions.py) and the "**Current version: N**"
      line in that edition's UPDATE.md.
+ 12. Releases: release-please-config.json bumps the patch for a feat below
+     1.0, carries no release-as, writes CHANGELOG.md, and bumps
+     cli/pyproject.toml and cli/uv.lock; the release workflow hands
+     release-please the token of its create-github-app-token step, so CI
+     runs on the release PR.
+ 13. Status: no skill reads `daily-dev version --json` for the installs; the
+     skills read `daily-dev status --json`.
+ 14. Repo rename: no tracked file outside SKIP_DIRS and CHANGELOG.md names the
+     command that `daily-dev repo` replaced, `upstream`, with its mode and
+     sync subcommands or as an argument list, unless the line tells of the
+     rename (it says renamed and names `daily-dev repo`).
 """
 
 import json
 
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -453,6 +465,94 @@ def check_resolver_files():
         problem(f"{example} does not match config/dd-config example; run config/dd-config example > {example}")
 
 
+RELEASE_CONFIG = "release-please-config.json"
+RELEASE_WORKFLOW = ".github/workflows/release-please.yml"
+
+
+def check_releases():
+    """release-please manages the releases, with the patch bump below 1.0 and a GitHub App token."""
+    try:
+        config = json.loads(read(RELEASE_CONFIG))
+    except (OSError, ValueError) as e:
+        problem(f"{RELEASE_CONFIG}: cannot read it: {e}")
+        return
+    root = (config.get("packages") or {}).get(".")
+    if not isinstance(root, dict):
+        problem(f'{RELEASE_CONFIG}: has no "." package')
+        return
+    for where in (config, root):
+        if "release-as" in where:
+            problem(f"{RELEASE_CONFIG}: release-as is set; it is set for one release only and removed after it")
+    if root.get("bump-patch-for-minor-pre-major") is not True:
+        problem(f"{RELEASE_CONFIG}: bump-patch-for-minor-pre-major must be true, so a feat bumps the patch below 1.0")
+    if root.get("changelog-path") != "CHANGELOG.md":
+        problem(f"{RELEASE_CONFIG}: changelog-path must be CHANGELOG.md")
+    extra = root.get("extra-files")
+    bumped = {f.get("path") for f in (extra if isinstance(extra, list) else []) if isinstance(f, dict)}
+    for path in ("cli/pyproject.toml", "cli/uv.lock"):
+        if path not in bumped:
+            problem(f"{RELEASE_CONFIG}: extra-files must bump {path}")
+    try:
+        workflow = read(RELEASE_WORKFLOW)
+    except OSError as e:
+        problem(f"{RELEASE_WORKFLOW}: cannot read it: {e}")
+        return
+    steps = re.split(r"\n\s*- ", workflow)  # one chunk per step, its id and uses: together
+    token = next((c for c in steps if re.search(r"uses:\s*actions/create-github-app-token@", c)), None)
+    found = re.search(r"\bid:\s*([\w-]+)", token) if token else None
+    if found is None:
+        problem(f"{RELEASE_WORKFLOW}: must create a GitHub App token with an id, since GITHUB_TOKEN starts no CI on "
+                "the release PR")
+        return
+    release = next((c for c in steps if re.search(r"uses:\s*googleapis/release-please-action@", c)), None)
+    wanted = r"token:\s*\$\{\{\s*steps\." + re.escape(found.group(1)) + r"\.outputs\.token\s*\}\}"
+    if release is None:
+        problem(f"{RELEASE_WORKFLOW}: must run googleapis/release-please-action")
+    elif not re.search(wanted, release):
+        problem(f"{RELEASE_WORKFLOW}: release-please must get the App token (steps.{found.group(1)}.outputs.token)")
+
+
+VERSION_JSON = re.compile(r"daily-dev\s+version\s+--json\b")
+OLD_UPSTREAM = re.compile(
+    r"daily-dev\s+upstream\b|\bupstream\s+(?:mode|sync)\b|[\"']daily-dev[\"']\s*,\s*[\"']upstream[\"']"
+)
+# A line that tells of the rename: it says so and names the new command.
+EXPLAINS_RENAME = (re.compile(r"\brenamed?\b", re.IGNORECASE), re.compile(r"daily-dev\s+repo\b"))
+
+
+def tracked():
+    """The files git tracks, relative to the repository root, outside SKIP_DIRS."""
+    out = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], capture_output=True, text=True, check=False)
+    found = [p for p in out.stdout.split("\0") if p] if out.returncode == 0 else []
+    return [p for p in found if not SKIP_DIRS & set(p.split("/")[:-1])]
+
+
+def check_status_and_rename():
+    """Skills read the installs from status --json, and the old upstream command is gone everywhere."""
+    for ed in EDITIONS:
+        for name in skills(ed):
+            folder = os.path.join(ed, "skills", name)
+            for dirpath, _, files in os.walk(os.path.join(ROOT, folder)):
+                for f in files:
+                    rel = os.path.relpath(os.path.join(dirpath, f), ROOT)
+                    try:
+                        text = read(rel)
+                    except (OSError, UnicodeDecodeError):
+                        continue
+                    if VERSION_JSON.search(text):
+                        problem(f"{rel}: reads daily-dev version --json; the installs come from daily-dev status --json")
+    for rel in tracked():
+        if rel == "CHANGELOG.md" or not os.path.isfile(os.path.join(ROOT, rel)):
+            continue
+        try:
+            text = read(rel)
+        except (OSError, UnicodeDecodeError):
+            continue
+        for i, line in enumerate(text.splitlines(), 1):
+            if OLD_UPSTREAM.search(line) and not all(p.search(line) for p in EXPLAINS_RENAME):
+                problem(f"{rel}:{i}: names the old upstream command; it is daily-dev repo now")
+
+
 def main():
     check_editions()
     check_resolver_files()
@@ -460,6 +560,8 @@ def main():
     check_config_versions()
     check_invocation_and_size()
     check_settings()
+    check_releases()
+    check_status_and_rename()
     for p in problems:
         print(f"FAIL: {p}")
     print(f"problems: {len(problems)}")

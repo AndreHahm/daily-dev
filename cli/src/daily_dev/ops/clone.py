@@ -29,11 +29,6 @@ def check(home: Path) -> bool:
     return True
 
 
-def installed_here(home: Path) -> bool:
-    """Whether Daily-Dev is on this machine: the clone exists and ``~/.daily-dev/config.json`` does too."""
-    return check(home) and (home / ".daily-dev" / "config.json").is_file()
-
-
 def plan(ws: Workspace, mode: str, user: str | None) -> None:
     """Stage cloning the repository; a fork also gets the upstream remote."""
     repo = path(ws.home)

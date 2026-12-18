@@ -109,3 +109,31 @@ def test_json_output_never_prompts(monkeypatch):
     monkeypatch.setattr("daily_dev.core.answers.has_terminal", lambda: True)
     assert Answers(json_output=True).interactive is False
     assert Answers().interactive is True
+
+
+def test_a_multi_choice_question_marks_and_checks_its_yes_default(monkeypatch):
+    import questionary
+
+    from daily_dev.core.answers import prompt
+
+    seen = {}
+
+    class Asked:
+        def __init__(self, choices):
+            self.choices = choices
+
+        def unsafe_ask(self):  # Enter: the checked choices
+            return [c.value for c in self.choices if c.checked]
+
+    def checkbox(text, choices):
+        seen["checked"] = [c.value for c in choices if c.checked]
+        return Asked(choices)
+
+    monkeypatch.setattr(questionary, "checkbox", checkbox)
+    recorded = Question("exclude", "Leave out?", SKILLS.options, multiple=True, yes=["dd-b"])
+    assert prompt(recorded) == ["dd-b"], "Enter keeps the recorded values"
+    assert seen["checked"] == ["dd-b"]
+    assert [o["recommended"] for o in recorded.to_json()["options"]] == [False, True]
+    assert prompt(SKILLS) == [] and seen["checked"] == [], "with no default nothing starts checked"
+    assert [o["recommended"] for o in SKILLS.to_json()["options"]] == [False, False]
+    assert [o["recommended"] for o in SCOPE.to_json()["options"]] == [True, False], "a single choice marks its first"

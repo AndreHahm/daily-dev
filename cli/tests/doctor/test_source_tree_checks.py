@@ -72,6 +72,32 @@ def test_a_repo_mode_that_disagrees_with_the_remotes_is_a_problem(here, clone, u
     assert finding["fix"] == "user" and "daily-dev repo mode fork" in finding["message"]
 
 
+def test_a_recorded_fork_on_plain_remotes_is_a_problem(here, clone, doctor):
+    rec = load(here / ".daily-dev/config.json")
+    rec["repoMode"] = "fork"
+    save(here / ".daily-dev/config.json", rec)
+    code, out = doctor()
+    assert code == 1
+    [finding] = [f for f in out["findings"] if f["id"] == "clone.mode"]
+    assert finding["fix"] == "user" and "daily-dev repo mode clone" in finding["message"]
+    assert "repoMode is fork" in finding["message"], "the recorded mode"
+    assert "no upstream remote, as a clone or a source checkout has" in finding["message"], "and what the remotes show"
+
+
+def test_a_recorded_source_on_fork_remotes_is_a_problem(here, clone, doctor, tmp_path):
+    rec = load(here / ".daily-dev/config.json")
+    rec["repoMode"] = "source"
+    save(here / ".daily-dev/config.json", rec)
+    git(clone, "remote", "rename", "origin", "upstream")
+    git(clone, "remote", "add", "origin", str(tmp_path / "fork.git"))
+    code, out = doctor()
+    assert code == 1
+    [finding] = [f for f in out["findings"] if f["id"] == "clone.mode"]
+    assert finding["fix"] == "user" and "daily-dev repo mode fork" in finding["message"]
+    assert "repoMode is source" in finding["message"], "the recorded mode"
+    assert "a fork's remotes, origin and upstream" in finding["message"], "and what the remotes show"
+
+
 def test_the_mode_switch_named_by_the_finding_fixes_it(here, clone, upstream, doctor, run, tmp_path):  # noqa: F811
     git(clone, "remote", "rename", "origin", "upstream")
     git(clone, "remote", "add", "origin", str(tmp_path / "fork.git"))
@@ -92,7 +118,9 @@ def test_a_ref_the_clone_lacks_puts_back_nothing_and_other_fixes_still_run(here,
     _, out = doctor()
     [behind] = [f for f in out["findings"] if f["id"] == "update.behind" and f["install"].startswith("Claude")]
     assert behind["fix"] == "update" and "puts back nothing" in behind["message"]
-    repair()
+    _, fixed = repair()
+    [pointer] = [f for f in fixed["findings"] if f["id"] == "update.behind" and f["install"].startswith("Claude")]
+    assert pointer["fix"] == "update" and "daily-dev update" in pointer["message"], "repair names update itself"
     assert not (here / ".claude/skills/dd-help").exists(), "nothing of that install is put back"
     assert (here / ".agents/skills/dd-help/SKILL.md").is_file()
     assert ".daily-dev/" in (here / ".config/git/ignore").read_text(encoding="utf-8")

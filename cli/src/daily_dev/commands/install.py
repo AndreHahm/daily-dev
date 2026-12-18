@@ -152,7 +152,6 @@ def install_report(opts: Options, home: Path) -> Report:
     config = home / ".daily-dev" / "config.json"
     repo = clone.path(home)
     exists = clone.check(home)
-    on_machine = clone.installed_here(home)
     recorded_mode = _repo_mode(ws, config)
     notes: list[str] = []
     known_mode = recorded_mode
@@ -168,23 +167,27 @@ def install_report(opts: Options, home: Path) -> Report:
     targets = [target.resolve(e, install_scope, opts.root, home=home) for e in editions]
     ws.warnings.extend(prereqs.missing(editions))
     created: list[Path] = []
+    previous: bytes | None = None  # the config this run found, put back exactly when it refuses
     if not exists:
         clone.plan(ws, mode, _text(first.get("githubUser")))
         if opts.dry_run:
             ws.warnings.append(f"the rest of the install reads {repo}, which a dry run does not clone")
             return report
+        # Read before the clone, so a config that cannot be read leaves no new clone behind.
+        previous = config.read_bytes() if config.is_file() else None
         ws.apply()
         created.append(repo)
-        if not config.exists():
+        if previous is None:
             created.append(config)
         ws.record(config, [(("repoMode",), mode)])  # so a run that stops for answers keeps the mode
         ws.apply()
     try:
         planned = _plan(ws, opts, targets, repo, config, mode, install_scope)
     except Refused:
-        if not on_machine:
-            for path in reversed(created):  # what this run created, before it wrote to any install
-                files.trash(path, home=home)
+        for path in reversed(created):  # what this run created, before it wrote to any install
+            files.trash(path, home=home)
+        if previous is not None:
+            files.atomic_write(config, previous, root=None, home=home)
         raise
     contexts, answers = planned.contexts, planned.answers
     for other in planned.removals:

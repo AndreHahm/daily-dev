@@ -315,7 +315,8 @@ def _submit(
             )
             raise Refused(msg)
     stat = gitops.try_git(["diff", "--stat", "HEAD", "--", *paths], repo) or ""
-    if dry_run:
+    if dry_run and mode == "clone":
+        # It asks neither the fork switch nor the confirmation; it reports that it would offer the switch.
         _plan(repo, mode, base, names, title, changed, stat, report)
         return
     switch = None
@@ -328,6 +329,9 @@ def _submit(
     report.warn(*answers.warnings)
     if choice != "submit":
         report.data["notes"] = ["Cancelled; nothing changed."]
+        return
+    if dry_run:  # the same question as the real run, then the plan instead of the submit
+        _plan(repo, mode, base, names, title, changed, stat, report)
         return
     # The answer covers exactly what the question listed, down to the bytes of each file.
     _check_folders(repo, paths)

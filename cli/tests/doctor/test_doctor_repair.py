@@ -166,6 +166,20 @@ def test_pending_migrations_are_left_to_update(here, doctor, repair):
     assert "update.migrations" in ids(out)
 
 
+def test_repair_leaves_an_unrecorded_choice_to_install(here, run, doctor, repair):
+    config = load(here / ".daily-dev" / "config.json")
+    del config["claude"]["taskContinuation"]  # as a record from before the question existed
+    save(here / ".daily-dev" / "config.json", config)
+    before = (here / ".daily-dev" / "config.json").read_bytes()
+    result = run("repair", "--json")  # no --yes and no answers: any question would exit 4
+    out = json.loads(result.stdout)
+    assert result.exit_code == 0 and out["questions"] == [], out
+    assert (here / ".daily-dev" / "config.json").read_bytes() == before
+    result = run("install", "--edition", "claude", "--scope", "user", "--json")
+    assert result.exit_code == 4
+    assert [q["id"] for q in json.loads(result.stdout)["questions"]] == ["claude.taskContinuation"]
+
+
 def test_an_interrupted_update_and_pending_merges_point_at_update(here, doctor):
     state.save(here, state.RunState("run-1", "origin", "main", "a" * 40, "h", "now", phase="applying"))
     config = load(here / ".daily-dev" / "config.json")
@@ -389,7 +403,7 @@ def test_a_dead_skill_link_in_link_mode_is_relinked(
     assert link.is_symlink()
     link.unlink()
     assert_repaired(doctor, repair, "skills.missing")
-    assert link.is_symlink()
+    assert link.is_symlink() and link.resolve() == (clone / "claude" / "skills" / "dd-help").resolve()
 
 
 def test_a_link_mode_install_behind_the_clone_points_to_update(

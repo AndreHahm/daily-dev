@@ -278,3 +278,57 @@ def test_the_snapshot_sees_writes_in_home_the_working_repository_and_the_clone(h
         "x",
     )
     assert any(".daily-dev/repo/.git/" in path for path in changed(before, snapshot(here.tmp)))
+
+
+def _repair_consent(h: Here) -> list[str]:
+    config = h.home / ".daily-dev" / "config.json"
+    data = load(config)
+    data["settings"] = {"peerReview": {"mode": "sometimes"}}  # an invalid value repair unsets only with consent
+    save(config, data)
+    return ["repair"]
+
+
+def _fork_submit(h: Here) -> list[str]:
+    h.request.getfixturevalue("fork")
+    path = h.tmp / "fork-answers.json"
+    path.write_text(json.dumps({"githubUser": "someone"}), encoding="utf-8")
+    result = h.run("repo", "mode", "fork", "--answers", str(path), "--confirm-user-answers", "--json")
+    assert result.exit_code == 0, result.stdout
+    fix_help(h.clone)
+    return list(submit_args(h.tmp))
+
+
+def _fork_switch(h: Here) -> list[str]:
+    h.request.getfixturevalue("fork")
+    return ["repo", "mode", "fork"]
+
+
+# Each writing command that asks, with what makes it ask; neither run gets --yes or an answers file.
+ASKING: dict[str, Callable[[Here], list[str]]] = {
+    "install": lambda h: ["install", "--edition", "all", "--scope", "user", "--reconfigure"],
+    "uninstall": lambda h: ["uninstall", "--edition", "claude", "--scope", "user"],
+    "repair": _repair_consent,
+    "repo mode": _fork_switch,
+    "contribute submit": _fork_submit,
+}
+
+
+@pytest.mark.parametrize("name", sorted(ASKING))
+def test_a_dry_run_asks_the_same_questions_as_the_real_run(name, here):
+    argv = ASKING[name](here)
+    dry = unchanged(here, [*argv, "--dry-run", "--json"])
+    real = unchanged(here, [*argv, "--json"])
+    asked = [q["id"] for q in real["questions"]]
+    assert asked, real
+    assert [q["id"] for q in dry["questions"]] == asked
+    assert [q["options"] for q in dry["questions"]] == [q["options"] for q in real["questions"]]
+
+
+def test_a_dry_run_fetches_so_its_plan_is_current(here):
+    argv = _update(here)  # a new release upstream, which the clone has not fetched yet
+    released = "refs/daily-dev/tags/v0.1.1"
+    assert released not in git(here.clone, "for-each-ref", "--format=%(refname)", "refs/daily-dev")
+    out = unchanged(here, [*argv, "--dry-run", "--json"])
+    assert released in git(here.clone, "for-each-ref", "--format=%(refname)", "refs/daily-dev"), "fetched"
+    assert out["run"]["tag"] == "v0.1.1", "and planned against the fetched release"
+    assert [t["status"] for t in out["targets"]] == ["outdated", "outdated"]

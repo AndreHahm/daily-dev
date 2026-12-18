@@ -9,7 +9,7 @@ import pytest
 from daily_dev.core.result import Refused
 from daily_dev.ops import missing
 from daily_dev.ops import record as record_ops
-from tests.fixtures import make_repo
+from tests.fixtures import git, make_repo
 from tests.install.conftest import load, save
 from tests.uninstall.conftest import ALL, FULL, snapshot_tree
 
@@ -372,3 +372,49 @@ def test_an_instructions_file_at_a_repository_root_is_cleaned(home, clone, insta
     code, out = uninstall(*CODEX_USER, answers={**ALL, "codex.removeSections": "remove"})
     assert code == 0, out["problems"]
     assert agents.read_text(encoding="utf-8") == "# Team\n\nShip small.\n"
+
+
+def test_with_the_clone_past_the_ref_uninstall_compares_with_the_ref_and_leaves_unlisted_folders(
+    home, clone, install, uninstall
+):
+    install(*USER, answers=FULL)
+    # Upstream changes a skill and adds one after the install's ref; the user also has a folder of that name.
+    upstream_help = clone / "claude/skills/dd-help/SKILL.md"
+    upstream_help.write_text(upstream_help.read_text(encoding="utf-8") + "\nchanged upstream\n", encoding="utf-8")
+    (clone / "claude/skills/dd-later").mkdir()
+    (clone / "claude/skills/dd-later/SKILL.md").write_text("later\n", encoding="utf-8")
+    git(clone, "add", "-A")
+    git(clone, "commit", "-q", "-m", "after the ref")
+    later = home / ".claude/skills/dd-later"
+    later.mkdir()
+    (later / "SKILL.md").write_text("later\n", encoding="utf-8")
+    assert "dd-later" not in skill_names(home)
+    code, out = uninstall(*USER, answers=ALL)
+    assert code == 0, out["problems"]
+    assert not (home / ".claude/skills/dd-help").exists(), "equal to the ref's copy, so not a customized skill"
+    assert not any("dd-help" in w for w in out["warnings"])
+    assert (later / "SKILL.md").read_text(encoding="utf-8") == "later\n", "the record does not list it"
+
+
+@pytest.mark.parametrize("shape", ["nested", "top-level"])
+def test_an_old_record_compares_with_the_clone_and_keeps_a_changed_skill(home, clone, install, uninstall, shape):
+    install(*USER, answers=FULL)
+    config = load(home / ".daily-dev/config.json")
+    claude = config["claude"]
+    if shape == "nested":
+        claude["lastUpdateHead"] = claude.pop("ref")
+        del claude["installed"]
+        claude["configVersion"] -= 1
+    else:
+        del config["claude"]
+        config.update(lastUpdateHead=claude["ref"], excludeSkills=[], configVersion=2)
+    save(home / ".daily-dev/config.json", config)
+    drop_source_trees(home)
+    mine = home / ".claude/skills/dd-help/SKILL.md"
+    mine.write_text("mine\n", encoding="utf-8")
+    code, out = uninstall(*USER, answers=ALL)
+    assert code == 0, out["problems"]
+    assert mine.read_text(encoding="utf-8") == "mine\n", "--yes keeps a changed skill"
+    assert f"kept your customized skill: {mine.parent}" in out["warnings"]
+    assert not (home / ".claude/skills/dd-config").exists(), "a copy equal to the clone's goes"
+    assert "lastUpdateHead" not in load(home / ".daily-dev/config.json")

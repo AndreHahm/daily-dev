@@ -257,9 +257,13 @@ def test_yellow_for_an_install_updated_elsewhere(clone, push, install, tmp_path,
     assert states(status())["claude"] == GREEN
     teammate_updates(clone, root, push)
     doctor = json.loads(run("doctor", "--json").stdout)
-    assert any(f["id"] == "update.elsewhere" for f in doctor["findings"])
+    [found] = [f for f in doctor["findings"] if f["id"] == "update.elsewhere"]
+    assert found["message"].startswith("updated elsewhere: ")
+    assert "updated elsewhere: " in run("doctor").stdout
     out = status()
     assert out["installs"]["claude"]["state"] == YELLOW and out["installs"]["codex"] is None
+    assert "update.elsewhere" in out["installs"]["claude"]["reasons"]
+    assert "update.elsewhere" in lines(run)[0]
 
 
 def test_red_for_a_deleted_skill_and_still_exit_0(here, run, home):
@@ -286,6 +290,33 @@ def test_an_install_ahead_of_the_latest_release(here, status, push, update, run)
     assert out["installs"]["claude"]["ref"] == ahead and out["installs"]["claude"]["version"] is None
     assert states(out)["claude"] == GREEN, out
     assert "ahead of the latest release" in run("status").stdout
+
+
+def test_a_record_migrated_ahead_of_every_release_stays_there_and_shows_green(
+    here,
+    status,
+    push,  # noqa: F811
+    update,  # noqa: F811
+    run,
+    home,
+    clone,  # noqa: F811
+):
+    ahead = push(lambda w: (w / "NEWS").write_text("later\n", encoding="utf-8"), "unreleased", tag=None)
+    git(clone, "fetch", "-q", "--no-tags", "origin")
+    config = home / ".daily-dev/config.json"
+    rec = load(config)
+    rec["claude"]["lastUpdateHead"] = ahead  # an earlier daily-dev recorded a commit no release contains
+    del rec["claude"]["ref"], rec["claude"]["installed"]
+    rec["claude"]["configVersion"] = EDITIONS["claude"].config_version - 1
+    save(config, rec)
+    assert states(status())["claude"] == YELLOW, "behind until update migrates it"
+    code, out = update("--yes")
+    assert code == 0, out
+    migrated = load(config)["claude"]
+    assert migrated["ref"] == ahead and "lastUpdateHead" not in migrated, "never moved back to an older release"
+    out = status()
+    assert (out["installs"]["claude"]["state"], out["installs"]["claude"]["version"]) == (GREEN, None), out
+    assert "ahead of the latest release, green" in lines(run)[0]
 
 
 @pytest.mark.usefixtures("upstream", "machine")
@@ -371,6 +402,8 @@ def test_an_invalid_record_is_red_and_says_so(here, status, run, home):
     out = status()
     assert states(out) == {"claude": RED, "codex": RED}
     assert any("does not validate" in w for w in out["warnings"]), "skills still take their fallback"
+    for found in out["installs"].values():
+        assert found["reasons"][0] == "record.invalid", "the JSON reasons name it as the text line does"
     assert "record.invalid" in lines(run)[0]
 
 
@@ -390,6 +423,32 @@ def test_a_shared_remote_problem_reds_every_install(here, status, run, clone):  
     out = status()
     assert states(out) == {"claude": RED, "codex": RED}
     assert all("clone.remote" in line for line in lines(run)[:2])
+
+
+def test_a_changed_user_copy_of_the_resolver_reds_every_install(here, status, run, home):
+    schema = home / ".daily-dev/bin/config.schema.json"
+    schema.write_text(schema.read_text(encoding="utf-8") + "\n", encoding="utf-8")  # still a working resolver
+    out = status()
+    assert states(out) == {"claude": RED, "codex": RED}
+    assert all("resolver.user" in line for line in lines(run)[:2])
+    assert out["installs"]["codex"]["reasons"] == ["resolver.user"]
+
+
+def test_a_missing_clone_reds_every_install(here, status, run, home, tmp_path):
+    shutil.move(home / ".daily-dev/repo", tmp_path / "moved-clone")
+    out = status()
+    assert states(out) == {"claude": RED, "codex": RED}
+    assert out["installs"]["claude"]["reasons"] == ["clone.missing"]
+    assert all("clone.missing" in line for line in lines(run)[:2])
+
+
+def test_a_clone_that_is_no_git_repository_reds_every_install(here, status, run, home, tmp_path):
+    shutil.move(home / ".daily-dev/repo", tmp_path / "moved-clone")
+    (home / ".daily-dev/repo").mkdir()
+    out = status()
+    assert states(out) == {"claude": RED, "codex": RED}
+    assert out["installs"]["codex"]["reasons"] == ["clone.invalid"]
+    assert all("clone.invalid" in line for line in lines(run)[:2])
 
 
 def test_a_consent_fix_is_red(here, status, run, home):

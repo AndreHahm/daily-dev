@@ -416,6 +416,45 @@ def test_update_fetch(tmp):
               f"{edition} update fetch: the tags should be fetched into the release namespace, got {fetched}")
 
 
+def listing(folder):
+    """Every entry under folder, hidden ones included, relative to it."""
+    return sorted(os.path.relpath(os.path.join(d, n), folder) for d, dirs, files in os.walk(folder) for n in dirs + files)
+
+
+def test_update_extract(tmp):
+    """The Extract the Release block puts the pinned commit's files, not the checkout's, in the source-tree cache, and
+    reuses a tree that is already there."""
+    for edition in ("claude", "codex"):
+        home = tempfile.mkdtemp(dir=tmp)
+        env = {**os.environ, **GIT_ENV, "HOME": home}
+        repo = os.path.join(home, ".daily-dev/repo")
+        git = ["git", "-C", repo, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+
+        def g(*args):
+            return subprocess.run(git + list(args), env=env, check=True, capture_output=True, text=True).stdout.strip()
+
+        os.makedirs(os.path.join(repo, edition))
+        subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True, env=env)
+        write(os.path.join(repo, edition, "SKILL.md"), "released\n")
+        g("add", "-A")
+        g("commit", "-q", "-m", "release")
+        pin = g("rev-parse", "HEAD")
+        write(os.path.join(repo, edition, "SKILL.md"), "unreleased\n")
+        g("commit", "-q", "-am", "unreleased")
+        write(os.path.join(repo, edition, "SKILL.md"), "not committed\n")
+        trees = os.path.join(home, ".daily-dev/trees")
+        run(f"{edition}/UPDATE.md", 'archive "$pin"', home, {"<pin>": pin})
+        got = os.path.join(trees, pin, edition, "SKILL.md")
+        check(os.path.isfile(got) and open(got, encoding="utf-8").read() == "released\n",
+              f"{edition} update extract: the tree should hold the file at the pin")
+        left = sorted(os.listdir(trees)) if os.path.isdir(trees) else []
+        check(left == [pin], f"{edition} update extract: only the pinned tree should be left, got {left}")
+        before = listing(os.path.join(trees, pin))
+        run(f"{edition}/UPDATE.md", 'archive "$pin"', home, {"<pin>": pin})
+        after = listing(os.path.join(trees, pin))
+        check(after == before, f"{edition} update extract: a tree that exists should be reused, not extracted again, "
+              f"got {sorted(set(after) ^ set(before))}")
+
 
 def target(home, edition, root=None):
     """Write the install target file through the shipped Install Target block, as setup does first."""
@@ -992,6 +1031,7 @@ def main():
         test_resolver(tmp)
         test_installed(tmp)
         test_update_fetch(tmp)
+        test_update_extract(tmp)
         test_example_refresh(tmp)
         test_mcp(tmp)
         test_mcp_refuses_a_tracked_resolver(tmp)

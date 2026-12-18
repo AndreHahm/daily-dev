@@ -364,3 +364,91 @@ def test_a_team_dry_run_asks_and_writes_nothing_in_the_repository(config, repo, 
     code, out = config("set", "peerReview.mode", "off", "--layer", "team", "--dry-run", *confirm_team(tmp_path))
     assert code == 0 and (out["value"], out["source"]) == ("off", "team"), out
     assert not (repo / ".daily-dev").exists() and not (repo / ".daily-dev.json").exists()
+
+
+INSTALL_RECORD = {
+    "repoMode": "fork",
+    "oracle": {"chatgptUrl": "https://chatgpt.com/g/x"},
+    "cli": {"buildTree": "a" * 40, "buildRef": "b" * 40},
+    "claude": {"ref": "c" * 40, "autoMode": "add", "excludeSkills": ["dd-x"], "configVersion": 12},
+    "codex": {"ref": "d" * 40, "secretProtection": "enable", "configVersion": 7},
+}
+
+
+def write_install_record(home) -> dict:
+    path = home / ".daily-dev" / "config.json"
+    path.write_text(json.dumps(INSTALL_RECORD, indent=2) + "\n", encoding="utf-8")
+    return INSTALL_RECORD
+
+
+def test_a_user_layer_write_leaves_the_install_records_as_they_are(config, home):
+    write_install_record(home)
+    code, out = config("set", "commands.devServerPort", "3000", "--layer", "user")
+    assert code == 0, out
+    stored = json.loads((home / ".daily-dev" / "config.json").read_text(encoding="utf-8"))
+    assert stored.pop("settings") == {"commands": {"devServerPort": 3000}}
+    assert stored == INSTALL_RECORD, "repoMode, cli, claude, and codex stay as install wrote them"
+    code, out = config("unset", "commands.devServerPort", "--layer", "user")
+    assert code == 0, out
+    stored = json.loads((home / ".daily-dev" / "config.json").read_text(encoding="utf-8"))
+    stored.pop("settings", None)
+    assert stored == INSTALL_RECORD
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("claude.autoMode", "skip"),
+        ("codex.secretProtection", "skip"),
+        ("repoMode", "clone"),
+        ("cli.buildRef", "x"),
+        ("oracle.chatgptUrl", "x"),
+        ("oracle", "x"),
+    ],
+)
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_an_install_choice_is_refused_with_a_pointer_to_reconfigure(config, home, key, value, dry_run):
+    write_install_record(home)
+    before = (home / ".daily-dev" / "config.json").read_bytes()
+    flags = ["--dry-run"] if dry_run else []
+    for argv in (["set", key, value], ["unset", key]):
+        code, out = config(*argv, "--layer", "user", *flags)
+        assert code == 2 and out["problems"][0]["code"] == "usage", out
+        message = out["problems"][0]["message"]
+        assert message.startswith(f"unknown setting {key}") and "daily-dev install --reconfigure" in message
+        assert out["changes"] == []
+    assert (home / ".daily-dev" / "config.json").read_bytes() == before
+
+
+@pytest.mark.parametrize("key", ["no.such.key", "claudeish.autoMode", "repoModes", "oracleish.x"])
+def test_an_unknown_setting_that_is_no_install_choice_gets_no_pointer(config, home, key):
+    write_install_record(home)
+    before = (home / ".daily-dev" / "config.json").read_bytes()
+    for argv in (["set", key, "x", "--layer", "user"], ["get", key]):
+        code, out = config(*argv)
+        message = out["problems"][0]["message"]
+        assert code == 2 and message.startswith(f"unknown setting {key}"), out
+        assert "--reconfigure" not in message
+        if argv[0] == "get":
+            assert "bin sync" in message, "the resolver's own hint stays for a key that is no install choice"
+    assert (home / ".daily-dev" / "config.json").read_bytes() == before
+
+
+@pytest.mark.parametrize("key", ["claude.autoMode", "oracle.chatgptUrl", "repoMode"])
+def test_get_of_an_install_choice_points_to_reconfigure(config, home, key):
+    write_install_record(home)
+    code, out = config("get", "peerReview.mode", key)
+    assert code == 2 and out["problems"][0]["code"] == "usage", out
+    message = out["problems"][0]["message"]
+    assert (
+        message == f"unknown setting {key}; install choices change through daily-dev install --reconfigure, not config"
+    )
+    assert "bin sync" not in message, "only the pointer, not the resolver's refresh hint"
+
+
+def test_a_setting_that_starts_like_an_install_record_key_gets_no_pointer(config, home):
+    write_install_record(home)
+    code, out = config("get", "oracleEscalation")
+    assert code == 0 and "oracleEscalation" in out["settings"], out
+    code, out = config("set", "oracleEscalation", "sometimes", "--layer", "user")
+    assert code == 2 and "--reconfigure" not in out["problems"][0]["message"], out
