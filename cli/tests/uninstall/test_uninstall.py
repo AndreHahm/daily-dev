@@ -58,6 +58,18 @@ def test_shared_settings_stay_unless_the_user_agrees(home, clone, install, unins
     assert any("shared settings stayed" in n for n in out["notes"])
 
 
+def test_the_shared_settings_question_recommends_keeping_them(home, clone, install, uninstall):
+    install(*USER, answers=FULL)
+    before = load(home / ".claude/settings.json")
+    code, out = uninstall("--edition", "claude", "--scope", "user")
+    assert code == 4, out
+    [question] = [q for q in out["questions"] if q["id"] == "claude.removeShared"]
+    first = question["options"][0]
+    assert (first["value"], first["recommended"]) == ("keep", True), question
+    assert [o["value"] for o in question["options"] if o["recommended"]] == ["keep"]
+    assert load(home / ".claude/settings.json") == before, "nothing changes before every answer is in"
+
+
 def test_a_customized_skill_is_asked_about_and_kept_by_default(home, clone, install, uninstall):
     install(*USER, answers=FULL)
     skill = home / ".claude/skills/dd-help/SKILL.md"

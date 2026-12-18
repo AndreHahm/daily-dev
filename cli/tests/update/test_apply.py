@@ -549,3 +549,30 @@ def test_link_mode_drops_a_link_to_a_folder_left_only_for_ignored_files(home, up
     code, out = update("--yes")
     assert code == 0, out
     assert not link.is_symlink()
+
+
+def test_user_installs_are_planned_and_applied_before_repository_installs(home, upstream, install, update, push, clone):
+    from tests.fixtures import make_repo
+
+    root = make_repo(home / "work")
+    code, out = install("--edition", "claude", "--scope", "repository", "--root", str(root), "--yes", answers=FULL)
+    assert code == 0, out
+    code, out = install("--edition", "codex", "--scope", "user", "--yes", answers=FULL)
+    assert code == 0, out
+
+    def both_editions(work: Path) -> None:
+        release(work)
+        with (work / "codex/skills/dd-help/SKILL.md").open("a", encoding="utf-8") as f:
+            f.write("\nA new paragraph.\n")
+
+    head = push(both_editions, "release")
+    code, out = update("--yes")
+    assert code == 0, out
+    assert [(t["edition"], t["scope"]) for t in out["targets"]] == [("codex", "user"), ("claude", "repository")]
+    changed = [c["file"] for c in out["changes"]]
+    user = min(i for i, f in enumerate(changed) if f.startswith(str(home / ".agents")))
+    repository = min(i for i, f in enumerate(changed) if f.startswith(str(root)))
+    assert user < repository, "the User install is applied first"
+    (record,) = (home / ".daily-dev/projects").glob("*.json")
+    assert load(config(home))["codex"]["ref"] == load(record)["claude"]["ref"] == head, "one version for every install"
+    assert "A new paragraph." in (root / ".claude/skills/dd-help/SKILL.md").read_text(encoding="utf-8")

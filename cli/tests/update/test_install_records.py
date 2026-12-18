@@ -20,7 +20,9 @@ from daily_dev.core.target import InstallTarget
 from daily_dev.ops import record
 from daily_dev.ops.base import Context, Workspace
 from daily_dev.update import apply, plan
+from tests.doctor.conftest import point_at_upstream
 from tests.fixtures import git, make_repo
+from tests.uninstall.conftest import snapshot_tree
 from tests.update.conftest import FULL, config, load, migrate, save
 
 STATE = ".daily-dev/update-state.json"
@@ -201,7 +203,8 @@ def test_other_commands_point_a_record_not_migrated_yet_to_update(home, install,
     to_legacy(config(home), "codex")
     before = config(home).read_bytes()
     code, out = install("--edition", "codex", "--scope", "user", "--yes", answers=FULL)
-    assert code != 0 and "lastUpdateHead" in out["problems"][0]["message"], out
+    assert code == 3 and out["problems"][0]["code"] == "missing-ref", out
+    assert "lastUpdateHead" in out["problems"][0]["message"]
     assert "daily-dev update" in out["problems"][0]["message"]
     assert config(home).read_bytes() == before, "install never takes the fresh path over it"
     result = run("repair", "--json", "--yes")
@@ -209,6 +212,20 @@ def test_other_commands_point_a_record_not_migrated_yet_to_update(home, install,
     result = run("contribute", "status", "--edition", "codex", "--json")
     warnings = json.loads(result.stdout)["warnings"]
     assert any("lastUpdateHead" in w and "daily-dev update" in w for w in warnings), result.stdout
+
+
+def test_repair_reports_a_record_not_migrated_yet_as_update_migrations_and_changes_nothing(home, install, run, clone):
+    installed(install, home)
+    point_at_upstream(clone)  # so no clone.remote problem decides the exit code
+    to_legacy(config(home), "codex")
+    before = snapshot_tree(home, skip=(home / ".daily-dev/trees",))
+    result = run("repair", "--json", "--yes")
+    out = json.loads(result.stdout)
+    problems = [(f["id"], f["fix"], f["install"]) for f in out["findings"] if f["severity"] == "problem"]
+    assert problems == [("update.migrations", "update", "Codex, User scope")], out["findings"]
+    assert result.exit_code == 1, "the update.migrations problem is left to update"
+    assert out["problems"] == [] and out["fixed"] == [], "no missing-ref refusal, and nothing repaired"
+    assert snapshot_tree(home, skip=(home / ".daily-dev/trees",)) == before
 
 
 def test_other_commands_point_a_top_level_claude_record_to_update(home, install, run, clone):
@@ -220,7 +237,8 @@ def test_other_commands_point_a_top_level_claude_record_to_update(home, install,
     before = config(home).read_bytes()
     assert [(t.edition.name, t.scope) for t in target.installs(home)] == [("claude", Scope.user), ("codex", Scope.user)]
     code, out = install("--edition", "claude", "--scope", "user", "--yes", answers=FULL)
-    assert code != 0 and "lastUpdateHead" in out["problems"][0]["message"], out
+    assert code == 3 and out["problems"][0]["code"] == "missing-ref", out
+    assert "lastUpdateHead" in out["problems"][0]["message"] and "daily-dev update" in out["problems"][0]["message"]
     assert config(home).read_bytes() == before
     result = run("contribute", "status", "--edition", "claude", "--json")
     warnings = json.loads(result.stdout)["warnings"]

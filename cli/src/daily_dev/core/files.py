@@ -64,8 +64,9 @@ def write_target(path: Path, root: Path | None, home: Path) -> Path:
     return path
 
 
-def atomic_write(path: Path, text: str, *, root: Path | None, home: Path | None = None) -> None:
-    """Write ``text`` to a temporary file beside the target, then rename it over the target, keeping its mode.
+def atomic_write(path: Path, text: str | bytes, *, root: Path | None, home: Path | None = None) -> None:
+    """Write ``text`` (bytes as they are) to a temporary file beside the target, then rename it over the target,
+    keeping its mode.
 
     ``root`` is required: the repository root for a file inside one, or None for a file outside any repository.
     """
@@ -74,8 +75,12 @@ def atomic_write(path: Path, text: str, *, root: Path | None, home: Path | None 
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=f"{target.name}.", suffix=".dd-tmp", dir=target.parent)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
+        if isinstance(text, bytes):
+            with os.fdopen(fd, "wb") as f:
+                f.write(text)
+        else:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(text)
         if target.exists():
             shutil.copymode(target, tmp)
         else:

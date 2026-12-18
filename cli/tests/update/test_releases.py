@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from daily_dev.core import validate
+from daily_dev.core import source_tree, validate
+from daily_dev.core.editions import EDITIONS
 from daily_dev.core.validate import InvalidInput
 from daily_dev.ops import self_install
 from daily_dev.update import apply, state
@@ -480,6 +481,38 @@ def test_doctor_counts_a_cli_of_the_installs_release_as_current_without_a_build_
     assert "cli.outdated" in _cli_findings(run), "a recorded build ref decides"
 
 
+def test_off_a_release_the_cli_version_does_not_make_it_current(
+    home, upstream, install, update, push, run, clone, monkeypatch
+):
+    push(_cli("released\n"), "cli")
+    ahead = push(_cli("unreleased\n"), "unreleased", tag=None)
+    ahead_of_release(install, update, home, ahead)
+    c = load(config(home))
+    c.pop("cli", None)  # no buildRef and no buildTree, as after a plain uv tool install
+    save(config(home), c)
+    monkeypatch.setattr(self_install, "installed_version", lambda: "0.1.1")
+    assert "cli.outdated" in _cli_findings(run), "the installs are on no release, so the version rule does not apply"
+
+
+def test_doctor_judges_the_cli_against_the_installs_release_not_the_newest_one(
+    home, upstream, install, update, push, run, clone, monkeypatch
+):
+    installed(install, home)
+    at = push(_cli("released\n"), "cli")
+    code, out = update("--yes")
+    assert code == 0 and refs(home) == (at, at), out
+    push(_cli("released again\n"), "cli again")
+    git(clone, "fetch", "-q", "origin", "+refs/tags/v0.1.2:refs/daily-dev/tags/v0.1.2", "main:refs/remotes/origin/main")
+    c = load(config(home))
+    c.pop("cli", None)  # no buildRef and no buildTree, as after a plain uv tool install
+    save(config(home), c)
+    assert "update.release" in _cli_findings(run), "v0.1.2 is known as the newest release"
+    monkeypatch.setattr(self_install, "installed_version", lambda: "0.1.1")
+    assert "cli.outdated" not in _cli_findings(run), "0.1.1 is the release the installs are at"
+    monkeypatch.setattr(self_install, "installed_version", lambda: "0.1.0")
+    assert "cli.outdated" in _cli_findings(run)
+
+
 def test_after_a_self_update_to_the_tag_doctor_and_install_leave_the_cli_alone(
     home, upstream, install, update, push, run, tools, clone, monkeypatch
 ):
@@ -534,6 +567,34 @@ def test_a_link_mode_install_on_another_branch_is_reported_while_planning_and_th
     assert code == 1 and "clone-blocked" in [p["code"] for p in out["problems"]], out
     assert [t["status"] for t in out["targets"]] == ["blocked", "outdated"]
     assert refs(home)[1] == release and git(clone, "branch", "--show-current") == "feature"
+
+
+def test_an_update_that_skips_one_edition_keeps_that_editions_unmigrated_tree(
+    home, upstream, install, update, push, clone
+):
+    released = installed(install, home, "codex")["codex"]["ref"]
+    old = _commit_local(clone, note("OLD"), "an older daily-dev's commit")
+    git(clone, "switch", "-q", "-c", "feature")  # the link-mode install is blocked, so only codex updates
+    c = load(config(home))
+    claude = _link(home, clone, old)
+    claude["lastUpdateHead"] = claude.pop("ref")
+    claude["configVersion"] = EDITIONS["claude"].config_version - 1
+    c["claude"] = claude
+    c["codex"]["lastUpdateHead"] = c["codex"].pop("ref")
+    c["codex"]["configVersion"] -= 1
+    save(config(home), c)
+    trees = home / ".daily-dev/trees"
+    source_tree.extract(clone, old, home)
+    assert {released, old} <= {p.name for p in trees.iterdir()}
+    head = push(note("NEWS"), "release")
+    code, out = update("--yes")
+    assert code == 1 and [t["status"] for t in out["targets"]] == ["blocked", "outdated"], out
+    rec = load(config(home))
+    assert rec["codex"]["ref"] == head and "lastUpdateHead" not in rec["codex"], "codex is migrated and updated"
+    assert rec["claude"]["lastUpdateHead"] == old, "claude is not migrated yet"
+    left = {p.name for p in trees.iterdir()}
+    assert old in left, "the unmigrated record's tree stays"
+    assert released not in left, "the tree only the migrated record read goes"
 
 
 def test_link_mode_installs_alone_need_no_release_and_cross_no_major(home, upstream, update, push, clone):
@@ -619,6 +680,22 @@ def test_a_fork_takes_its_releases_from_upstream_not_from_its_own_tags(home, ups
     code, out = update("--yes")
     assert code == 0, out
     assert (out["run"]["remote"], out["run"]["tag"]) == ("upstream", "v0.1.1") and refs(home) == (release, release)
+
+
+def test_source_mode_lands_on_the_latest_release_and_skips_an_untagged_head(
+    home, upstream, install, update, push, clone
+):
+    installed(install, home)
+    c = load(config(home))
+    c["repoMode"] = "source"
+    save(config(home), c)
+    release = push(add_skill("dd-released"), "release")
+    push(add_skill("dd-unreleased"), "unreleased", tag=None)
+    code, out = update("--yes")
+    assert code == 0, out
+    assert (out["run"]["remote"], out["run"]["tag"], out["run"]["head"]) == ("origin", "v0.1.1", release)
+    assert refs(home) == (release, release)
+    assert (home / ".claude/skills/dd-released").is_dir() and not (home / ".claude/skills/dd-unreleased").exists()
 
 
 def test_to_a_branch_off_the_default_branch_asks_first(home, upstream, install, update):

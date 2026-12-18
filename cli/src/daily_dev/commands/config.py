@@ -5,6 +5,7 @@ project copy inside a repository, under ``core/resolver.py``'s rules) and report
 """
 
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any
@@ -33,6 +34,27 @@ Value = Annotated[
 ]
 
 TEAM_WRITE = "config.teamWrite"
+# Keys of the install records in ~/.daily-dev/config.json, not settings: install --reconfigure changes them.
+INSTALL_TOP = ("repoMode", "claude", "codex", "cli", "oracle")
+INSTALL_KEYS = tuple(f"{name}." for name in INSTALL_TOP if name != "repoMode")
+UNKNOWN = re.compile(r"unknown setting ([\w.-]+(?:, [\w.-]+)*)")
+
+
+def install_choice(key: str) -> bool:
+    """Whether ``key`` names an install record entry rather than a setting."""
+    return key in INSTALL_TOP or key.startswith(INSTALL_KEYS)
+
+
+def _pointing(error: UsageProblem) -> UsageProblem:
+    """The resolver's refusal of unknown keys that are all install choices, naming install --reconfigure in place of
+    the resolver's own hint (a stale copy cannot explain a key that is no setting); any other refusal as it is."""
+    found = UNKNOWN.match(str(error))
+    if found is None or not all(install_choice(k) for k in found.group(1).split(", ")):
+        return error
+    msg = (
+        f"unknown setting {found.group(1)}; install choices change through daily-dev install --reconfigure, not config"
+    )
+    return UsageProblem(msg)
 
 
 class LayerFileError(RuntimeError):
@@ -102,7 +124,14 @@ def get(keys: Keys, root: RepositoryRoot = None, json: Json = False) -> None:
     """Show the value in effect of each setting, and the layer that set it."""
 
     def body(resolver: Resolver, report: Report, as_json: bool, _home: Path) -> None:
-        settings = _resolved(report, _call(resolver, ["get", *keys]))
+        try:
+            out = _call(resolver, ["get", *keys])
+        except UsageProblem as error:
+            pointed = _pointing(error)
+            if pointed is error:
+                raise
+            raise pointed from error
+        settings = _resolved(report, out)
         report.data["settings"] = settings
         if not as_json:
             report.data["notes"] = [_line(key, entry) for key, entry in settings.items()]
@@ -244,6 +273,15 @@ def write(
     dry_run: bool = False,
 ) -> Callable[[], Report]:
     def body(resolver: Resolver, report: Report, _as_json: bool, home: Path) -> None:
+        try:
+            change(resolver, report, home)
+        except UsageProblem as error:
+            pointed = _pointing(error)
+            if pointed is error:
+                raise
+            raise pointed from error
+
+    def change(resolver: Resolver, report: Report, home: Path) -> None:
         report.dry_run = dry_run
         answers = given()  # inside the operation, so a bad answers file is a usage error
         top = resolver.root

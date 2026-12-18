@@ -106,6 +106,52 @@ def test_repo_shows_the_mode_and_the_remotes(installed, clone, upstream, cli):
     assert (origin["ahead"], origin["behind"]) == (0, 0)
 
 
+def test_repo_counts_how_far_the_clone_is_ahead_and_behind(installed, clone, upstream, cli, run, tmp_path):
+    commit_upstream(tmp_path, upstream, "theirs")
+    commit_upstream(tmp_path, upstream, "theirs-again")
+    git(clone, "fetch", "-q", "origin")
+    (clone / "mine.txt").write_text("mine\n", encoding="utf-8")
+    git(clone, "add", "mine.txt")
+    git(clone, "commit", "-q", "-m", "mine")
+    code, out = cli("repo")
+    assert code == 0, out
+    [origin] = out["remotes"]
+    assert (origin["ahead"], origin["behind"]) == (1, 2)
+    assert "1 ahead and 2 behind" in run("repo").stdout
+
+
+def test_repo_without_a_clone_refuses_and_names_install(installed, clone, cli, tmp_path):
+    clone.rename(tmp_path / "moved-clone")
+    code, out = cli("repo")
+    assert code == 3, out
+    assert "does not exist; run daily-dev install" in out["problems"][0]["message"]
+
+
+def test_repo_with_the_remote_out_of_reach_shows_the_last_fetch(installed, clone, upstream, cli, tmp_path):
+    git(clone, "remote", "set-url", "origin", str(tmp_path / "gone.git"))
+    code, out = cli("repo")
+    assert code == 0, out
+    [origin] = out["remotes"]
+    assert (origin["url"], origin["defaultBranch"]) == (str(tmp_path / "gone.git"), "main"), "as last fetched"
+    assert (origin["ahead"], origin["behind"]) == (0, 0)
+
+
+def test_fork_to_source_and_source_to_clone(installed, clone, upstream, fork, cli):
+    code, out = cli("repo", "mode", "fork", answers={"githubUser": "someone"})
+    assert code == 0, out
+    code, out = cli("repo", "mode", "source")
+    assert code == 0, out
+    assert remotes(clone) == {"origin": str(upstream)}, "source mode pushes to upstream as origin"
+    assert config(installed)["repoMode"] == "source"
+    assert (installed / ".claude" / "skills" / CONTRIBUTE / "SKILL.md").is_file()
+    code, out = cli("repo", "mode", "clone")
+    assert code == 0, out
+    assert remotes(clone) == {"origin": str(upstream)}
+    shared = config(installed)
+    assert shared["repoMode"] == "clone" and CONTRIBUTE in shared["claude"]["excludeSkills"]
+    assert not (installed / ".claude" / "skills" / CONTRIBUTE).exists()
+
+
 def test_clone_to_fork_and_back(installed, clone, upstream, fork, cli):
     assert CONTRIBUTE in config(installed)["claude"]["excludeSkills"]
     assert not (installed / ".claude" / "skills" / CONTRIBUTE).exists()
@@ -310,6 +356,10 @@ def test_submit_in_source_mode_pushes_and_leaves_the_installs_at_their_ref(insta
     assert config(installed)["claude"]["ref"] == before
     assert config(installed)["codex"]["ref"] == before
     assert not any(c["file"].endswith("config.json") for c in out["changes"])
+    assert any(
+        "the change arrives with the next release" in note and f"daily-dev update --to {head}" in note
+        for note in out["notes"]
+    ), out["notes"]
 
 
 def test_a_source_push_waits_while_upstream_has_new_commits(installed, clone, upstream, cli, tmp_path):
@@ -600,6 +650,10 @@ def test_a_fork_dry_run_lists_the_submit_and_changes_nothing(installed, clone, f
     fix_help(clone)
     before, calls, forked = clone_state(clone), gh_calls(gh), git(fork, "for-each-ref")
     code, out = cli(*submit_args(tmp_path), "--dry-run")
+    assert code == 4 and [q["id"] for q in out["questions"]] == ["contribute.confirm"], "asked as the real run asks"
+    code, out = cli(*submit_args(tmp_path), "--dry-run", answers={"contribute.confirm": "cancel"})
+    assert code == 0 and out["notes"] == ["Cancelled; nothing changed."], out
+    code, out = cli(*submit_args(tmp_path), "--dry-run", answers={"contribute.confirm": "submit"})
     assert code == 0, out
     assert out["dryRun"] is True and out["changes"] == []
     assert out["files"] == ["claude/skills/dd-help/SKILL.md"]
@@ -615,6 +669,8 @@ def test_a_source_dry_run_names_the_base_branch(installed, clone, upstream, cli,
     fix_help(clone)
     before, published = clone_state(clone), git(upstream, "rev-parse", "main")
     code, out = cli(*submit_args(tmp_path), "--dry-run")
+    assert code == 4 and [q["id"] for q in out["questions"]] == ["contribute.confirm"], "asked as the real run asks"
+    code, out = cli(*submit_args(tmp_path), "--dry-run", answers={"contribute.confirm": "submit"})
     assert code == 0, out
     assert out["branch"] == "main" and out["files"] == ["claude/skills/dd-help/SKILL.md"]
     assert clone_state(clone) == before and git(upstream, "rev-parse", "main") == published
@@ -626,7 +682,8 @@ def test_a_clone_mode_dry_run_offers_the_switch_without_making_it(installed, clo
     code, out = cli(*submit_args(tmp_path), "--dry-run")
     assert code == 0, out
     assert any("make the clone a fork" in n for n in out["notes"]), out["notes"]
-    assert out["branch"].startswith("improve/help-")
+    assert out["branch"].startswith("improve/help-fix-help") and out["title"] == "Fix help"
+    assert out["files"] == ["claude/skills/dd-help/SKILL.md"] and "SKILL.md" in out["diffStat"]
     assert config(installed)["repoMode"] == "clone"
     assert clone_state(clone) == before and gh_calls(gh) == calls
 
@@ -701,6 +758,18 @@ def test_the_switch_still_refuses_other_local_changes(installed, clone, upstream
     code, out = cli(*submit_args(tmp_path), answers=answers)
     assert code == 3
     assert "stray.txt" in out["problems"][0]["message"]
+    assert remotes(clone) == {"origin": str(upstream)} and config(installed)["repoMode"] == "clone"
+
+
+def test_the_switch_still_refuses_a_change_under_a_skill_folder_that_is_not_submitted(
+    installed, clone, upstream, fork, cli, tmp_path
+):
+    fix_help(clone)
+    (clone / "claude" / "skills" / "dd-config" / "SKILL.md").write_text("not submitted\n", encoding="utf-8")
+    answers = {"contribute.fork": "fork", "githubUser": "someone", "contribute.confirm": "submit"}
+    code, out = cli(*submit_args(tmp_path), answers=answers)
+    assert code == 3, out
+    assert "dd-config" in out["problems"][0]["message"]
     assert remotes(clone) == {"origin": str(upstream)} and config(installed)["repoMode"] == "clone"
 
 

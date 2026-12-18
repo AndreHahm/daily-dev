@@ -54,9 +54,14 @@ def test_init_reports_files_git_does_not_ignore(home, clone, install, run):
     result = run("init", "--root", str(root), "--json", "--dry-run")
     assert result.exit_code == 0 and not (root / ".daily-dev").exists()
     (home / ".config/git/ignore").write_text("", encoding="utf-8")
+    (root / ".gitignore").write_text("build/\n", encoding="utf-8")
+    ignores = (root / ".gitignore", root / ".git/info/exclude", home / ".config/git/ignore")
+    before = {path: path.read_bytes() for path in ignores}
     result = run("init", "--root", str(root), "--json")
     data = json.loads(result.stdout)
     assert result.exit_code == 1 and {p["code"] for p in data["problems"]} == {"not-ignored"}
+    assert {path: path.read_bytes() for path in ignores} == before, "init reports it and changes no ignore file"
+    assert not any(c["file"] in {str(path) for path in ignores} for c in data["changes"])
 
 
 def test_init_outside_a_repository_refuses(home, run, tmp_path):
@@ -332,3 +337,16 @@ def test_no_and_yes_set_nothing(prepared, home):
     init_report(prepared, dry_run=False, home=home, answers=given)
     assert asked == [], "--yes answers no"
     assert not (prepared / ".daily-dev/config.local.json").exists() and not (prepared / ".daily-dev.json").exists()
+
+
+def test_a_new_install_recommends_no_mcp_server_as_yes_enables_none(home, clone, install):
+    code, out = install("--edition", "claude", "--scope", "user", answers={**CLAUDE, "mcp": "choose"})
+    assert code == 4, out
+    [asked] = [q for q in out["questions"] if q["id"] == "mcpServers"]
+    assert asked["multiple"] is True and asked["options"], asked
+    assert [o["value"] for o in asked["options"] if o["recommended"]] == [], "none, as --yes answers"
+    code, out = install("--edition", "claude", "--scope", "user", "--yes", answers={**CLAUDE, "mcp": "choose"})
+    assert code == 0, out["problems"]
+    assert not (home / ".daily-dev" / "config.json").exists() or "mcpServers" not in json.dumps(
+        load(home / ".daily-dev" / "config.json").get("settings", {})
+    ), "--yes enables no server"

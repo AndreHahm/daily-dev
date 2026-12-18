@@ -31,7 +31,8 @@ TARGETS = {instructions.RECORDED: "both", instructions.RECORDED_ONLY: "project"}
 
 
 def default(question: Question, value: Answer | None) -> Question:
-    """``question`` with the recorded answer as its default: first among the options, and what ``--yes`` gives."""
+    """``question`` with the recorded answer as its default: first among the options (for a multi-choice question,
+    the recorded values, which its JSON marks recommended), and what ``--yes`` gives."""
     if isinstance(value, str):
         value = TARGETS.get(value, value)
     if question.multiple:
