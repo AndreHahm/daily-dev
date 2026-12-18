@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from daily_dev.core import gitops
+from daily_dev.core import gitops, records
 from daily_dev.core.records import REMOVE, TOP_LEVEL_KEYS, top_level_legacy
 from daily_dev.core.result import Action
 from daily_dev.core.validate import SKILL_NAME
@@ -136,18 +136,31 @@ def finish(ctx: Context) -> None:
     ctx.ws.record(ctx.target.record, [*edits, *complete(ctx, ref, present_only=False)])
 
 
-def remove(ctx: Context) -> None:
-    """Remove the edition's object from its record (D8), and a Repository record once it holds nothing else."""
+def claim_only(ctx: Context) -> bool:
+    """Whether the edition's record is only the claim an earlier uninstall kept on shared settings it left."""
+    return records.claim_only((ctx.ws.read_json(ctx.target.record) or {}).get(ctx.edition.name))
+
+
+def remove(ctx: Context, keep: dict[str, Any] | None = None) -> None:
+    """Remove the edition's object from its record (D8), and a Repository record once it holds nothing else.
+
+    With ``keep``, the claim on the shared settings the uninstall left in place, the object keeps only that, and in
+    Repository scope its ``root``, so a later uninstall finds those settings and asks about them again.
+    """
     ws, path = ctx.ws, ctx.target.record
     raw = ws.read_json(path) or {}
     # A User install an earlier daily-dev recorded with its keys at the top level goes with those keys.
     legacy = not ctx.repository and top_level_legacy(raw, ctx.edition.name)
     if ctx.edition.name not in raw and not legacy:
         return
-    if ctx.repository and set(raw) == {ctx.edition.name}:
+    top: list = [((key,), REMOVE) for key in TOP_LEVEL_KEYS if legacy and key in raw]
+    if keep is not None:
+        claim = {**keep, **({"root": str(ctx.target.root)} if ctx.repository else {})}
+        edits = [ctx.edit((key,), REMOVE) for key in _current(ctx) if key not in claim]
+        ws.record(path, [*edits, *(ctx.edit((key,), value) for key, value in claim.items()), *top])
+    elif ctx.repository and set(raw) == {ctx.edition.name}:
         ws.remove(path)
         ws.change(path, "", Action.removed)
     else:
         edits: list = [ctx.edit((), REMOVE)] if ctx.edition.name in raw else []
-        edits += [((key,), REMOVE) for key in TOP_LEVEL_KEYS if legacy and key in raw]
-        ws.record(path, edits)
+        ws.record(path, [*edits, *top])

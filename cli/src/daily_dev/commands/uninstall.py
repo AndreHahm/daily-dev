@@ -9,7 +9,7 @@ before anything changes; the steps then plan through the same workspace a dry ru
 
 import dataclasses
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -33,6 +33,7 @@ from daily_dev.ops import (
     questions,
     record,
     self_install,
+    shared_settings,
     skills,
 )
 from daily_dev.ops.base import Context, StepFailed, Workspace, commit_list
@@ -71,6 +72,11 @@ def _finish(ctx: Context) -> None:
     ctx.ws.act(prune)
 
 
+def _record(ctx: Context) -> None:
+    """Remove the install's record, keeping its claim on the shared settings that stay (``shared_settings.claim``)."""
+    record.remove(ctx, keep=shared_settings.claim(ctx))
+
+
 # One install's removals; the record goes last, so an interrupted uninstall still finds the install.
 STEPS: tuple[Callable[[Context], None], ...] = (
     skills.remove,
@@ -80,14 +86,16 @@ STEPS: tuple[Callable[[Context], None], ...] = (
     instructions.remove,
     _shared,
     gitignore.remove_exclude_lines,
-    record.remove,
+    _record,
     _finish,
 )
+# What an earlier uninstall left to claim the shared settings it kept: those settings, then that claim.
+CLAIM_STEPS: tuple[Callable[[Context], None], ...] = (_shared, _record, _finish)
 
 
 def remove_install(ctx: Context) -> None:
     """Remove one install, applying each step before the next plans (a dry run only stages)."""
-    for step in STEPS:
+    for step in CLAIM_STEPS if record.claim_only(ctx) else STEPS:
         step(ctx)
         ctx.ws.apply()
 
@@ -115,11 +123,27 @@ def _same_root(recorded: Path, given: Path) -> bool:
     return os.path.realpath(recorded) in candidates
 
 
+def is_claim(t: InstallTarget) -> bool:
+    """Whether ``t`` is the claim an earlier uninstall kept on shared settings, not an install."""
+    try:
+        return records.claim_only((files.read_json(t.record) or {}).get(t.edition.name))
+    except ValueError:
+        return False
+
+
+def label(t: InstallTarget) -> str:
+    """The install's name in messages; a claim says so, so it never reads as an install."""
+    return f"{t.label} (shared settings kept)" if is_claim(t) else t.label
+
+
 def matching(opts: Options, home: Path) -> list[InstallTarget]:
-    """The recorded installs the options name, interrupted ones included."""
+    """The recorded installs the options name, interrupted ones included.
+
+    The claims earlier uninstalls kept on shared settings count only when no install matches, or with ``--all``.
+    """
     scope = Scope.repository if opts.root is not None and opts.scope is None else opts.scope
     out = []
-    for t in target.installs(home, partial=True):
+    for t in target.installs(home, partial=True, claims=True):
         if opts.edition not in (None, "all") and t.edition.name != opts.edition:
             continue
         if scope is not None and t.scope is not scope:
@@ -127,29 +151,69 @@ def matching(opts: Options, home: Path) -> list[InstallTarget]:
         if opts.root is not None and (t.root is None or not _same_root(t.root, opts.root)):
             continue
         out.append(t)
+    real = [t for t in out if not is_claim(t)]
+    return out if opts.all_ or not real else real
+
+
+def _only_claims(raw: dict) -> bool:
+    """Whether a record holds nothing but claims on shared settings."""
+    return bool(raw) and all(name in EDITIONS and records.claim_only(obj) for name, obj in raw.items())
+
+
+def _claims(ws: Workspace, home: Path) -> list[Path]:
+    """The records that hold a claim on shared settings an uninstall kept."""
+    folder = home / ".daily-dev"
+    paths = [
+        folder / "config.json",
+        *(sorted((folder / "projects").glob("*.json")) if (folder / "projects").is_dir() else []),
+    ]
+    out = []
+    for path in paths:
+        try:
+            raw = ws.read_json(path) or {}
+        except ValueError:
+            continue
+        if any(records.claim_only(raw.get(name)) for name in EDITIONS):
+            out.append(path)
     return out
 
 
 def others_remain(ws: Workspace, home: Path) -> bool:
-    """Whether any install is still recorded: an edition object in config.json, or any file in projects/."""
+    """Whether any install is still recorded: an edition object in config.json, or any file in projects/.
+
+    A claim on shared settings an uninstall kept is no install, so it never keeps the home.
+    """
     shared = ws.read_json(home / ".daily-dev" / "config.json") or {}
-    if any(isinstance(shared.get(name), dict) for name in EDITIONS):
+    if any(isinstance(obj := shared.get(name), dict) and not records.claim_only(obj) for name in EDITIONS):
         return True
     projects = home / ".daily-dev" / "projects"
-    return projects.is_dir() and any(ws.exists(p) for p in projects.iterdir())
+    return projects.is_dir() and any(ws.exists(p) and not _claim_file(ws, p) for p in projects.iterdir())
 
 
-def _left_after(home: Path, chosen: list[InstallTarget]) -> bool:
-    """Whether an install would remain once ``chosen`` are removed, from the records on disk."""
+def _claim_file(ws: Workspace, path: Path) -> bool:
+    try:
+        return path.suffix == ".json" and _only_claims(ws.read_json(path) or {})
+    except ValueError:
+        return False
+
+
+def _left_after(
+    home: Path, chosen: list[InstallTarget], answers: dict[str, Answer], opts: Options
+) -> tuple[bool, list[Path]]:
+    """Whether an install would remain once ``chosen`` are removed, from the records on disk, and the records
+    that would still hold a claim on shared settings."""
     ws = Workspace(home, dry_run=True)
     for t in chosen:
         raw = ws.read_json(t.record) or {}
+        claim = shared_settings.claim(_plain(ws, t, answers, _prefix(t, opts)))
         raw.pop(t.edition.name, None)
+        if claim is not None:
+            raw[t.edition.name] = claim
         if raw or t.scope is Scope.user:
             ws.write_json(t.record, raw, root=None)
         else:
             ws.remove(t.record)
-    return others_remain(ws, home)
+    return others_remain(ws, home), _claims(ws, home)
 
 
 def _home_listing(home: Path) -> str:
@@ -165,26 +229,33 @@ def _home_listing(home: Path) -> str:
     return text
 
 
-def home_question(home: Path) -> Question:
+def _claimed_in(claims: Sequence[Path]) -> str:
+    return ", ".join(str(p) for p in claims)
+
+
+def home_question(home: Path, claims: Sequence[Path] = ()) -> Question:
     text = (
         f"No Daily-Dev install remains. Move {home / '.daily-dev'} to the trash as well? "
         f"It holds: {_home_listing(home)}."
     )
+    if claims:
+        text += (
+            f" The shared settings an uninstall kept are claimed in {_claimed_in(claims)}: moving the folder drops "
+            "that claim, so no later run can remove those settings."
+        )
     opts = (O("keep", "Keep it"), O("remove", "Move it to the trash"))
     return Question("removeHome", text, opts, user_only=True, yes="keep")
 
 
-SELF = Question(
-    "removeSelf",
-    "Uninstall the daily-dev command itself too? This runs uv tool uninstall daily-dev.",
-    (O("keep", "Keep it"), O("remove", "Uninstall it")),
-    user_only=True,
-    yes="keep",
-)
+def self_question(claims: Sequence[Path] = ()) -> Question:
+    text = "Uninstall the daily-dev command itself too? This runs uv tool uninstall daily-dev."
+    if claims:
+        text += f" The shared settings an uninstall kept stay claimed in {_claimed_in(claims)} until a reinstalled daily-dev uninstalls them."
+    return Question("removeSelf", text, (O("keep", "Keep it"), O("remove", "Uninstall it")), user_only=True, yes="keep")
 
 
 def _pick(found: list[InstallTarget]) -> Question:
-    opts = tuple(O(key(t), t.label) for t in found)
+    opts = tuple(O(key(t), label(t)) for t in found)
     return Question("install", "Which install should be removed?", opts, user_only=True)
 
 
@@ -241,8 +312,15 @@ def _stage(ws: Workspace, home: Path, chosen: list[InstallTarget], answers: dict
         ws.change(folder, "", Action.removed)
         ws.apply()
     if opts.self_ or answers.get("removeSelf") == "remove":
+        before = len(ws.changes)
         self_install.remove(ws)
         ws.apply()
+        claims = [] if ws.removed(folder) else _claims(ws, home)
+        if claims and len(ws.changes) > before:
+            ws.warnings.append(
+                f"the shared settings an uninstall kept stay claimed in {_claimed_in(claims)} until a reinstalled "
+                "daily-dev uninstalls them"
+            )
 
 
 def _describe(change: Change) -> str:
@@ -261,7 +339,11 @@ def _removal_list(qid: str, changes: list[Change]) -> Question | None:
 
 def _confirm(home: Path, chosen: list[InstallTarget], answers: dict[str, Answer], opts: Options) -> Question | None:
     ws = Workspace(home, dry_run=True)
+    empty = all(is_claim(t) and not shared_settings.claimable(_plain(ws, t, answers, None)) for t in chosen)
     _stage(ws, home, chosen, answers, opts)
+    records_only = {str(t.record) for t in chosen}
+    if chosen and empty and all(c.file in records_only for c in ws.changes):
+        return None  # a claim whose settings no longer hold Daily-Dev's value just goes, unasked
     return _removal_list("confirm", ws.changes)
 
 
@@ -284,7 +366,7 @@ def _check(ctx: Context) -> None:
     extracted."""
     installed.check(ctx)
     chosen = ctx.target
-    if installed.recorded(ctx) is None and not ctx.clone.is_dir():
+    if installed.recorded(ctx) is None and not ctx.clone.is_dir() and not record.claim_only(ctx):
         msg = (
             f"the {chosen.label} install records no list of what it installed, so uninstall reads the skill names "
             f"and instruction headings from the clone at {ctx.clone}, which is missing; restore the clone, then "
@@ -296,7 +378,11 @@ def _check(ctx: Context) -> None:
         raise Refused(msg)
 
 
-def _notes(chosen: InstallTarget, servers: list[str], answers: dict[str, Answer], qid_prefix: str | None) -> list[str]:
+def _notes(chosen: InstallTarget, servers: list[str], claimed: bool, *, claim_run: bool = False) -> list[str]:
+    """The notes about one install's removal; a run on a claim touched only the shared settings, so only they."""
+    shared = ["The shared settings stayed; uninstall again to be asked about them."] if claimed else []
+    if claim_run:
+        return shared
     notes = []
     kept = [".daily-dev entries in the gitignore files, since project .daily-dev folders may still exist"]
     if chosen.root is not None:
@@ -312,9 +398,7 @@ def _notes(chosen: InstallTarget, servers: list[str], answers: dict[str, Answer]
     if servers and chosen.root is None:
         cli = "claude" if "s" in chosen.edition.settings else "codex"
         notes.append(f"OAuth tokens stay until you run {cli} mcp logout <name> for: {', '.join(servers)}.")
-    if answers.get(f"{qid_prefix or chosen.edition.name}.removeShared") != "remove":
-        notes.append("The shared settings stayed; uninstall again to be asked about them.")
-    return notes
+    return notes + shared
 
 
 def uninstall_report(opts: Options, home: Path) -> Report:
@@ -323,7 +407,7 @@ def uninstall_report(opts: Options, home: Path) -> Report:
         msg = "--all removes every recorded install; leave out --edition, --scope, and --root"
         raise UsageProblem(msg)
     found = matching(opts, home)
-    if not found and filtered and target.installs(home, partial=True):
+    if not found and filtered and target.installs(home, partial=True, claims=True):
         msg = "no recorded install matches the given --edition, --scope, and --root"
         raise UsageProblem(msg)
     folder = home / ".daily-dev"
@@ -350,10 +434,13 @@ def uninstall_report(opts: Options, home: Path) -> Report:
                 out.append(confirm)
                 if answers.get("confirm") != "remove":
                     return out
-        if folder.exists() and not _left_after(home, chosen):
-            out.append(home_question(home))
+        # Once the shared-settings questions are answered, so the texts know which settings stay claimed.
+        ready = folder.exists() and all(q.id in answers for q in out if q.id.endswith(".removeShared"))
+        left, claims = _left_after(home, chosen, answers, opts) if ready else (True, [])
+        if ready and not left:
+            out.append(home_question(home, claims))
             if not opts.self_ and chosen:
-                out.append(SELF)
+                out.append(self_question(claims))
         if not opts.all_ and not opts.dry_run and all(q.id in answers for q in out):
             confirm = _confirm(home, chosen, answers, opts)
             if confirm is not None:
@@ -368,6 +455,7 @@ def uninstall_report(opts: Options, home: Path) -> Report:
         report.data = {"notes": ["Stopped; nothing was removed."]}
         return report
     servers = {key(t): mcp.recorded(context(ws, t, answers)) for t in chosen}
+    was_claim = {key(t): is_claim(t) for t in chosen}
     _stage(ws, home, chosen, answers, opts)
     if not opts.dry_run:
         source_tree.prune(home)  # the source trees only the removed installs read from; under the write lock
@@ -377,9 +465,15 @@ def uninstall_report(opts: Options, home: Path) -> Report:
     roots = {top for folder in parents if folder.is_dir() and (top := gitops.toplevel(folder)) is not None}
     roots |= {t.root for t in chosen if t.root is not None}
     notes = []
+    home_gone = ws.removed(folder)
     for t in chosen:
-        found_notes = _notes(t, servers[key(t)], answers, _prefix(t, opts))
-        notes += [f"{t.label}: {n}" for n in found_notes] if len(chosen) > 1 else found_notes
+        claimed = not home_gone and records.claim_only((ws.read_json(t.record) or {}).get(t.edition.name))
+        found_notes = _notes(t, servers[key(t)], claimed, claim_run=was_claim[key(t)])
+        notes += (
+            [f"{label(t) if was_claim[key(t)] else t.label}: {n}" for n in found_notes]
+            if len(chosen) > 1
+            else found_notes
+        )
     if not found:
         notes.insert(0, "No Daily-Dev install is recorded.")
     report.data = {

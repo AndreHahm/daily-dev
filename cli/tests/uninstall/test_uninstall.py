@@ -1,9 +1,11 @@
 """What uninstall keeps, asks, and removes; the uninstall checks of scripts/test-dd-setup-blocks.py among them."""
 
+import json
 import os
 import shutil
 from pathlib import Path
 
+import pytest
 import tomlkit
 
 from tests.fixtures import git, make_repo
@@ -440,3 +442,276 @@ def test_shared_settings_the_user_already_had_stay(home, clone, install, uninsta
         assert code == 0, out["problems"]
     assert (home / ".codex/config.toml").read_text(encoding="utf-8") == "[agents]\nmax_threads = 16\n"
     assert load(home / ".claude/settings.json") == {"env": {"CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"}}
+
+
+def _shared(home: Path, edition: str, root: Path | None) -> dict:
+    """The shared settings install writes that are in place now, by key."""
+    base = root or home
+    if edition == "codex":
+        toml = base / ".codex/config.toml"
+        doc = tomlkit.parse(toml.read_text(encoding="utf-8")) if toml.is_file() else {}
+        found = {"tools.update_plan.enabled": doc.get("tools", {}).get("update_plan", {}).get("enabled")}
+        return {k: v for k, v in found.items() if v is not None}
+    s = load(base / ".claude/settings.json") if (base / ".claude/settings.json").is_file() else {}
+    sl_file = base / (".claude/settings.local.json" if root else ".claude/settings.json")
+    sl = load(sl_file) if sl_file.is_file() else {}
+    found = {
+        "env": s.get("env", {}).get("CLAUDE_CODE_ENABLE_TODO_TOOLS"),
+        "statusLine": sl.get("statusLine"),
+        "Skill(dd-help)": "Skill(dd-help)" in sl.get("permissions", {}).get("allow", []) or None,
+    }
+    return {k: v for k, v in found.items() if v is not None}
+
+
+@pytest.mark.parametrize("edition", ["claude", "codex"])
+@pytest.mark.parametrize("scope", ["user", "repository"])
+def test_kept_shared_settings_stay_claimed_until_a_later_uninstall_removes_them(
+    home, clone, install, uninstall, run, monkeypatch, edition, scope
+):
+    root = make_repo(home / "work") if scope == "repository" else None
+    args = ("--edition", edition, *(repo_args(root, edition)[2:] if root else ("--scope", "user", "--yes")))
+    install(*args, answers=FULL)
+    shared = _shared(home, edition, root)
+    assert shared, "install wrote the shared settings"
+    code, out = uninstall(*args)  # --yes keeps the shared settings
+    assert code == 0, out["problems"]
+    assert any("shared settings stayed" in n for n in out["notes"])
+    assert _shared(home, edition, root) == shared
+    record = home / ".daily-dev/config.json" if root is None else next((home / ".daily-dev/projects").glob("*.json"))
+    claim = load(record)[edition]
+    assert set(claim) <= {"settingsAdded", "skillRules", "root"} and claim["settingsAdded"], claim
+    monkeypatch.chdir(root or home)
+    status = json.loads(run("status", "--json").stdout)
+    assert status["installs"] == {"claude": None, "codex": None}, "a claim is no install"
+    findings = {f["id"]: f for f in json.loads(run("doctor", "--json").stdout)["findings"]}
+    assert "install.none" in findings, findings
+    kept = findings["install.sharedKept"]
+    assert (kept["severity"], kept["fix"]) == ("note", "user") and "daily-dev uninstall" in kept["message"], kept
+
+    code, out = uninstall("--edition", edition, *(("--root", str(root)) if root else ()))
+    assert code == 4, out
+    asked = [q["id"] for q in out["questions"] if q["id"].startswith(edition)]
+    assert asked == [f"{edition}.removeShared"], "only the shared settings are asked"
+    code, out = uninstall(*args, answers={f"{edition}.removeShared": "keep"})
+    assert code == 0 and _shared(home, edition, root) == shared and edition in load(record), "keep keeps the claim"
+
+    code, out = uninstall(*args, answers={f"{edition}.removeShared": "remove"})
+    assert code == 0, out["problems"]
+    assert _shared(home, edition, root) == {}
+    assert not record.exists() if root else edition not in load(record)
+    assert not any("shared settings stayed" in n for n in out["notes"])
+    code, out = uninstall(*args)
+    assert code == 0 and out["changes"] == [] and "No Daily-Dev install is recorded." in out["notes"]
+
+
+def test_a_claim_keeps_only_the_shared_settings_that_still_hold_daily_devs_value(home, clone, install, uninstall):
+    install(*USER, answers=FULL)
+    s = load(home / ".claude/settings.json")
+    s["statusLine"] = {"type": "command", "command": "mine"}
+    save(home / ".claude/settings.json", s)
+    uninstall(*USER)
+    claim = load(home / ".daily-dev/config.json")["claude"]
+    assert claim["settingsAdded"] == ["env.CLAUDE_CODE_ENABLE_TODO_TOOLS"], "the changed status line is the user's"
+    code, out = uninstall(*USER, answers=ALL)
+    assert code == 0, out["problems"]
+    s = load(home / ".claude/settings.json")
+    assert s.get("statusLine") == {"type": "command", "command": "mine"} and "env" not in s
+
+
+def test_no_claim_stays_when_no_shared_setting_is_left(home, clone, install, uninstall):
+    """With nothing left to claim, a kept answer leaves no record, and no note promises another question."""
+    install(*USER, answers=FULL)
+    s = load(home / ".claude/settings.json")
+    for key in ("env", "statusLine", "permissions"):
+        s.pop(key, None)
+    save(home / ".claude/settings.json", s)
+    code, out = uninstall(*USER)
+    assert code == 0, out["problems"]
+    assert "claude" not in load(home / ".daily-dev/config.json")
+    assert not any("shared settings stayed" in n for n in out["notes"])
+
+
+def test_the_home_and_cli_questions_say_that_removing_drops_a_kept_claim(home, clone, install, uninstall):
+    install(*USER, answers=FULL)
+    plain = ("--edition", "claude", "--scope", "user")
+    code, out = uninstall(*plain, answers=ALL)
+    texts = {q["id"]: q["text"] for q in out["questions"]}
+    assert code == 4 and "claimed" not in texts["removeHome"] and "claimed" not in texts["removeSelf"], texts
+    code, out = uninstall(*plain, answers={"claude.removeShared": "keep"})
+    texts = {q["id"]: q["text"] for q in out["questions"]}
+    assert code == 4 and "no later run can remove those settings" in texts["removeHome"], texts
+    assert "until a reinstalled daily-dev uninstalls them" in texts["removeSelf"], texts
+    code, out = uninstall(*USER, answers={"claude.removeShared": "keep", "removeHome": "remove"}, confirm=True)
+    assert code == 0, out["problems"]
+    assert not (home / ".daily-dev").exists(), "removing the home drops the claim with it"
+    assert _shared(home, "claude", None), "the kept settings stay"
+    assert not any("shared settings stayed" in n for n in out["notes"]), "no claim is left to ask about them"
+
+
+def _claim(home: Path, install, uninstall, edition: str = "claude") -> dict:
+    install("--edition", edition, "--scope", "user", "--yes", answers=FULL)
+    code, out = uninstall("--edition", edition, "--scope", "user", "--yes")
+    assert code == 0, out["problems"]
+    claim = load(home / ".daily-dev/config.json")[edition]
+    assert set(claim) <= {"settingsAdded", "skillRules"}, claim
+    return claim
+
+
+def test_a_real_install_is_picked_before_a_claim(home, clone, install, uninstall):
+    _claim(home, install, uninstall)
+    install("--edition", "codex", "--scope", "user", "--yes", answers=FULL)
+    code, out = uninstall("--yes", answers=ALL)
+    assert code == 0, out
+    assert [t["edition"] for t in out["targets"]] == ["codex"], "the install, never the claim, without a pick"
+    assert "claude" in load(home / ".daily-dev/config.json")
+    code, out = uninstall("--yes", answers=ALL)
+    assert code == 0 and [t["edition"] for t in out["targets"]] == ["claude"], "only a claim is left, so it goes"
+    assert "claude" not in load(home / ".daily-dev/config.json")
+
+
+def test_several_claims_are_picked_with_a_label_that_says_so(home, clone, install, uninstall):
+    _claim(home, install, uninstall, "claude")
+    _claim(home, install, uninstall, "codex")
+    code, out = uninstall()
+    [pick] = [q for q in out["questions"] if q["id"] == "install"]
+    labels = [o["label"] for o in pick["options"]]
+    assert code == 4 and all(label.endswith("(shared settings kept)") for label in labels), labels
+    code, out = uninstall("--all", "--yes", answers={"claude.removeShared": "remove", "codex.removeShared": "remove"})
+    assert code == 0 and {"claude", "codex"}.isdisjoint(load(home / ".daily-dev/config.json")), out
+
+
+def test_all_with_kept_shared_settings_leaves_each_claim(home, clone, install, uninstall):
+    install("--edition", "all", "--scope", "user", "--yes", answers=FULL)
+    code, out = uninstall("--all", "--yes")
+    assert code == 0, out["problems"]
+    rec = load(home / ".daily-dev/config.json")
+    assert all(set(rec[e]) <= {"settingsAdded", "skillRules"} for e in ("claude", "codex")), rec
+    code, out = uninstall("--all", "--yes")
+    assert code == 0 and {"claude", "codex"} <= set(load(home / ".daily-dev/config.json")), "keep keeps them"
+
+
+def test_self_warns_that_a_kept_claim_stays_without_the_cli(home, clone, install, uninstall, tools):
+    install(*USER, answers=FULL)
+    code, out = uninstall(*USER, "--self", answers=ALL)
+    assert code == 0 and not any("stay claimed" in w for w in out["warnings"]), out["warnings"]
+    install(*USER, answers=FULL)
+    code, out = uninstall(*USER, "--self")
+    assert code == 0, out["problems"]
+    assert tools.read_text(encoding="utf-8").count("tool uninstall daily-dev") == 2, "the CLI still goes"
+    assert any("stay claimed in" in w and "reinstalled daily-dev" in w for w in out["warnings"]), out["warnings"]
+
+
+def test_a_claim_with_nothing_left_goes_unasked(home, clone, install, uninstall):
+    _claim(home, install, uninstall)
+    s = load(home / ".claude/settings.json")
+    for key in ("env", "statusLine", "permissions"):
+        s.pop(key, None)
+    save(home / ".claude/settings.json", s)
+    code, out = uninstall()
+    ids = [q["id"] for q in out["questions"]]
+    assert "claude.removeShared" not in ids and "confirm" not in ids, ids
+    code, out = uninstall("--yes")
+    assert code == 0, out["problems"]
+    assert "claude" not in load(home / ".daily-dev/config.json")
+    assert {"key": "claude", "action": "removed"}.items() <= out["changes"][0].items(), out["changes"]
+
+
+def test_a_claim_run_notes_only_what_it_touched(home, clone, install, uninstall):
+    root = make_repo(home / "work")
+    install(*repo_args(root), answers=FULL)
+    uninstall(*repo_args(root))
+    code, out = uninstall(*repo_args(root))  # --yes keeps them again
+    assert code == 0, out["problems"]
+    assert not any("Left in place" in n or "MCP" in n for n in out["notes"]), out["notes"]
+    assert any("shared settings stayed" in n for n in out["notes"])
+
+
+def test_a_claim_is_removed_without_the_clone(home, clone, install, uninstall, tmp_path):
+    _claim(home, install, uninstall)
+    shutil.move(clone, tmp_path / "moved-clone")
+    code, out = uninstall(*USER, answers=ALL)
+    assert code == 0, out["problems"]
+    assert _shared(home, "claude", None) == {} and "claude" not in load(home / ".daily-dev/config.json")
+
+
+def test_a_repository_claim_is_no_conflict_for_a_user_install(home, clone, install, uninstall, run, monkeypatch):
+    root = make_repo(home / "work")
+    install(*repo_args(root), answers=FULL)
+    uninstall(*repo_args(root))
+    code, out = install(*USER, answers=FULL)
+    assert code == 0, out["problems"]
+    monkeypatch.chdir(root)
+    findings = {f["id"] for f in json.loads(run("doctor", "--all", "--json").stdout)["findings"]}
+    assert "scope.both" not in findings and "install.sharedKept" in findings, findings
+    status = json.loads(run("status", "--json").stdout)["installs"]["claude"]
+    assert status["scope"] == "user" and "install.sharedKept" not in status["reasons"], status
+
+
+def test_install_notes_the_claim_its_other_scope_uninstall_kept(home, clone, install):
+    install(*USER, answers=FULL)
+    root = make_repo(home / "work")
+    answers = {**FULL, "claude.otherScope": "uninstall"}
+    code, out = install(*repo_args(root), answers=answers, confirm=True)
+    assert code == 0, out["problems"]
+    assert set(load(home / ".daily-dev/config.json")["claude"]) <= {"settingsAdded", "skillRules"}
+    assert any("stayed; a later daily-dev uninstall can remove them" in n for n in out["notes"]), out["notes"]
+    root2 = make_repo(home / "work2")
+    install(*repo_args(root2), answers=FULL)
+    code, out = install(*repo_args(root), answers={**answers, **ALL}, confirm=True)
+    assert not any("a later daily-dev uninstall" in n for n in out["notes"]), "nothing was uninstalled this time"
+
+
+def test_a_fresh_install_adopts_the_claim_an_uninstall_kept(home, clone, install, uninstall):
+    install(*USER, answers=FULL)
+    uninstall(*USER)
+    claim = load(home / ".daily-dev/config.json")["claude"]
+    code, out = install(*USER, answers=FULL)
+    assert code == 0, out["problems"]
+    rec = load(home / ".daily-dev/config.json")["claude"]
+    assert set(claim["settingsAdded"]) <= set(rec["settingsAdded"]) and set(claim["skillRules"]) <= set(
+        rec["skillRules"]
+    )
+    code, out = uninstall(*USER, answers=ALL)
+    assert code == 0, out["problems"]
+    assert _shared(home, "claude", None) == {}, "the adopted claim goes with the install"
+
+
+def test_an_empty_claim_with_the_home_going_still_confirms_the_list(home, clone, install, uninstall):
+    _claim(home, install, uninstall)
+    s = load(home / ".claude/settings.json")
+    for key in ("env", "statusLine", "permissions"):
+        s.pop(key, None)
+    save(home / ".claude/settings.json", s)
+    code, out = uninstall(answers={"removeHome": "remove", "removeSelf": "keep"}, confirm=True)
+    [confirm] = [q for q in out["questions"] if q["id"] == "confirm"]
+    assert code == 4 and str(home / ".daily-dev") in confirm["text"], out
+    assert (home / ".daily-dev/repo").is_dir(), "nothing goes before the list is confirmed"
+    code, out = uninstall(answers={"removeHome": "remove", "removeSelf": "keep", "confirm": "remove"}, confirm=True)
+    assert code == 0 and not (home / ".daily-dev").exists(), out["problems"]
+
+
+def test_a_claim_run_does_not_ask_about_the_codex_trust_again(home, clone, install, uninstall):
+    root = make_repo(home / "work")
+    install(*repo_args(root, "codex"), answers={**FULL, "codex.trust": "add"}, confirm=True)
+    user_toml = home / ".codex/config.toml"
+    code, out = uninstall(*repo_args(root, "codex"))  # --yes keeps the trust entry and the shared settings
+    assert code == 0 and "trust_level" in user_toml.read_text(encoding="utf-8"), out["problems"]
+    code, out = uninstall("--edition", "codex", "--root", str(root))
+    asked = [q["id"] for q in out["questions"] if q["id"].startswith("codex")]
+    assert code == 4 and asked == ["codex.removeShared"], asked
+    code, out = uninstall(*repo_args(root, "codex"), answers={"codex.removeShared": "remove"})
+    assert code == 0 and "trust_level" in user_toml.read_text(encoding="utf-8"), "the trust entry stays"
+
+
+def test_all_offers_the_home_and_cli_questions_with_the_claim_warning(home, clone, install, uninstall):
+    install("--edition", "all", "--scope", "user", "--yes", answers=FULL)
+    answers: dict = {}
+    while True:
+        code, out = uninstall("--all", answers=answers, confirm=True)
+        rest = [q for q in out.get("questions", []) if q["id"] not in answers]
+        if code != 4 or {"removeHome", "removeSelf"} & {q["id"] for q in rest}:
+            break
+        answers.update({q["id"]: q["options"][0]["value"] for q in rest})  # keep the shared settings, confirm
+    texts = {q["id"]: q["text"] for q in out["questions"]}
+    assert "no later run can remove those settings" in texts["removeHome"], texts
+    assert "until a reinstalled daily-dev uninstalls them" in texts["removeSelf"], texts

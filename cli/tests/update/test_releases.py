@@ -513,6 +513,126 @@ def test_doctor_judges_the_cli_against_the_installs_release_not_the_newest_one(
     assert "cli.outdated" in _cli_findings(run)
 
 
+def test_with_no_install_doctor_makes_no_claim_about_the_cli(
+    home, upstream, install, update, push, run, clone, monkeypatch
+):
+    """No install records a commit, so no release judges the CLI, and the clone's checkout never does."""
+    installed(install, home)
+    push(_cli("released\n"), "cli")
+    code, out = update("--yes")
+    assert code == 0, out
+    git(clone, "fetch", "-q", "origin")
+    git(clone, "merge", "-q", "--ff-only", "origin/main")  # the clone's HEAD holds a cli/ no record names
+    with_installs = load(config(home))
+    with_installs.pop("cli", None)  # no buildRef and no buildTree, as after a plain uv tool install
+    save(config(home), {k: v for k, v in with_installs.items() if k not in EDITIONS})
+    monkeypatch.setattr(self_install, "installed_version", lambda: "0.0.1")
+    findings = _cli_findings(run)
+    assert "install.none" in findings and "cli.outdated" not in findings, findings
+
+    save(config(home), with_installs)
+    assert "cli.outdated" in _cli_findings(run), "with the installs at v0.1.1, a version before it is outdated"
+
+
+def test_with_no_recorded_commit_the_clone_has_doctor_makes_no_claim_about_the_cli(
+    home, upstream, install, update, push, run, clone, monkeypatch
+):
+    """Records whose commits the clone lacks leave only the clone's checkout to judge by, which never counts."""
+    installed(install, home)
+    push(_cli("released\n"), "cli")
+    code, out = update("--yes")
+    assert code == 0, out
+    git(clone, "fetch", "-q", "origin")
+    git(clone, "merge", "-q", "--ff-only", "origin/main")
+    c = load(config(home))
+    c.pop("cli", None)
+    real = {e: c[e]["ref"] for e in EDITIONS}
+    for e in EDITIONS:
+        c[e]["ref"] = "f" * 40  # a commit the clone does not have
+    save(config(home), c)
+    monkeypatch.setattr(self_install, "installed_version", lambda: "0.0.1")
+    assert "cli.outdated" not in _cli_findings(run)
+    for e in EDITIONS:
+        c[e]["ref"] = real[e]
+    save(config(home), c)
+    assert "cli.outdated" in _cli_findings(run), "a commit the clone has is judged by its release"
+
+
+def test_with_no_recorded_commit_the_clone_has_install_offers_no_reinstall(
+    home, upstream, install, update, push, clone, monkeypatch
+):
+    """A link-mode install next to records whose commits the clone lacks: install, like doctor, never judges the
+    CLI against the clone's checkout."""
+    installed(install, home, "claude")
+    push(_cli("released\n"), "cli")
+    code, out = update("--yes")
+    assert code == 0, out
+    git(clone, "fetch", "-q", "origin")
+    git(clone, "merge", "-q", "--ff-only", "origin/main")
+    c = load(config(home))
+    c.pop("cli", None)
+    real = c["claude"]["ref"]
+    c["claude"]["ref"] = "f" * 40  # a commit the clone does not have
+    c["repoMode"] = "source"  # link mode is for a maintainer's clone
+    save(config(home), c)
+    monkeypatch.setattr(self_install, "installed_version", lambda: "0.0.1")
+    args = ("--edition", "codex", "--scope", "user", "--dry-run")
+    answers = {**FULL, "codex.skillMode": "link"}
+    _, out = install(*args, answers=answers)
+    assert "selfInstall" not in {q["id"] for q in out.get("questions", [])}, out
+    c["claude"]["ref"] = real
+    save(config(home), c)
+    _, out = install(*args, answers=answers)
+    assert "selfInstall" in {q["id"] for q in out.get("questions", [])}, "a commit the clone has judges the CLI"
+
+
+def test_an_interrupted_record_without_a_ref_keeps_install_and_doctor_from_judging_the_cli(
+    home, upstream, install, update, push, run, clone, monkeypatch
+):
+    """Any install record counts, so only with no record at all is the CLI judged against the clone's HEAD."""
+    installed(install, home, "claude")
+    push(_cli("released\n"), "cli")
+    code, out = update("--yes")
+    assert code == 0, out
+    git(clone, "fetch", "-q", "origin")
+    git(clone, "merge", "-q", "--ff-only", "origin/main")
+    c = load(config(home))
+    c.pop("cli", None)
+    del c["claude"]["ref"]  # as an interrupted install leaves it
+    c["repoMode"] = "source"  # link mode is for a maintainer's clone
+    save(config(home), c)
+    monkeypatch.setattr(self_install, "installed_version", lambda: "0.0.1")
+    args = ("--edition", "codex", "--scope", "user", "--dry-run")
+    answers = {**FULL, "codex.skillMode": "link"}
+    _, out = install(*args, answers=answers)
+    assert "selfInstall" not in {q["id"] for q in out.get("questions", [])}, out
+    assert "cli.outdated" not in _cli_findings(run), "doctor makes no claim there either"
+    del c["claude"]
+    save(config(home), c)
+    _, out = install(*args, answers=answers)
+    assert "selfInstall" in {q["id"] for q in out.get("questions", [])}, "with no record, HEAD judges the CLI"
+
+
+def test_update_and_repair_leave_a_claim_on_kept_shared_settings_alone(
+    home, upstream, install, update, push, run, clone
+):
+    installed(install, home)
+    result = run("uninstall", "--json", "--edition", "claude", "--scope", "user", "--yes")
+    assert result.exit_code == 0, result.stdout
+    claim = load(config(home))["claude"]
+    assert set(claim) <= {"settingsAdded", "skillRules"}, claim
+    push(add_skill("dd-released"), "release")
+    code, out = update("--yes")
+    assert code == 0, out
+    assert load(config(home))["claude"] == claim, "update moves the codex install only"
+    result = run("repair", "--json", "--yes")
+    findings = {f["id"]: f for f in json.loads(result.stdout)["findings"]}
+    assert load(config(home))["claude"] == claim, "repair changes nothing for a claim"
+    assert findings["install.sharedKept"]["severity"] == "note", findings
+    assert not (home / ".claude/skills/dd-released").exists()
+    assert (home / ".agents/skills/dd-released").is_dir(), "the codex install did update"
+
+
 def test_after_a_self_update_to_the_tag_doctor_and_install_leave_the_cli_alone(
     home, upstream, install, update, push, run, tools, clone, monkeypatch
 ):
