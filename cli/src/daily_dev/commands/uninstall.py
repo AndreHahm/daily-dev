@@ -107,11 +107,6 @@ def key(t: InstallTarget) -> str:
     return f"{t.edition.name}:{t.scope}:{t.root or ''}"
 
 
-def label(t: InstallTarget) -> str:
-    where = "User scope" if t.root is None else f"Repository scope in {t.root}"
-    return f"{t.edition.title}, {where}"
-
-
 def _same_root(recorded: Path, given: Path) -> bool:
     candidates = {os.path.realpath(given)}
     top = gitops.toplevel(given) if given.is_dir() else None
@@ -189,7 +184,7 @@ SELF = Question(
 
 
 def _pick(found: list[InstallTarget]) -> Question:
-    opts = tuple(O(key(t), label(t)) for t in found)
+    opts = tuple(O(key(t), t.label) for t in found)
     return Question("install", "Which install should be removed?", opts, user_only=True)
 
 
@@ -291,7 +286,7 @@ def _check(ctx: Context) -> None:
     chosen = ctx.target
     if installed.recorded(ctx) is None and not ctx.clone.is_dir():
         msg = (
-            f"the {label(chosen)} install records no list of what it installed, so uninstall reads the skill names "
+            f"the {chosen.label} install records no list of what it installed, so uninstall reads the skill names "
             f"and instruction headings from the clone at {ctx.clone}, which is missing; restore the clone, then "
             "run uninstall again"
         )
@@ -384,7 +379,7 @@ def uninstall_report(opts: Options, home: Path) -> Report:
     notes = []
     for t in chosen:
         found_notes = _notes(t, servers[key(t)], answers, _prefix(t, opts))
-        notes += [f"{label(t)}: {n}" for n in found_notes] if len(chosen) > 1 else found_notes
+        notes += [f"{t.label}: {n}" for n in found_notes] if len(chosen) > 1 else found_notes
     if not found:
         notes.insert(0, "No Daily-Dev install is recorded.")
     report.data = {

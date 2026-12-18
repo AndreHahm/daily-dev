@@ -21,7 +21,6 @@ from typing import Any
 
 import tomlkit.exceptions
 
-from daily_dev.commands import uninstall
 from daily_dev.core import files, gitops, records, releases, source_tree, target, tomlfile
 from daily_dev.core.answers import Option, Question
 from daily_dev.core.editions import EDITIONS, Edition, Scope
@@ -231,7 +230,7 @@ class Doctor:
         if not installs:
             self.problem("install.none", "Daily-Dev is not installed here; run daily-dev install", Fix.user)
         for t in installs:
-            label = uninstall.label(t)
+            label = t.label
             self._guarded("scope", self._scopes, t, install=label)
             if have_clone:
                 self._guarded(label, self._install, t, mode, install=label)
@@ -423,7 +422,7 @@ class Doctor:
                     f"{t.root} is no longer a git repository, so its {t.edition.title} install cannot be checked; "
                     "restore its .git, or uninstall it with daily-dev uninstall",
                     Fix.user,
-                    uninstall.label(t),
+                    t.label,
                 )
         return unreadable
 
@@ -445,7 +444,7 @@ class Doctor:
                 PROBLEM if self.every else NOTE,
                 f"{t.root} no longer exists, but its {t.edition.title} install record {t.record} remains",
                 Fix.consent,
-                uninstall.label(t),
+                t.label,
                 repair=drop,
                 question=question,
             )
@@ -489,7 +488,7 @@ class Doctor:
                 f"{', '.join(sorted(pending))} wait for their merge; review each result folder, then run "
                 "daily-dev update --finish-merges",
                 Fix.update,
-                uninstall.label(t),
+                t.label,
             )
         top = merge.root(self.home)
         if skip_orphans:
@@ -558,14 +557,14 @@ class Doctor:
                 f"{t.edition.title} is installed in User scope and in Repository scope for {t.root}; uninstall one "
                 "with daily-dev uninstall",
                 Fix.user,
-                uninstall.label(t),
+                t.label,
             )
 
     def _context(self, ws: Workspace, t: InstallTarget, mode: str) -> Context:
         return recorded_context(ws, t, self.repo, mode)
 
     def _install(self, t: InstallTarget, mode: str) -> None:
-        label = uninstall.label(t)
+        label = t.label
         if not self._readable(t, label):
             return
         probe = self._context(Workspace(self.home, dry_run=True), t, mode)
@@ -709,7 +708,7 @@ class Doctor:
     def _drift(self, fid: str, what: str, t: InstallTarget | None, step: Callable[[Workspace], None]) -> None:
         """Run ``step`` as a dry run; each change it would make, apart from the record's own, is the finding."""
         ws = Workspace(self.home, dry_run=True)
-        label = uninstall.label(t) if t is not None else None
+        label = t.label if t is not None else None
         try:
             step(ws)
             ws.apply()

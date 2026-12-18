@@ -17,7 +17,6 @@ from typing import Any
 from pydantic import ValidationError
 
 from daily_dev.commands.doctor import Online
-from daily_dev.commands.uninstall import label
 from daily_dev.commands.version import cli_version
 from daily_dev.core import gitops, records, target
 from daily_dev.core.editions import EDITIONS
@@ -88,7 +87,7 @@ def where(home: Path | None = None, cwd: Path | None = None) -> tuple[dict[str, 
 def color(findings: list[Finding], t: InstallTarget, *, current: bool, valid: bool = True) -> tuple[str, list[str]]:
     """The install's color and why: doctor's findings for it, whether it is at or past the newest trusted release,
     and whether its record validates."""
-    install = label(t)
+    install = t.label
     mine = [f for f in findings if f.install == install or (f.install is None and f.edition in (None, t.edition.name))]
     problems = [f for f in mine if f.severity == PROBLEM]
     red = ([] if valid else [INVALID]) + [f.id for f in problems if f.fix in REPAIRED]
