@@ -41,6 +41,9 @@ Survey the conversation context for:
 - **Decisions made**: the choices that shape the remaining work, each marked as the user's decision, your inference from what the user said, or your own call, so the next session knows which ones to confirm.
 - **Open decisions**: questions raised but not resolved, choices the user is still weighing, escalations awaiting input
 - **In-flight changes**: staged or unstaged edits that are not yet committed; what each change is doing and what is missing
+- **Failed approaches**: what was tried and did not work, and why, so the next session does not retry it
+- **Checks run**: the tests, builds, or commands already run, with their results and any failures seen
+- **References**: the files, docs, or links the next session needs, each with what matters there and a line range where it helps, not just the path
 - **Next step**: the first concrete action the new session should take
 
 When something is genuinely unclear and would leave a gap in the handoff, use `AskUserQuestion` to resolve it. Default to inferring quietly when the conversation makes the answer clear.
@@ -52,6 +55,8 @@ Run the `/dd-plain-prose` skill in author mode, with the next session's agent as
 Lead with `# Handoff: <Task Title>`. Cover the items gathered in Step 2 in whatever structure fits the session — drafting, refining, implementing, and investigating sessions each have different shapes and don't all map to the same headings. Close with a clear statement of the next concrete action so the new session knows exactly what to do first.
 
 Keep it dense. Omit anything that has no real content.
+
+Gitignoring the folder keeps the file out of commits, not out of reach, so write nothing that should not travel: replace credentials, tokens, and connection strings with `<REDACTED>`, and leave out personal data unrelated to the work. Mark absolute paths outside the repository as local to this machine. Apart from the next step, describe the state of the work rather than giving the next session orders; it checks the record before acting on it.
 
 ## Step 4: Confirm
 

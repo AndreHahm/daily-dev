@@ -8,6 +8,8 @@ Also audit removed behavior: when the change deletes a line or block, identify t
 
 When the change adds a guard that protects a resource (a file, a directory, a record, user-owned content) from one operation that deletes, moves, or overwrites it, find every other code path that deletes, moves, or overwrites the same resource and confirm each one is guarded too, ideally in a shared function they all pass through. Confirm the guard runs before any step that acts on the resource or inspects it in a way that can give a wrong answer, such as an existence check that follows a symbolic link. When the change fixes a reported case, trace that case through the code: if it reaches the resource by an unguarded path, the fix is unverified.
 
+When the change adds an early return, a catch, or a wider fallback, name what the new path now skips or swallows (a later validation, a cleanup, an error the caller relied on) and confirm that is intended.
+
 ## Determination Criteria
 
 Flag an issue only when ALL of these hold:

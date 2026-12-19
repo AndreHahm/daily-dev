@@ -52,3 +52,13 @@ test "a created user can be retrieved":
     user = create_user(name="Alice")
     assert get_user(user.id).name == "Alice"
 ```
+
+## Bad: Tests That Cannot Fail
+
+A test proves nothing when it would pass with the behavior broken:
+
+- Its expected value is computed by the code under test, so it compares the code with itself. Write the expected value out, or derive it independently.
+- A mock or fixture supplies the very result the test asserts, so the code under test never produces it.
+- It checks that text or a call is present instead of the behavior that results. For text an agent follows as instructions, such as a prompt or skill, the red-green check is a model run on the old and the new text; when that run cannot happen, report the change as unverified rather than calling a presence check a test.
+
+When a behavior rests on several guards, remove each guard alone, confirm the test fails, and restore it. A guard whose removal leaves the test green is either untested or not needed.

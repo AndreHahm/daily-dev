@@ -47,7 +47,7 @@ Tell each scout:
 
 When the facts the project floor depends on are already in front of you, such as a lockfile line for an exposure question, confirm them with a direct read instead of launching the grounding scout, and do its quick precedent check yourself at Tier 1. The other scouts still run.
 
-If sub-agents cannot be launched, follow each brief yourself, one after another, and write the same dossiers. Retry a scout that fails once. If it fails again, treat its evidence as missing: the floor it feeds fails, or its coverage is named as missing in the verdict.
+If sub-agents cannot be launched, follow each brief yourself, one after another, and write the same dossiers. A brief's closing reply, and the stop this step would have given the scout, then mean only that its dossier is finished: write it, and continue with the next brief and this step. Retry a scout that fails once. If it fails again, treat its evidence as missing: the floor it feeds fails, or its coverage is named as missing in the verdict.
 
 Read each dossier once all scouts are back. A claim from the conversation is a lead to check, never evidence on its own.
 
