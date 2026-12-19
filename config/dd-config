@@ -47,6 +47,7 @@ copy to match ~/.daily-dev/repo/config/SHA256SUMS, since a project copy vouches 
 Python 3.8+, standard library only.
 """
 
+import difflib
 import hashlib
 import json
 import os
@@ -120,8 +121,9 @@ def find_roots():
     main = root
     if common:
         common = os.path.abspath(common)
-        # A linked worktree shares the main checkout's .git; a submodule's lives elsewhere.
-        if os.path.basename(common) == ".git":
+        # A linked worktree shares the main checkout's .git; a submodule's lives elsewhere. A bare
+        # repository has no main checkout, even as a .git folder, so each of its worktrees is its own root.
+        if os.path.basename(common) == ".git" and git(["--git-dir", common, "rev-parse", "--is-bare-repository"]) == "false":
             main = os.path.dirname(common)
     return root, main, None
 
@@ -449,6 +451,15 @@ def retired_hint(key, entry, layer):
     return f"move it to {entry['target']} in {entry['file']}, then {command} removes it"
 
 
+def unknown_message(keys, leaves):
+    """Name each unknown key, with the closest known keys when a typo is likely."""
+    parts = []
+    for key in keys:
+        near = difflib.get_close_matches(key, list(leaves), n=3)
+        parts.append(key + (f" (did you mean {' or '.join(near)}?)" if near else ""))
+    return f"unknown setting {', '.join(parts)}"
+
+
 def retired_message(key, entry):
     """Why a command refuses a retired key."""
     text = f"{key} is retired: {entry['reason']}"
@@ -620,7 +631,7 @@ def write_layer(resolver, key, layer, raw, remove, dry_run=False):
     if spec is None and key in resolver.retired:
         raise UsageError(retired_message(key, resolver.retired[key]))
     if spec is None:
-        raise UsageError(f"unknown setting {key}")
+        raise UsageError(unknown_message([key], resolver.leaves))
     if layer not in LAYERS:
         raise UsageError(f"--layer must be one of {', '.join(LAYERS)}")
     path = resolver.paths.get(layer)
@@ -797,7 +808,7 @@ def run(argv):
             raise UsageError("; ".join(retired_message(k, resolver.retired[k]) for k in retired))
         unknown = [k for k in args if k not in resolver.leaves]
         if unknown:
-            raise UsageError(f"unknown setting {', '.join(unknown)}; if Daily-Dev was updated, refresh this copy with ~/.daily-dev/bin/dd-config bin sync")
+            raise UsageError(f"{unknown_message(unknown, resolver.leaves)}; if Daily-Dev was updated, refresh this copy with ~/.daily-dev/bin/dd-config bin sync")
         result = resolver.report(args)
     elif cmd == "show":
         result = resolver.report(list(resolver.leaves))

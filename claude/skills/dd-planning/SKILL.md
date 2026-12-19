@@ -37,11 +37,13 @@ Modes are named by what they produce: no plan, a plan file, or a spec plus shell
 
 ## Recommend and Confirm the Route
 
-Form a recommended route from the dimensions and criteria above. Output the recommendation as text: the recommended mode and a line or two on why it fits over its neighbors.
+Form a recommended route from the dimensions and criteria above. Output the recommendation as text: the recommended route and a line or two on why it fits over its neighbors.
 
-Then use `AskUserQuestion` to have the user set the final route. Offer the recommended mode first, marked "(Recommended)", alongside the other two modes; the auto-appended "Other" lets the user describe a different path.
+Two tasks are not ready for any mode, because each mode assumes the outcome is known. For a bug whose cause is unknown, a plan would plan a guess, so the recommended route is `/dd-investigate`. When the product shape is unclear (who it is for, which problem it solves, or what to build), the recommended route is `/dd-idea-refinement`. If the user picks that skill, run it via the Skill tool with the task description in place of a mode, and end here: once the cause or shape is known, the user runs `/dd-planning` again.
 
-Carry the confirmed route into its reference file from the table above and follow its steps.
+Then use `AskUserQuestion` to have the user set the final route. Offer the recommended route first, marked "(Recommended)", followed by the modes it does not name; the auto-appended "Other" lets the user describe a different path.
+
+Carry a confirmed mode into its reference file from the table above and follow its steps.
 
 ## Rules
 

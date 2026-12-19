@@ -35,6 +35,8 @@ Before spawning any sub-agent, read the sub-agent settings: run `.daily-dev/bin/
 
 Step 3's record is the user's work in progress and stays as it was taken; do not take it again between waves. When a unit in any parallel set will edit a file in that record, ask Step 3's question now, before the first wave, covering every such file, because no worker can ask it.
 
+Likewise, when an Open Questions entry marked **For the user:** that is still open bears on a unit in any parallel set, put it to the user with `request_user_input` now, before the first wave, because no worker can ask it. When `request_user_input` is unavailable, that unit leaves its parallel set and runs serially, where Step 3 holds the step that depends on the entry.
+
 Run the layers in order. A wave is the parallel set of one layer, at most five workers, and fewer when other sub-agents of this session are still open, since Codex runs at most `agents.max_threads` (default 6) at once; a larger set runs as several waves. Units of the layer outside its set run serially in this session after its waves are integrated, and the next layer starts only after that.
 
 ## 5. Pick Each Wave's Workspace
@@ -59,7 +61,7 @@ Just before dispatching every wave, isolated ones too, take the baseline section
 Spawn one Codex sub-agent per unit with `spawn_agent`, all in one batch, with the sub-agent settings. Each prompt passes:
 
 - An instruction to read and follow `<skill-dir>/references/wave-worker.md`, given as an absolute path, with `<skill-dir>` the folder this skill was loaded from.
-- The plan path and the unit's step text verbatim, with the Key Decisions, Verification items, and Considered and Not Built entries that bear on it, and the Context Files it needs. Never "read the whole plan" as the brief.
+- The plan path and the unit's step text verbatim, with the Key Decisions, Verification items, Considered and Not Built entries, and Open Questions that bear on it, and the Context Files it needs. Never "read the whole plan" as the brief.
 - The files it owns, the hidden write surfaces it owns, and the files other units own, which it must leave alone.
 - Its workspace: isolated with the base commit, or shared with the repository root.
 - The user's limits from this run that bear on the unit, in the user's words, including limits the plan does not record.

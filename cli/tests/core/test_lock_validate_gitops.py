@@ -90,6 +90,31 @@ def test_gitops_against_a_local_remote(home, tmp_path):
     assert gitops.main_checkout(clone) == clone
 
 
+def test_main_checkout_maps_a_linked_worktree_to_the_main_one(tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    git(repo, "worktree", "add", "-q", "-b", "side", str(tmp_path / "side"))
+    side = gitops.toplevel(tmp_path / "side")
+    assert gitops.main_checkout(side) == repo
+    assert gitops.main_checkout(repo) == repo
+
+
+@pytest.mark.parametrize("bare_name", ["repo.git", "box/.git"])
+def test_a_bare_repository_maps_every_worktree_to_itself(tmp_path, bare_name):
+    source = make_repo(tmp_path / "source")
+    git(source, "branch", "side")
+    git(source, "branch", "first")
+    bare = tmp_path / bare_name
+    bare.parent.mkdir(parents=True, exist_ok=True)
+    git(tmp_path, "clone", "-q", "--bare", str(source), str(bare))
+    git(bare, "worktree", "add", "-q", str(bare.parent / "a"), "main")
+    git(bare, "worktree", "add", "-q", str(bare.parent / "b"), "side")
+    # Added last but sorting first by name: no worktree's root may move.
+    git(bare, "worktree", "add", "-q", str(bare.parent / "0first"), "first")
+    for name in ("a", "b", "0first"):
+        root = gitops.toplevel(bare.parent / name)
+        assert gitops.main_checkout(root) == root
+
+
 def test_the_lock_never_follows_a_symlink(home, tmp_path):
     victim = tmp_path / "victim"
     victim.write_text("keep", encoding="utf-8")

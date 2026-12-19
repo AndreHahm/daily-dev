@@ -23,7 +23,7 @@ Present a summary of accepted findings (Apply verdict): count by complexity (mec
 - **Plan** — Run `/dd-planning` with the findings as the task
 - **Direct** — Load `/dd-code-style`, run `/dd-apply-findings`, then run `/dd-finalize` unless settings turn that off
 
-Suggest Plan when findings include complex or architectural changes. Suggest Direct when all findings are mechanical fixes.
+Suggest Plan when findings include complex or architectural changes, or when they are further symptoms of a design that earlier fixes on this branch already patched, since another direct fix would keep the wrong approach; when settings chose Direct, or the request already narrowed the fix (for example, the user chose the smallest fix), that choice wins: take Direct and name the pattern in one line. Suggest Direct when all findings are mechanical fixes.
 
 ## Step 2: Run the Chosen Path
 

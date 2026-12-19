@@ -52,7 +52,8 @@ Interview the user until two things are clear: who this is for, specifically, an
 
 Interview guidelines:
 
-- Use `request_user_input` to ask one question at a time, with a concrete answer you recommend placed first and labeled "(Recommended)".
+- Except for evidence questions (below), offer a concrete answer you recommend, placed first and labeled "(Recommended)". Ask one question at a time with `request_user_input`.
+- Ask evidence questions open-ended, with no recommended answer: a question about the user's own experience, such as what has been tried, who uses this, or what people do today, has an answer only the user holds, and a suggested answer invites them to accept a guess (they answer through "Other").
 - Skip anything the user already answered. Keep the interview short: a handful of questions, not a questionnaire.
 - When running inside a codebase, explore it for existing architecture, patterns, constraints, and prior art instead of asking questions the code can answer.
 

@@ -29,7 +29,7 @@ Durable files this skill reads or writes live in the artifact root. Read it firs
 6. **Legacy fallback** — `.daily-dev/plan.md` if `<artifacts>/plans/` does not exist
 7. **Nothing found** — stop and state that no artifact was found to review
 
-Then find the plan's source spec: the spec the plan names, such as the `spec` field in its frontmatter (a plan expanded from a shell records its spec there), or else `<artifacts>/specs/<plan slug>.md` when it exists. That fallback applies only when the plan slug and the spec slug match exactly, as they do for a plan drafted from a spec; a plan slug with a shell suffix finds its spec only through the `spec` field. Note its path for Step 2; with none, the plan has no source spec.
+Then find the plan's source spec: the spec the plan names, such as the `spec` field in its frontmatter (a plan expanded from a shell records its spec there) or a `Drafted from <spec path>.` line opening its Context (a plan drafted from a spec records it there), or else `<artifacts>/specs/<plan slug>.md` when it exists. That fallback applies only when the plan slug and the spec slug match exactly, as they do for a plan drafted from a spec; a plan slug with a shell suffix finds its spec only through the `spec` field. Note its path for Step 2; with none, the plan has no source spec.
 
 #### Shells
 
@@ -68,8 +68,8 @@ Skip peer review when the caller asked (e.g., "without peer review", "no peer", 
 
 Run the review branches independently. Launch them with `spawn_agent` / `wait_agent` with the sub-agent settings. That is two branches when peer review is active (one internal + one peer), or one branch when peer review is skipped.
 
-- **Internal branch:** Read the artifact text, the reference file content, for a plan the source spec path from Step 1 or that it has none, project context (`AGENTS.md` and relevant codebase files), then apply criteria and return findings in the output format below.
-- **Peer review branch (unless skipping):** Run the `$dd-peer-review` skill with a request describing: (a) the artifact under review, and for a plan the source spec path from Step 1 or that it has none; (b) the criteria live in `<skill-dir>/references/<type>-review.md` (the absolute path, with `<skill-dir>` the folder this skill was loaded from) for the resolved type from Step 1 — the peer reviewer should read that file directly and use its priority scale; (c) the Overall Verdict should use the `Readiness: <ready | needs revision>` label. The branch prompt must also state explicitly that the sub-agent's final message must contain the verbatim findings text `$dd-peer-review` produced.
+- **Internal branch:** Read the artifact text, the reference file content, for a plan the source spec path from Step 1 or that it has none, the user's request for the work, quoted, when the conversation holds it, project context (`AGENTS.md` and relevant codebase files), then apply criteria and return findings in the output format below.
+- **Peer review branch (unless skipping):** Run the `$dd-peer-review` skill with a request describing: (a) the artifact under review, for a plan the source spec path from Step 1 or that it has none, and the user's request for the work, quoted, when the conversation holds it; (b) the criteria live in `<skill-dir>/references/<type>-review.md` (the absolute path, with `<skill-dir>` the folder this skill was loaded from) for the resolved type from Step 1 — the peer reviewer should read that file directly and use its priority scale; (c) the Overall Verdict should use the `Readiness: <ready | needs revision>` label. The branch prompt must also state explicitly that the sub-agent's final message must contain the verbatim findings text `$dd-peer-review` produced.
 
 Aggregate findings with attribution (reviewer: "internal" or "peer"). Present them in the output format below.
 

@@ -13,7 +13,7 @@ Optional: the invocation input (the text after the skill name, from the user or 
 
 Gather the symptom and establish what is actually happening:
 
-1. **Collect evidence** — error message, stack trace, test output, log entries, or user description of unexpected behavior
+1. **Collect evidence** — error message, stack trace, test output, log entries, or user description of unexpected behavior. When the input names an issue (a number, key, or link), fetch it with its full comment thread first, such as `gh issue view <N> --json title,body,comments` for GitHub (plain `--comments` prints only the comments when piped; gh 2.106.1, checked 2026-12-19), or the tracker's own CLI or tool: the comments often hold the reproduction, the affected versions, and what others already ruled out. When the user signals repeated failure ("still broken", "tried everything", "keeps coming back"), ask what was already tried and what each attempt showed before forming hypotheses, so the investigation does not retest them; when the user cannot be asked, take it from the conversation and mark it as reported, not verified.
 2. **Classify the problem type**:
 
 | Signal | Type |
@@ -96,7 +96,7 @@ After all investigators complete, merge results. Claude findings that overlap wi
 
 ## Step 4: Test
 
-Verify each hypothesis with minimal, targeted actions:
+Verify each hypothesis with minimal, targeted actions. Before each experiment, write down which result would confirm and which would rule out each hypothesis it bears on; a result interpreted only after it arrives can be made to fit whichever hypothesis you already favor.
 
 | Action Type | Tool |
 |-------------|------|

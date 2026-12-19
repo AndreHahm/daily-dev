@@ -46,12 +46,16 @@ Then use `AskUserQuestion` to ask 1-4 focused opening questions targeting the bi
 - What does the MVP look like versus the full vision?
 - Are there hard deadlines, budget limits, or team size constraints?
 
+Ask the evidence questions among these, such as who has the problem or what they do today, open-ended, as the Discussion Guidelines in Step 3 describe.
+
 ## Step 2: Consult Task-Specific Skills and Docs
 
 Ground architecture and tech-stack choices in current reality before the deep-dive discussion.
 
 1. **Scan for matching skills.** Compare the vision and opening-question answers against available skill trigger descriptions. For each unambiguous match, run the skill via the Skill tool. This loads decision-level guidance (idiomatic patterns, known pitfalls, version constraints) before architectural choices are made. If unsure, do not load.
 2. **Look up library or framework docs.** For any library, framework, or platform the user mentioned or the project clearly needs, query documentation MCP tools (or WebSearch as a fallback) when the decision hinges on current capabilities, supported versions, or known constraints.
+3. **Use what the user named.** A CLI, MCP server, URL, file, or artifact the user named is a required input, not a hint: use it, not a source that is easier to reach. When one fails or cannot be reached, say which and why, and do not put anything in its place without telling the user.
+4. **Run requested research.** When the user asks for prior art, competitors, or best practices, run that research instead of answering from memory. Without web tools, say so and record what the spec relies on as a stated assumption, in the Overview or in the Design element it bears on. Put each finding in the spec where it changed a decision, in the requirement or Design element it shaped.
 
 Keep findings at the decision level: what tools can do, which approaches are idiomatic, which versions to target. Do not embed specific API signatures or code snippets into the spec. Those belong in implementation-time skill loads.
 
@@ -92,7 +96,8 @@ Interview the user relentlessly about every aspect of the project until you reac
 - When a simpler approach looks viable for a requirement, ask **Simpler?**: check whether it meets the same need, and prefer it when it does (KISS)
 - When challenging an answer, aim for the user's own precise statement of the point: quote their words back rather than paraphrasing, ask the sharper question without labeling their answer, and offer no recommended answer, since the reply should be theirs (they answer through "Other"). Repo evidence shows what exists, not what the user wants or means, so use it to sharpen a challenge ("the README says X; you said Y"), never to answer it for them. The challenge is done when the user states the point in one sentence; after two rounds without that, keep their answer as given and name your remaining concern as a call-out in the Scope Check
 - Offer concrete suggestions and trade-off analysis — be a collaborator, not an interviewer
-- For each question, recommend an answer with reasoning
+- Except for evidence questions (below), recommend an answer to each question with reasoning. Recommend something the user did not ask for (a requirement, guard, retry, fallback, option, or abstraction) only when an existing contract requires it, when leaving it out causes harm that would go unnoticed until it is costly to undo (lost or corrupted data, a silently wrong result), or when adding it later is expensive (stored data, a public interface, money, security). When unsure whether leaving one out lets such harm through, recommend it. Name any other addition you considered as a call-out in the Scope Check instead. This limit never trims requested scope: an addition, or a narrow reading of the request, that would delay, gate, cap, or skip part of what was asked is not recommended in its place, so the user decides that trade-off instead of finding the cut later
+- Ask evidence questions open-ended, with no recommended answer: a question about the user's own experience, such as what has been tried, who uses this, or what people do today, has an answer only the user holds, and a suggested answer invites them to accept a guess (they answer through "Other")
 - Walk down each branch of the design tree, resolving dependencies between decisions one-by-one
 - When all categories have sufficient depth or the user signals readiness, run the Scope Check
 
@@ -102,7 +107,7 @@ Before writing anything, play the scope back in your own words, as what you unde
 
 - **The problem**: one or two sentences on who has it, what it costs them now, and what is true once it is solved. When the user never said why, give the reason you inferred so they can correct it.
 - **What we're building**: one to three sentences on the shape that emerged.
-- **Call-outs**: one-sentence bullets for what the user has not yet seen stated: bets you made without asking, deferrals the user did not make explicitly, and consequences of combining their answers that they are unlikely to have tracked.
+- **Call-outs**: one-sentence bullets for what the user has not yet seen stated: bets you made without asking, additions you considered and did not recommend, deferrals the user did not make explicitly, and consequences of combining their answers that they are unlikely to have tracked.
 
 Include only what would change the spec if it were wrong. Leave out file paths, names, and mechanical choices with no real alternative, and omit an empty section. Before playing the scope back, resolve a question the user can answer now and that cannot be defaulted. Name a question that needs input not yet available as headed for Open Questions.
 

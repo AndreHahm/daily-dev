@@ -45,7 +45,7 @@ ERROR_LIMIT = 500
 STATES = {"accepted", "rejected", "routed", "routed-skipped", "approved-not-applied"}
 REQUIRED = {"target", "kind", "state", "sessions"}
 ALLOWED = REQUIRED | {"signal", "reason", "title", "fix"}
-FIXES = {"remove", "correct", "check", "pointer", "instruction", "tool"}
+FIXES = {"remove", "consolidate", "correct", "check", "pointer", "instruction", "tool"}
 HARNESSES = ("claude", "codex")
 STORES = {"claude": Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude").expanduser() / "projects",
           "codex": Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").expanduser() / "sessions"}

@@ -46,6 +46,8 @@ Output shape:
 
 Filter review threads to unresolved only. Filter reviews to those with a non-empty body, excluding `PENDING` state (unsubmitted drafts). Filter issue comments to those with a non-empty body.
 
+Findings passed in with the request that are not comments, such as a review bot's findings taken from a check's output, join the reviews as review bodies, with the check's name as author and its completion time as `submittedAt`. Like a review body, a check has nothing to reply to, so their outcome lands in the Step 12 summary.
+
 ## Step 2: Triage Review Bodies and Issue Comments
 
 Review bodies and PR conversation comments (issue comments) often pack multiple distinct concerns into one comment. Split each non-empty, non-PENDING review body and each non-empty issue comment into atomic observations, one per paragraph or bullet, so each can be evaluated on its own merits.
@@ -110,7 +112,13 @@ Then use `request_user_input` to ask how to handle them. Per item, the options a
 
 If there are no accepted findings to implement, skip to Step 9.
 
+Count the earlier fix rounds first, from the round record `.daily-dev/pr/rounds/<host>/<owner>/<repo>/<N>.json` (`<host>` is the PR URL's host, such as `github.com`; a missing file means no earlier rounds). Each entry is one fix run on this PR, by this skill or by `$dd-watch-pr`. The record is a file because it outlives this invocation and a context compaction, and it holds one entry per run however many commits the run made, including fixes that got no reply. A theme an earlier entry fixed coming back, a review bot (in `from`) raising fresh nits after every push, or fixes that each expose another symptom of the same design are a loop; findings on new ground are progress. On a loop, or once the record holds two rounds, another round only feeds the loop, so the approach is the user's call: output the rounds and what keeps coming back, then use `request_user_input` with **Stop fixing** (Recommended), which reports the accepted findings as pending in Step 12 together with the approach question and skips to Step 9, and **Smallest fix**, which fixes only the findings that are defects and skips the rest with the loop as the reason. When no answer is possible, take **Stop fixing**.
+
+Right before running the skill, run `gh pr view <N> -R <owner>/<repo> --json state --jq .state`, because a fix pushed after the PR was merged or closed lands on a branch nobody reviews. On `MERGED` or `CLOSED`, do not run it: say so, report the accepted findings as pending, drop Steps 8 to 11 from the plan with `update_plan`, and go to Step 12.
+
 Run the `$dd-resolve-findings` skill on the accepted findings from Step 5, including any items reclassified in Step 6. Steps 10 and 11 reference the commit SHA of each fix, so confirm the fix commits are pushed before replying. Findings not fixed by a commit in this session (for example, deferred to a plan) get no fix reply; report them as pending in Step 12.
+
+When the run committed fixes, append one entry to the round record, creating the file and its folders when missing: `{"rounds": [{"at": "<utc>", "skill": "dd-resolve-pr-comments", "sources": ["review"], "from": ["<reviewer or check>"], "themes": ["<what was fixed, in a few words>"]}]}`, with `sources` holding `review` for threads, review bodies, and comments, and `check-output` for findings taken from a check's output.
 
 ## Step 8: Verify Fixes
 
@@ -131,6 +139,8 @@ Issue-comment questions are composed during Step 11's assembly and posted by `$d
 If there are no inline-thread questions, skip the skill invocation.
 
 ## Step 10: Run `$dd-reply-to-pr-threads` Skill
+
+When Step 7 pushed fixes, check the PR's state again before any reply here or in Step 11, with the same `gh pr view` call as Step 7: the push happens inside `$dd-resolve-findings`, so the check before it guards only the start of the fix. On `MERGED` or `CLOSED`, post no replies, say that the PR was merged or closed while the fixes were made, drop Step 11 from the plan with `update_plan`, and go to Step 12.
 
 Assemble the processed-thread list from inline-thread items only:
 

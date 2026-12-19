@@ -14,6 +14,7 @@ Review and improve skills for maximum effectiveness and reliability.
 
 - Frontmatter format (YAML between `---`)
 - Required fields: `name`, `description`
+- Values containing `: ` or ` #` are quoted (an unquoted ` #` starts a YAML comment and cuts the value)
 - Body content exists and is substantial
 
 ### 3. Evaluate Description (Most Critical)
@@ -75,6 +76,12 @@ Anti-patterns to watch for:
 - **Proxies for a condition**: a placement absolute ("never in the opening") or a keyword the judged text uses about itself ("critical") deciding what the underlying condition should decide. See "Let the Condition Decide" in `best-practices.md`.
 - **Turn-ending wording in a loaded skill**: a result labeled as a return, an "output nothing else" rule, a missing optional tool treated as fatal, or a sub-agent brief that a step also tells the agent to follow inline. See "Remove Wording That Ends the Turn Inside a Loaded Skill" in `best-practices.md`, including the stops it says to keep.
 - **Routes that cannot close on evidence**: a gate that accepts proof the run itself wrote, a route reachable without a user that ends on a blocking question, or a success report that rests on the absence of an error. See "Close Every Route on Evidence" in `best-practices.md`.
+- **Scope or flag apart from its action**: a scope word ("for each", "exactly N", "only files under") stated in another sentence than the action it governs, or a variable in command prose without its flag. See "State Conditions Explicitly" and "Provide Utility Scripts" in `best-practices.md`.
+- **Interface drift**: a change to a skill's inputs or outputs without the matching change in the skills on the other side of the changed input or output, and without a parity test pinning both sides. See "Cross-Skill Dependencies" in `best-practices.md`.
+- **Exact checks left to prose**: a step that asks the agent to validate data byte for byte instead of feeding it to a bundled script. See "Provide Utility Scripts" in `best-practices.md`.
+- **Stale read accepted**: a required read that an earlier read in the session is allowed to satisfy, instead of a read at the step that needs the file. See "Separation of Concerns Between Layers" in `best-practices.md`.
+- **Hidden exit status**: `cmd | tail` or another pipe whose status decides the next step, without `set -o pipefail` or a `${PIPESTATUS[0]}` check. See "Make Shell Failures Stop Dependent Commands" in `best-practices.md`.
+- **Debris from a cut or move**: in a modified skill, a reference to removed text, a numbering hole, an instruction whose precondition was deleted, an orphaned reference file, contradicting sentences, a stale description, or a removed mandate with nothing named to decide in its place. See "Reread What a Cut or Move Touched" in `best-practices.md`.
 - **Input gathered after its command**: a step that collects input for a command block placed after that block. See "Put Input Steps Before the Command That Uses Them" in `best-practices.md`.
 - **Unpinned git targets and state**: a `gh` or `git` call that does not receive the target resolved earlier, a literal remote or default-branch name in a step whose result depends on which one is meant (state it as a condition, such as the PR's base or the branch's upstream), an unquoted placeholder from branch, PR, or remote metadata, a metadata ref passed to `git` without `--end-of-options` (and `git rev-parse` without `--verify`), a metadata value passed to `gh` positionally without validation, or a step that commits, stashes, or switches branches without restoring exactly the user state it saved. See "Treat Git Steps as State Transitions" in `best-practices.md`.
 - **Widened approval**: a skill that treats its invocation as approval beyond a bounded, stated set of actions, widens what a calling skill granted, or reports success after a needed step was refused. See "Bound the Approval That Invoking a Skill Grants" in `best-practices.md`.

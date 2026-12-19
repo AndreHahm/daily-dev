@@ -41,6 +41,8 @@ Then record, from the request:
 
 State the subject, the focus, and which of these apply in one or two lines.
 
+Then look for an earlier run on the same subject, so this one extends it instead of writing a near-duplicate: in a repository, list the `*-ideation.md` files in `<artifacts>/ideas/` whose **Date** is within the last 30 days, and keep any whose subject or focus overlaps this one (for Surprise me, one recent open-ended file). When one overlaps, use `AskUserQuestion` to ask **Extend the existing ideas file?** with **Extend `<path>`** (Recommended), **Start a new file**, and **Cancel**; if you are a subagent, start a new file and name the overlapping one in its Notes. To extend, read the file, summarize what it already explored in one or two lines, pass its ranked and rejected ideas to the generators in Step 4 as already covered, and in Step 6 update that file in place: keep its earlier survivors and rejections, add the new ones, rank the survivors again together, add to its counts, and set its **Date** to today, so the 30-day window counts from the latest run. On Cancel, mark the remaining tasks deleted with `TaskUpdate`, then use the TaskList tool and proceed to any remaining task.
+
 ## Step 2: Ground the Topic
 
 Before launching any subagent, read the subagent settings: run `.daily-dev/bin/dd-config get subagents.claude.model subagents.claude.effort` from the repository root, using `subagents.claude.model` (default `opus`) and `subagents.claude.effort` (default unset). Every Agent call in this skill passes that model as `model`, or omits `model` when the value is `inherit`, and passes the effort as `effort` when one is set. Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the defaults; if it exits 1, use the defaults and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. If the host rejects the configured model, retry that call once without `model` and say so.
@@ -81,7 +83,7 @@ Create a temporary directory with `mktemp -d "${TMPDIR:-/tmp}/daily-dev-ideate.X
 Use the Agent tool to launch all 6 generators in a single assistant message so they run concurrently, one per frame (no `subagent_type`, the subagent `model` and `effort` from the settings, do not set `run_in_background`). The frames are Pain and friction; Inversion, removal, or automation; Assumption-breaking and reframing; Leverage and compounding; Cross-domain analogy; and Constraint-flipping. Each prompt instructs the generator to read the absolute path of [references/idea-generator.md](references/idea-generator.md) in this skill's directory first, and passes the same blocks in the same order:
 
 - **Grounding:** the grounding summary and the repository root
-- **Constraints:** the user's request, the focus, and the user-named directives
+- **Constraints:** the user's request, the focus, the user-named directives, and, when extending an earlier file, the ideas it already covers
 - **Axes:** the axis list, or that the topic was not split
 - **Task:** this generator's frame by name, the aim (6-8 ideas; 3-4 under tactical scope; or its share of a requested total), and whether the discussion floor applies. In Surprise me, add: "No subject was named. Through your frame, pick the subject in the grounding you find most promising and say why in the basis; different frames picking different subjects is the point."
 
@@ -116,7 +118,7 @@ Generate no replacement ideas in this step.
 
 Pick a slug from the subject (`open` for Surprise me): lowercase, non-alphanumeric characters replaced with hyphens, consecutive hyphens collapsed, leading and trailing hyphens trimmed, truncated to 40 characters at a word boundary. The user may pass an explicit slug; honor it. The path is `<artifacts>/ideas/<slug>-ideation.md`; create `<artifacts>/ideas/` if it does not exist. Outside a repository, write the file to the temporary directory instead and say that it is temporary.
 
-If the file already exists, use `AskUserQuestion` to choose between **Append a numeric suffix** (Recommended; `-2`, `-3`, ... picking the first free one), **Overwrite**, or **Pick a different slug**. If you are a subagent, append the suffix without asking.
+When extending an earlier file (Step 1), write to that file and skip the rest of this paragraph. If the file already exists, use `AskUserQuestion` to choose between **Append a numeric suffix** (Recommended; `-2`, `-3`, ... picking the first free one), **Overwrite**, or **Pick a different slug**. If you are a subagent, append the suffix without asking.
 
 Write the file using this template:
 
