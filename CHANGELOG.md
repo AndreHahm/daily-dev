@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.6](https://github.com/AndreHahm/daily-dev/compare/v0.2.5...v0.2.6) (2026-12-19)
+
+
+### Bug Fixes
+
+* close PR-watch, review, and retro bugs and guard untrusted code, secrets, and live tests ([#120](https://github.com/AndreHahm/daily-dev/issues/120)) ([836f919](https://github.com/AndreHahm/daily-dev/commit/836f919cab80f33078b72d6845c0821f9bc4f20f))
+
 ## [0.2.5](https://github.com/AndreHahm/daily-dev/compare/v0.2.4...v0.2.5) (2026-12-19)
 
 
