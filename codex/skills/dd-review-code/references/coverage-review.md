@@ -12,6 +12,7 @@
 - **Missing edge cases** — tests exist but miss critical paths (error handling, boundary conditions, empty inputs, concurrent access)
 - **Risk-level mismatch** — high-risk code (auth, data handling, financial logic) with only basic happy-path tests
 - **Convention gaps** — tests not following the project's established testing patterns
+- **Tests that cannot fail** — a test whose expected value is computed by the code under test, whose asserted result a mock or fixture supplies, or that checks text or a call is present instead of the resulting behavior; it passes with the behavior broken, so the code counts as untested
 
 ## Determination Criteria
 

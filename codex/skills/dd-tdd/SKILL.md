@@ -73,6 +73,7 @@ Check each cycle against:
 [ ] Test describes behavior, not implementation
 [ ] Test uses the public interface only
 [ ] Test would survive an internal refactor
+[ ] Expected value comes from neither the code under test nor a mock
 [ ] Code is minimal for this test
 ```
 

@@ -73,6 +73,7 @@ Anti-patterns to watch for:
 - **Narrator prose**: meta-framing that explains the file to its own reader ("This SKILL.md is the router..."), cross-skill commentary ("This is the sibling of /other-skill"), marketing copy ("X is the structured alternative to Y"), architecture commentary that restates what the instructions already convey, historical rationale, and tautological boundary statements ("X is Y's job; this skill only does Z")
 - **One decision in several places**: the same rule restated at several steps or files. Name one owner and point to it from the others.
 - **Proxies for a condition**: a placement absolute ("never in the opening") or a keyword the judged text uses about itself ("critical") deciding what the underlying condition should decide. See "Let the Condition Decide" in `best-practices.md`.
+- **Turn-ending wording in a loaded skill**: a result labeled as a return, an "output nothing else" rule, a missing optional tool treated as fatal, or a sub-agent brief that a step also tells the agent to follow inline. See "Remove Wording That Ends the Turn Inside a Loaded Skill" in `best-practices.md`, including the stops it says to keep.
 - **"Step 0" as mode detection**: a numbered step that only inspects caller input or picks a mode. Should be folded into the opening prose, not given a step heading
 
 ## Quality Standards

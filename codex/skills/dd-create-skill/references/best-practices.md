@@ -653,6 +653,18 @@ Blocker gates (covered in "Using request_user_input") handle a different case: w
 - ✗ **Avoid**: "Halt and tell the user 'no shells produced — run `$dd-draft-plan` instead.'"
 - ✓ **Good**: "Present this message: '<factual summary>'. Then update or check the active plan and proceed to any remaining step."
 
+### Remove Wording That Ends the Turn Inside a Loaded Skill
+
+A skill loaded into the same conversation runs as the same agent in the same turn, so no second party waits on the other side of it. Wording that hands a result to someone has one available meaning there: end the turn. "Caller" phrasing and early-exit halts (above) are two forms. Search a skill and its reference files for the others:
+
+- **A result labeled as a return.** "Return the following:", "Return:", "your return value". Change only the verb: "Write the following to `<path>`:" or "Report the following, then continue to Step N", and leave the field list as it is.
+- **An output rule that forbids the next step.** "Output nothing else", "respond with only", "no other text". A rule against anything after the payload also forbids the next tool call. Write the payload to a file at a stated path instead, and say that the file is the parse target.
+- **A missing optional tool treated as fatal.** "If X is unavailable, stop." Record the step as skipped with the reason and what it would have covered, and continue. Keep the stop only when every later step needs the missing tool.
+- **A step that ends on a terminal word.** A step whose last sentence is "done", "report", or "await" and says nothing about what follows. End each step that has a successor by naming it.
+- **A sub-agent prompt that is also followed inline.** A reference file written as a sub-agent brief ("return the items", "report and stop") is correct while a sub-agent reads it, and becomes a turn boundary when a step tells the agent to follow it itself. For each such file, check every skill that uses it: when any of them follows it inline, word the file so it reads correctly both ways, or always hand it to a sub-agent.
+
+Do not remove stops wholesale. Keep a stop when the user is the one deciding, when nothing is left to do, when the roles really sit in different sessions (a sub-agent's brief returning to the session that spawned it), when the site already states an unattended default, or when the word bounds an activity rather than the turn ("stop searching after three candidates"). When removing a dispatch or hand-off, keep the requirement that the phase runs: "Do Step N in this session; do not skip it."
+
 ### Treat Git Steps as State Transitions
 
 A skill that branches, commits, pushes, or opens a PR observes git state again after every transition instead of carrying an earlier observation forward. Read expected non-zero exits as states, not errors: `gh pr view` exits 1 when the branch simply has no PR, so detect a PR with a query whose empty result means none, such as `gh pr list --head <branch> --state open --json number`, and treat any non-zero exit as unknown, never as none. Name the states a step can meet (detached HEAD, a branch without an upstream, an upstream without a PR, an open PR, the default branch with unpushed commits) and handle each. When changing one transition, walk its neighboring states again.
@@ -777,6 +789,10 @@ When a step body uses an action verb that is also the name of an existing skill,
 - ✓ **Good**: "If a check fails, run the `$<verb>` skill."
 
 This complements the explicit numbered-step rule above by covering verb collisions inside step bodies.
+
+### Keep a Callee's Side Note Out of Its Main Output
+
+A skill that runs in the same conversation and returns text plus a note on what it changed ("the rewritten text and one line on what changed") leaves that note where the next output is composed, so it tends to land in a PR body, a commit message, or a message to the user. When a skill produces such a note, have it produce the note only when asked, and name where the note may not go: outside the main output and outside any file the next step writes.
 
 ### Bundle Parallel Fan-Out Inside One Skill, Not Across Siblings
 
