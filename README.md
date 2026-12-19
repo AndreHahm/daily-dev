@@ -144,6 +144,8 @@ You then drive implementation one shell at a time. [`/dd-pick-next-shell`](claud
 
 [`/dd-self-improve`](claude/skills/dd-self-improve/SKILL.md) is a core skill that makes each session teach the next. Run it anytime before ending your session (it's also part of [`/dd-finalize`](claude/skills/dd-finalize/SKILL.md) Phase 4). It scans the conversation for corrections, repeated guidance, failure modes, and preferences, then routes each lesson to the right place: project `CLAUDE.md`/`AGENTS.md`, auto memory, or existing/new skills. Over time, Daily-Dev gets better at your specific project.
 
+Notes go stale as the code moves on. [`/dd-refresh-knowledge`](claude/skills/dd-refresh-knowledge/SKILL.md) audits those layers against the current tree: it checks cited paths, line numbers, commits, and links, resolves notes that contradict each other, and gives each note one outcome (Keep, Update, Consolidate, Replace, or Delete). It trims or deletes a note only when another named artifact, such as a test or an instruction file, already states the same reasoning, and it applies nothing until you approve the plan.
+
 [`/dd-note-improvement`](claude/skills/dd-note-improvement/SKILL.md) captures improvement opportunities that come up during work but are out of scope: code review findings you chose to skip, refactoring ideas, missing tests. These get tracked in `.daily-dev/improvements.md` so they don't get lost. Since `.daily-dev/` is gitignored, it doesn't clutter the repo. Each entry is tagged with a type — `direct`, `investigate`, or `plan` — so it can be routed correctly later. When you're ready to act on them, [`/dd-implement-improvements`](claude/skills/dd-implement-improvements/SKILL.md) validates each entry against the current codebase, filters stale items, and runs one lane per session: direct entries go through [`/dd-implement`](claude/skills/dd-implement/SKILL.md) for a clear-scope fix, investigate entries run [`/dd-investigate`](claude/skills/dd-investigate/SKILL.md) (the lane instructs it to always run [`/dd-consult-codex`](claude/skills/dd-consult-codex/SKILL.md)) and then [`/dd-implement`](claude/skills/dd-implement/SKILL.md), and plan entries go through [`/dd-planning`](claude/skills/dd-planning/SKILL.md).
 
 ## Out-of-Loop Pipelines
@@ -300,6 +302,9 @@ remove the AI tells from this draft, /dd-plain-prose  ← edits only the sentenc
 
 # Extracting session learnings
 /dd-self-improve
+
+# Checking that CLAUDE.md, memory, and project skills still match the code
+/dd-refresh-knowledge
 
 # Saving session state before compacting, and resuming later
 /dd-create-handoff

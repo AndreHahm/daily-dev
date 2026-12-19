@@ -3,15 +3,15 @@
   "//": "Every Daily-Dev setting with its default. Copy the keys you want to change into .daily-dev.json (team, tracked) or .daily-dev/config.local.json (yours, gitignored), or use the dd-config skill's set. A default of null means unset: the skill keeps its own behavior.",
   "subagents": {
     "claude": {
-      "//model": "Model for the generic subagents Claude-edition skills launch: one of the Agent tool's model aliases, or inherit for the session's own model. (The Agent tool's model parameter takes only these aliases in Claude Code 2.1.325, checked 2026-12-15.) Values: opus, sonnet, haiku, fable, inherit. Read by: dd-assess-adoption, dd-audit, dd-create-project-skills, dd-create-skill, dd-evaluate-findings, dd-find-dead-code, dd-idea-refinement, dd-interpret-feedback, dd-investigate, dd-map-codebase, dd-onboard, dd-polish-code, dd-retro, dd-review-code, dd-review-plan, dd-simplify-code, dd-simplify-docs, dd-suggest-features, dd-survey-patterns, dd-swot-analysis.",
+      "//model": "Model for the generic subagents Claude-edition skills launch: one of the Agent tool's model aliases, or inherit for the session's own model. (The Agent tool's model parameter takes only these aliases in Claude Code 2.1.325, checked 2026-12-15.) Values: opus, sonnet, haiku, fable, inherit. Read by: dd-assess-adoption, dd-audit, dd-create-project-skills, dd-create-skill, dd-evaluate-findings, dd-find-dead-code, dd-idea-refinement, dd-interpret-feedback, dd-investigate, dd-map-codebase, dd-onboard, dd-polish-code, dd-refresh-knowledge, dd-retro, dd-review-code, dd-review-plan, dd-simplify-code, dd-simplify-docs, dd-suggest-features, dd-survey-patterns, dd-swot-analysis.",
       "model": "opus",
-      "//effort": "Reasoning effort for those subagents. Unset keeps the harness default. Values: low, medium, high, xhigh, max. Read by: dd-assess-adoption, dd-audit, dd-create-project-skills, dd-create-skill, dd-evaluate-findings, dd-find-dead-code, dd-idea-refinement, dd-interpret-feedback, dd-investigate, dd-map-codebase, dd-onboard, dd-polish-code, dd-retro, dd-review-code, dd-review-plan, dd-simplify-code, dd-simplify-docs, dd-suggest-features, dd-survey-patterns, dd-swot-analysis.",
+      "//effort": "Reasoning effort for those subagents. Unset keeps the harness default. Values: low, medium, high, xhigh, max. Read by: dd-assess-adoption, dd-audit, dd-create-project-skills, dd-create-skill, dd-evaluate-findings, dd-find-dead-code, dd-idea-refinement, dd-interpret-feedback, dd-investigate, dd-map-codebase, dd-onboard, dd-polish-code, dd-refresh-knowledge, dd-retro, dd-review-code, dd-review-plan, dd-simplify-code, dd-simplify-docs, dd-suggest-features, dd-survey-patterns, dd-swot-analysis.",
       "effort": null
     },
     "codex": {
-      "//model": "Model for the sub-agents Codex-edition skills spawn. Unset inherits the Codex model defaults. Read by: dd-assess-adoption, dd-audit, dd-create-project-skills, dd-create-skill, dd-evaluate-findings, dd-find-dead-code, dd-idea-refinement, dd-interpret-feedback, dd-investigate, dd-map-codebase, dd-onboard, dd-polish-code, dd-retro, dd-review-code, dd-review-plan, dd-simplify-code, dd-simplify-docs, dd-suggest-features, dd-survey-patterns, dd-swot-analysis.",
+      "//model": "Model for the sub-agents Codex-edition skills spawn. Unset inherits the Codex model defaults. Read by: dd-assess-adoption, dd-audit, dd-create-project-skills, dd-create-skill, dd-evaluate-findings, dd-find-dead-code, dd-idea-refinement, dd-interpret-feedback, dd-investigate, dd-map-codebase, dd-onboard, dd-polish-code, dd-refresh-knowledge, dd-retro, dd-review-code, dd-review-plan, dd-simplify-code, dd-simplify-docs, dd-suggest-features, dd-survey-patterns, dd-swot-analysis.",
       "model": null,
-      "//effort": "Reasoning effort for those sub-agents. Each model accepts its own subset of these; unset inherits the parent's effort. (Codex's ReasoningEffort values in openai/codex codex-rs/protocol/src/openai_models.rs at ad43b59f, checked 2026-12-15.) Values: none, minimal, low, medium, high, xhigh, max, ultra. Read by: dd-assess-adoption, dd-audit, dd-create-project-skills, dd-create-skill, dd-evaluate-findings, dd-find-dead-code, dd-idea-refinement, dd-interpret-feedback, dd-investigate, dd-map-codebase, dd-onboard, dd-polish-code, dd-retro, dd-review-code, dd-review-plan, dd-simplify-code, dd-simplify-docs, dd-suggest-features, dd-survey-patterns, dd-swot-analysis.",
+      "//effort": "Reasoning effort for those sub-agents. Each model accepts its own subset of these; unset inherits the parent's effort. (Codex's ReasoningEffort values in openai/codex codex-rs/protocol/src/openai_models.rs at ad43b59f, checked 2026-12-15.) Values: none, minimal, low, medium, high, xhigh, max, ultra. Read by: dd-assess-adoption, dd-audit, dd-create-project-skills, dd-create-skill, dd-evaluate-findings, dd-find-dead-code, dd-idea-refinement, dd-interpret-feedback, dd-investigate, dd-map-codebase, dd-onboard, dd-polish-code, dd-refresh-knowledge, dd-retro, dd-review-code, dd-review-plan, dd-simplify-code, dd-simplify-docs, dd-suggest-features, dd-survey-patterns, dd-swot-analysis.",
       "effort": null
     }
   },
@@ -114,7 +114,7 @@
     "createThreatModel": "ask"
   },
   "projectSkills": {
-    "//dir": "Repository-relative folder for project skills, such as .claude/skills. Unset: skills ask or look in the usual places. Read by: dd-create-project-skills, dd-self-improve.",
+    "//dir": "Repository-relative folder for project skills, such as .claude/skills. Unset: skills ask or look in the usual places. Read by: dd-create-project-skills, dd-refresh-knowledge, dd-self-improve.",
     "dir": null
   },
   "selfImprove": {

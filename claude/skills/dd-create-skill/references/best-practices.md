@@ -202,12 +202,15 @@ description: Extract text and tables from PDF files, fill forms, merge documents
 
 Avoid vague descriptions like `Helps with documents`, `Processes data`, or `Does stuff with files`.
 
+Describe only behavior the body permits. The description stays loaded and is the most prominent text about the skill, so a description that advertises a reflex the body forbids ("reacts to routine changes" over a body that says to leave routine changes alone) primes the agent toward that reflex.
+
 ### Progressive Disclosure Patterns
 
 SKILL.md serves as an overview that points Claude to detailed materials as needed, like a table of contents in an onboarding guide.
 
 **Practical guidance:**
 - Keep SKILL.md body under 500 lines for optimal performance
+- Keep stop conditions and boundary rules above long routing blocks, tables, and examples. A harness that trims a loaded skill to fit its context, as Claude Code does after compaction, keeps the start of the skill, so a rule placed below a long block is the first to go
 - Split content into separate files when approaching this limit
 - Move content that only some runs need into a reference file loaded only on the branch that needs it, even when the body is well under the limit: the loaded body stays in context for the rest of the session and is resent with every later model call
 - Use the patterns below to organize instructions, code, and resources effectively
@@ -455,6 +458,10 @@ The positive form names the action and drops the explanatory clause that just re
 
 Use negative phrasing only when a positive imperative cannot articulate the rule unambiguously. When an explicit enumeration of prohibited items is load-bearing, prefer positive verbs ("Exclude", "Omit", "Reserve X for Y") over "Never include" or "Don't add". Redundant negative restatements — a rule paired with a tautological-boundary clause that says the same thing — are always trim targets.
 
+### Put Input Steps Before the Command That Uses Them
+
+A step that gathers input for a runnable command comes before that command's block, and the command shows a slot for the input (`<pr-number>`). The agent runs a command block when it reaches it, so a gathering step placed after the block is often skipped.
+
 ### State Conditions Explicitly
 
 If a step has a clear condition for when to execute and when to skip, state both directly. Don't soften it with "optionally" — that creates ambiguity about whether the step should actually run.
@@ -677,9 +684,17 @@ A skill loaded into the same conversation runs as the same agent in the same tur
 
 Do not remove stops wholesale. Keep a stop when the user is the one deciding, when nothing is left to do, when the roles really sit in different sessions (a subagent's brief returning to the session that spawned it), when the site already states an unattended default, or when the word bounds an activity rather than the turn ("stop searching after three candidates"). When removing a dispatch or hand-off, keep the requirement that the phase runs: "Do Step N in this session; do not skip it."
 
+### Close Every Route on Evidence
+
+Every route a skill can take, failure and nothing-to-do paths included, ends in a result, a next action, a question only the user can answer, or a stated blocker. A route that can run without a user, such as a run inside another skill's workflow or a headless run, ends without a blocking question and reports success only on positive evidence, such as a command's exit status or a file it produced; the absence of an error is not success.
+
+A gate that accepts an artifact, a file, or a recorded phrase as proof that a required step ran needs that proof to come from outside the run it gates. A run that can write its own receipt can approve itself, so anything this run wrote or edited does not open the gate.
+
 ### Treat Git Steps as State Transitions
 
 A skill that branches, commits, pushes, or opens a PR observes git state again after every transition instead of carrying an earlier observation forward. Read expected non-zero exits as states, not errors: `gh pr view` exits 1 when the branch simply has no PR, so detect a PR with a query whose empty result means none, such as `gh pr list --head <branch> --state open --json number`, and treat any non-zero exit as unknown, never as none. Name the states a step can meet (detached HEAD, a branch without an upstream, an upstream without a PR, an open PR, the default branch with unpushed commits) and handle each. When changing one transition, walk its neighboring states again.
+
+Resolve the target (host, owner and repository, PR, ref) once and pass it to every `gh` and `git` call that reads or changes it; a bare call falls back to the current checkout, which is the wrong repository for a fork or a second remote. When a step's result depends on which remote or default branch is meant, state it as a condition (for example the PR's base, or the branch's upstream) rather than a literal name such as `main` or `origin`. In a runnable template, double-quote every placeholder filled from branch, PR, or remote metadata. Pass a ref that such metadata supplies to `git` after `--end-of-options` (git 2.24 and later), so a name that starts with `-` is not read as an option (`--` would make most commands read it as a path); `git rev-parse` needs `--verify` with it, because without `--verify` it prints the `--end-of-options` line itself (git 2.56.1, checked 2026-12-19). `gh` rejects `--end-of-options` as an unknown flag (gh 2.106.1, checked 2026-12-19), so validate a metadata-supplied value before passing it to `gh` positionally, and stop on one that starts with `-`. A step that commits, stashes, or switches branches keeps the user's pre-existing changes, staged and untracked files included, out of its result, and afterwards restores exactly the state it saved.
 
 ## Common Patterns
 
@@ -814,6 +829,14 @@ The right shape is a single skill that emits N+1 Agent tool calls in one message
 
 - ✗ **Avoid**: Parent skill Step says "Run `/<review-skill>` and `/<peer-review-skill>` skills concurrently" and tries to batch two Skill calls.
 - ✓ **Good**: `/<review-skill>` internally launches both internal reviewer Agents and a peer reviewer Agent in one message; the parent just calls `/<review-skill>`.
+
+### Bound the Approval That Invoking a Skill Grants
+
+Invoking a workflow skill can count as the user's approval for a bounded set of actions its job needs, such as the checks a change requires or a push of the branch it prepares. Most read-only skills need no such grant. Where one is needed, state it once, at the skill that owns the job: the actions invocation authorizes without asking, and the actions it does not. The grant travels down a chain only as narrowed: a skill that another skill invokes may narrow what it inherited, never widen it, and a live instruction from the user narrows or revokes it at any time.
+
+Invocation does not lift a prohibition from the system, the organization, or the project's or user's instructions, and it never answers a harness permission prompt. Tell a rule that hands a decision to the user ("ask before running X") apart from one that bans the method ("never run X in this repository"), and treat the ban as a refusal. When a step the job needs is refused, stop and say which step and why instead of reporting success. A step that cannot run because a tool is missing is not a refusal: report it as skipped and continue.
+
+Harnesses can rank a skill's grant against instruction files differently. Check how each harness the skill ships to treats a project or user "ask first" rule against the grant with a run on that harness before relying on the grant, and do not strengthen or repeat the grant's wording to win on a harness that refuses it.
 
 ## Tool Usage in Skills
 
@@ -980,6 +1003,9 @@ An evaluation is worth only the failures it could have caught.
 - **Test a called skill the way it is called.** For a skill that other skills invoke, give it exactly what a calling skill passes (its inputs, its scope, and the values the caller resolves first), not a user-style request, which invites extra work. Grade what it changed outside its scope as well as the intended result, and put existing material in the files it touches, so that "leave existing content alone" can fail.
 - **Compare old and new over several runs.** A skill that makes judgment calls gives different results on the same input from run to run. Run the old and the new text, each loaded from its file in a fresh session, on the same scenario with no hint of the expected answer, several times each. Grade something the behavior produces, such as the files it would change or the command it would run, not a pick from a menu that names the behavior under test. If both versions succeed, the change caused no regression but has not been shown to help: build a case the old text fails, or say so.
 - **Do not let the strongest model decide alone.** A line that seems to do nothing on the strongest model may be what a weaker or more literal model relies on, so a clean run there does not prove the line can go, and a rewording still needs a run on each model the skill ships to. When a change fixes one failure, such as too little output, also test the opposite failure, such as too much.
+- **Measure the noise before claiming a gain.** Run two identical copies of the old text the same way first; the spread between them is the floor, and a difference smaller than it is not a result. Identical copies that differ widely point at the harness or the scoring, so fix that before going on. Write down the bar the new text must clear before running it. Alternate the two versions run by run, and swap which one goes first from pair to pair, instead of running all of one and then all of the other. Read which version a run used from what the harness recorded, not from launch order, and score following the workflow separately from finishing the task.
+- **Make the fixture agree with itself.** A skill that reads a repository or a session history treats every surface as evidence, including commit messages, commit order, whether the code does what its docs say, and whether a recorded file read matches the tree. Reach the starting state directly, not through history that tells a story, unless the history is under test. When a run fails, check the fixture first: report a fixture flaw as its own finding, fix the fixture, and rerun.
+- **Grade what ran, not what the model says ran.** Grade tool calls, subagent dispatches, and commands from the harness's own session log, not from the final message or a trailer the model writes. A fake executable placed first on `PATH` can be bypassed when the harness runs commands through a login shell whose startup resets `PATH`, so confirm from the log that the fake was called. A model's description of its own tools, or of which model served a run, is not evidence; only an executed call or a field in the response is.
 
 ### Develop Skills Iteratively with Claude
 

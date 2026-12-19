@@ -18,6 +18,8 @@ Run the `$dd-stage-commit` skill.
 
 ## Step 2: Push
 
+Before pushing, work out which checks the project's instructions require before a push or a review. Only a result valid for the exact commit being pushed counts; an earlier passing result may be reused when its inputs have not changed since. When a required check has no such result or fails, stop before the push and report what is missing or failing; the commit stays local, and the rest of this skill does not run: drop the remaining steps from the plan with `update_plan`, and end with "Then update or check the active plan and proceed to any remaining task."
+
 Push to the current branch's remote:
 
 ```bash
