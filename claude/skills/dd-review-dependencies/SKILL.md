@@ -56,6 +56,10 @@ Categorize updates:
 - **Minor** (new features, backward compatible)
 - **Patch** (bug fixes)
 
+Count a minor bump of a direct dependency still on 0.x (for example 0.3 -> 0.4) as **Major**: semantic versioning makes no compatibility promise before 1.0, so these releases break as often as major ones.
+
+Some discovery commands list only the dependencies the manifest names, not transitive ones; `npm outdated` does unless given `--all` (npm 11.21.3, checked 2026-12-19). When the report rests on such a command, say that it does not cover transitive dependencies, which can hold vulnerabilities too.
+
 ## Step 3: Report Findings
 
 If the discovery tool is not installed, suggest the installation command (see Step 2 notes column). If no tool exists for the ecosystem, fall back to manual version checking via WebSearch.

@@ -156,7 +156,7 @@ Use `update_plan` to add one plan item per approved change before executing any 
 
 1. **Improvements** — For items routed to project improvements, run `$dd-note-improvement` with the summary, location, and rationale for each.
 2. **Updates to auto memory** — Read the target, find the right section, append or update in place, following the memory system conventions from the system prompt.
-3. **Updates to AGENTS.md** — Read the target file selected in Step 4 (the root file or a nested subtree file), find the right section, append or update in place. Match the tone and format already present.
+3. **Updates to AGENTS.md** — Read the target file selected in Step 4 (the root file or a nested subtree file), find the right section, append or update in place. Match the tone and format already present. Keep the edit outside any block another tool manages (marked by lines such as `<!-- NAME_START -->` and `<!-- NAME_END -->`), since that tool rewrites the block on its next sync: put an addition after the block, and instead of making a change that belongs inside one, tell the user in your closing message that it was not applied and why.
 4. **Updates to the project glossary** — Read [references/concepts-glossary.md](references/concepts-glossary.md), then `CONCEPTS.md` when it exists, and add or change only the entries the approved lessons name, creating the file when it does not exist.
 5. **Updates to user/project skills** — Run `$dd-create-skill` to apply changes to any file inside the skill directory (SKILL.md, references, scripts, assets).
 6. **New skills** — Run `$dd-create-skill` for each new skill. Provide the trigger conditions and relevant context from the session.

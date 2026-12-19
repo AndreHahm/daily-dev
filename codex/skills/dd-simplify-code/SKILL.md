@@ -1,11 +1,11 @@
 ---
 name: dd-simplify-code
-description: "Run a multi-agent review of changed files for reuse, quality, efficiency, clarity, altitude, and test-value issues, plus a structural review of existing code against how it changes in git history, followed by verified fixes. Use when the user asks to \"simplify code\", \"review changed code\", \"check for code reuse\", \"review code quality\", \"review efficiency\", \"simplify changes\", \"clean up code\", \"refactor changes\", \"prune tests\", \"review test value\", \"remove redundant tests\", \"structural review\", \"find hidden coupling\", \"what changes together\", or \"run simplify\"."
+description: "Run a multi-agent review of changed files for reuse, quality, efficiency, clarity, altitude, and test-value issues, plus a structural review of existing code against how it changes in git history. Applies verified fixes directly on a request to simplify or fix, and reports the findings and asks first on a request to review, audit, check, or find issues. Use when the user asks to \"simplify code\", \"review changed code\", \"check for code reuse\", \"review code quality\", \"review efficiency\", \"simplify changes\", \"clean up code\", \"refactor changes\", \"prune tests\", \"review test value\", \"remove redundant tests\", \"structural review\", \"find hidden coupling\", \"what changes together\", or \"run simplify\"."
 ---
 
 # Simplify Code
 
-Review code for reuse, quality, efficiency, clarity, altitude, test-value, and structure issues, then fix them and verify the fixes.
+Review code for reuse, quality, efficiency, clarity, altitude, test-value, and structure issues, then fix them and verify the fixes. A request for findings gets the findings first, and nothing is edited without approval.
 
 ## Step 1: Determine the Scope
 
@@ -14,6 +14,8 @@ Determine what to review:
 - If a specific **diff command** was provided (e.g., `git diff --cached`), use that.
 - If a **file list or directory** was provided, review those files directly (read the full files, not a diff).
 - If **neither** was provided, determine the appropriate diff command (e.g., `git diff`, `git diff --cached`, `git diff HEAD`) based on the current git state. If there are no git changes, review the most recently modified files mentioned in the conversation.
+
+Then decide what the request asks for. A request to review, audit, check, or find issues (such as "review changed code", "structural review", or "find hidden coupling") asks for findings: Step 3 reports them and asks before applying anything. A request to simplify, clean up, refactor, prune, or fix, a bare invocation, and a request that asks for both ask for fixes: Step 3 applies them directly.
 
 The structural review (Agent 7) runs when the scope is a file list or directory, so the code is reviewed as it stands rather than as a set of changes, unless the request is only about tests; it also runs whenever the user asks for a structural review. When the user asks only for a structural review, launch only Agent 7.
 
@@ -101,7 +103,9 @@ Wait for all agents to complete and aggregate their findings, skipping false pos
 
 When Agent 7 ran, group the findings from every agent under the change that removes them before fixing anything. Work out each change as if the code had been designed for today's requirements from the start: one change often removes several findings that look unrelated, and it often looks like none of them. A special case goes under a change only when that change makes it unnecessary; one the code still needs stays a finding of its own, with the requirement it suggests. Keep a grouping only when all three of these hold after its change: pieces that change together end up together, pieces that do not are no longer tied, and dependencies point toward code that changes less. Drop a grouping that fails any of them and keep its findings separate. Write the groupings and their reasons to the scratch directory as you go, so they survive a compaction.
 
-Before editing anything, run the checks Step 4 uses and note what already fails, so Step 4 can tell new failures from old ones. Then apply each fix directly.
+When the request asks for findings, output them as text, each with its location and proposed fix, under its grouped change when Agent 7 ran. Then use `request_user_input` to ask whether to apply them, with **Apply the fixes** (Recommended) and **Report only**; a free-form answer can name the findings to apply. If you are a sub-agent, or `request_user_input` is otherwise unavailable, apply nothing. When nothing is to be applied, skip the rest of this step and Step 4: give the summary at the end of Step 4, then continue with its closing plan line.
+
+Before editing anything, run the checks Step 4 uses and note what already fails, so Step 4 can tell new failures from old ones. Then apply each fix. Before each one, re-read the code its finding cites, and skip the finding as stale when that code changed since the review read it, by the user or by an earlier fix: a fix worked out for older code can undo the newer edit. For a grouped change, run this check once for all its findings before the change starts; its own edits do not make its findings stale, while edits by an earlier, different change can.
 
 Apply a fix only when it keeps the behavior a caller or user can observe (returned values, raised errors that callers handle, persisted or sent data, the order of effects others depend on), and skip it when that cannot be established. Treat a defensive check as live unless every path to it is shown to be already validated; that it never fires in the code in scope does not count, and validation at a trust boundary is the usual case. Keep the signature and behavior of an exported interface that existed before the reviewed change, even when no caller is visible; an export the reviewed change added may change or go. A grouped change is applied whole under these rules and only inside the scope: it may move logic behind an export, but the export keeps its signature and behavior. When it cannot, do not apply it, and list it as not applicable with the reason. A grouped change that would correct a bug is reported as a possible defect, not applied as a simplification.
 
@@ -117,6 +121,6 @@ For a failure the fixes introduced, fix the cause or undo the edit responsible. 
 
 When a grouped change was applied, regenerate the evidence for the files it changed with the same script into a new file in the scratch directory, then spawn Agent 7 once more, with the same settings, on those files and that evidence, and report what it finds without starting another round.
 
-When done, briefly summarize what was fixed, what was undone and why, and which checks ran (or confirm the code was already clean). When Agent 7 ran, list each grouped change with the findings it removes beneath it, then the findings no change removes, then the changes not applied, one line each with the reason.
+When done, briefly summarize what was fixed, what was skipped as stale, what was left unapplied, what was undone and why, and which checks ran (or confirm the code was already clean). When Agent 7 ran, list each grouped change with the findings it removes beneath it, then the findings no change removes, then the changes not applied, one line each with the reason.
 
 Then update or check the active plan and proceed to any remaining task.

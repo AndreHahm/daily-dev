@@ -45,7 +45,7 @@ Use the Agent tool to launch all extraction agents below in a single assistant m
 - Name its assigned category
 - Include the stack summary and directory map from Step 1
 - Include the list of conventions already documented in `CLAUDE.md` and `.claude/rules/` so duplicates are skipped
-- Instruct the agent to read [references/pattern-extractor.md](references/pattern-extractor.md) as its role brief and return findings in the format defined at the end of that file
+- Instruct the agent to read `<skill-dir>/references/pattern-extractor.md`, given as an absolute path with `<skill-dir>` the folder this skill was loaded from, as its role brief and return findings in the format defined at the end of that file
 
 ## Step 3: Evaluate Patterns
 

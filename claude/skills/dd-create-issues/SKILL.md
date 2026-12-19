@@ -31,7 +31,7 @@ Take the findings from the first source that applies:
 2. Findings in the conversation, such as review results or an analysis the user just discussed
 3. The local working files: `<artifacts>/audit.md`, `<artifacts>/improvements.md`, and a suggested-features list in the conversation or in `<artifacts>/`. When more than one exists, use `AskUserQuestion` to ask which to file.
 
-For each finding, note its summary, evidence (file paths, symbols, observations), suggested direction, and where it came from. If no findings are available, tell the user, mark the remaining tasks deleted with `TaskUpdate`, and skip to the TaskList line at the end of Step 7.
+For each finding, note its summary, evidence (file paths, symbols, observations), suggested direction, and where it came from. Set aside any finding that describes an unfixed vulnerability: it is not filed, because an issue shows the flaw to everyone who can read the repository before a fix exists. Step 7 lists it for the user instead, with the advice to build the fix locally and describe it by the behavior it changes, not by the exploit; when the fault is in an upstream project, name that project's private reporting channel (its security policy or private vulnerability reporting). If no findings remain to file, tell the user, with any vulnerabilities set aside and their next steps, mark the remaining tasks deleted with `TaskUpdate`, and skip to the TaskList line at the end of Step 7.
 
 ## Step 2: Check for Existing Issues
 
@@ -73,12 +73,13 @@ If a finding came from an entry in `<artifacts>/improvements.md`, add the issue 
 
 ## Step 7: Report
 
-List the created issues with their URLs, the findings skipped as duplicates or resolved with their existing issues, and the drafts the user declined.
+List the created issues with their URLs, the findings skipped as duplicates or resolved with their existing issues, the drafts the user declined, and the unfixed vulnerabilities Step 1 set aside, each with its next step.
 
 Then use the TaskList tool and proceed to any remaining task.
 
 ## Rules
 
 - Never create, edit, or close an issue without the user's confirmation in Step 5.
+- Never file an unfixed vulnerability as an issue or a comment.
 - Never comment on or change existing issues; link them in the report instead.
 - Never put secrets, credentials, personal data, or local paths outside the repository into an issue.

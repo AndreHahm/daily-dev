@@ -8,15 +8,22 @@
   retro.py ledger-add --file LEDGER < record.json
 
 `sessions` prints {"total": N, "sessions": [...]}: the interactive sessions
-whose working directory is the repository or one of its worktrees, newest
-first, at most --limit of them, with "total" counting every match, and the
-harness's session store with whether it exists. A session
-written to within the last two minutes is marked "active": it is most likely
-the one running this command. `extract` writes a compact
+whose recorded working directory is the repository or one of its worktrees,
+newest first, at most --limit of them, with "total" counting every match, and
+the harness's session store (under $CLAUDE_CONFIG_DIR or $CODEX_HOME when set)
+with whether it exists, "compressed_skipped", the compressed rollouts in the
+store (any repository) that could not be checked because this Python has no
+zstd decoder, and "unreadable", the files in the store that failed to decode.
+A session written to within the last two minutes is marked "active": it is most
+likely the one running this command. `extract` writes a compact
 skeleton per session (USER turns, BRIEF lines that start a subagent, CALL
-lines, and FAILED tool results, each shortened) to DIR and prints what it wrote,
-marking a skeleton with no lines "unrecognized". Claude subagent transcripts are
-extracted with their parent session. `ledger-add` validates one JSON record, a
+lines, and FAILED tool results, each shortened) to DIR and prints
+{"skeletons": [...], "skipped": [...]}, marking a skeleton with no lines
+"unrecognized" and listing each session or subagent file it could not read.
+Subagent transcripts (Claude's, and Codex rollouts spawned by another thread)
+are extracted with their parent session rather than listed as sessions of their
+own; for Codex it also prints the store's "compressed_skipped" and "unreadable",
+rollouts that could hold a spawned thread but could not be checked. `ledger-add` validates one JSON record, a
 decision or a run record ({"cutoffs": {HARNESS: ISO}}), and appends it with
 today's date; `ledger-read` prints {"decisions": [...], "cutoffs": {...}}, the
 decision records and, per harness, the newest cutoff a run recorded.
@@ -24,6 +31,7 @@ decision records and, per harness, the newest cutoff a run recorded.
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -39,7 +47,14 @@ REQUIRED = {"target", "kind", "state", "sessions"}
 ALLOWED = REQUIRED | {"signal", "reason", "title", "fix"}
 FIXES = {"remove", "correct", "check", "pointer", "instruction", "tool"}
 HARNESSES = ("claude", "codex")
-STORES = {"claude": Path.home() / ".claude" / "projects", "codex": Path.home() / ".codex" / "sessions"}
+STORES = {"claude": Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude").expanduser() / "projects",
+          "codex": Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").expanduser() / "sessions"}
+try:
+    from compression import zstd  # Python 3.14 and later
+except ImportError:
+    zstd = None
+# A truncated compressed file raises EOFError; a corrupt one raises ZstdError.
+DECODE_ERRORS = (EOFError, zstd.ZstdError) if zstd else (EOFError,)
 # Codex reports a failed command as `exit_code=1`, as `"exit_code": 1` inside JSON, or as
 # "Process exited with code 1"; prose that merely mentions an exit code does not match.
 FAILED_OUTPUT = re.compile(r'exit_code\\*"?\s*[=:]\s*[1-9]|Process exited with code [1-9]')
@@ -66,22 +81,36 @@ def shorten(text, limit):
     return text if len(text) <= limit else text[:limit] + " …"
 
 
-def read_jsonl(path):
-    with open(path, encoding="utf-8", errors="replace") as handle:
-        for line in handle:
-            try:
-                yield json.loads(line)
-            except json.JSONDecodeError:
-                continue
+class Unreadable(Exception):
+    """A session file this Python cannot decode; callers skip it and report it."""
+
+
+def read_jsonl(path, objects_only=True):
+    if str(path).endswith(".zst") and zstd is None:
+        raise Unreadable("compressed; reading it needs Python 3.14 or later")
+    try:
+        if str(path).endswith(".zst"):
+            handle = zstd.open(path, "rt", encoding="utf-8", errors="replace")
+        else:
+            handle = open(path, encoding="utf-8", errors="replace")
+        with handle:
+            for line in handle:
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(record, dict) or not objects_only:
+                    yield record
+    except DECODE_ERRORS as err:
+        raise Unreadable(f"could not decode: {err}") from None
 
 
 def claude_sessions(roots):
+    # Match on each session's recorded cwd: the folder name replaces every character other than a
+    # letter or digit with "-", so different paths can share a folder name or prefix.
     base = STORES["claude"]
-    prefixes = [re.sub(r"[^A-Za-z0-9]", "-", str(r)) for r in roots]
     found = []
     for folder in base.iterdir() if base.is_dir() else []:
-        if not any(folder.name == p or folder.name.startswith(p + "-") for p in prefixes):
-            continue
         for file in folder.glob("*.jsonl"):
             cwd, branch, first, last, entry = None, None, None, None, None
             for record in read_jsonl(file):
@@ -91,31 +120,65 @@ def claude_sessions(roots):
                     last = stamp
                 if record.get("type") in ("user", "assistant") and not cwd:
                     cwd, branch, entry = record.get("cwd"), record.get("gitBranch"), record.get("entrypoint")
+                    if not under(cwd, roots):
+                        break
             if under(cwd, roots) and first:
                 # `claude -p` and SDK runs record an "sdk-…" entrypoint.
                 source = "noninteractive" if str(entry or "").startswith("sdk") else "interactive"
                 found.append(session_entry(file, file.stem, cwd, branch, first, last, source))
-    return found
+    return found, {"compressed_skipped": 0, "unreadable": 0}
+
+
+def codex_rollouts():
+    """The readable rollouts in the store, and how many compressed ones there is no decoder for."""
+    base = STORES["codex"]
+    if not base.is_dir():
+        return [], 0
+    files = list(base.rglob("rollout-*.jsonl"))
+    compressed = list(base.rglob("rollout-*.jsonl.zst"))
+    if zstd is None:
+        return files, len(compressed)
+    return files + compressed, 0
+
+
+def codex_parent(meta):
+    # A rollout spawned by another thread records source.subagent.thread_spawn.parent_thread_id.
+    source = meta.get("source")
+    spawn = ((source.get("subagent") or {}) if isinstance(source, dict) else {}).get("thread_spawn")
+    parent = spawn.get("parent_thread_id") if isinstance(spawn, dict) else None
+    return parent if isinstance(parent, str) and parent else None
+
+
+def codex_meta(file):
+    for record in read_jsonl(file):
+        return (record.get("payload") or {}) if record.get("type") == "session_meta" else {}
+    return {}
 
 
 def codex_sessions(roots):
-    base = STORES["codex"]
-    found = []
-    for file in base.rglob("rollout-*.jsonl") if base.is_dir() else []:
+    found, unreadable = [], 0
+    files, compressed = codex_rollouts()
+    for file in files:
         meta, last = None, None
-        for record in read_jsonl(file):
-            if meta is None:
-                # The first record names the working directory; skip other projects' sessions there.
-                meta = (record.get("payload") or {}) if record.get("type") == "session_meta" else {}
-                if not under(meta.get("cwd"), roots):
-                    break
-            last = record.get("timestamp") or last
-        if meta and under(meta.get("cwd"), roots):
-            # `codex exec` runs, often started by another agent, record source "exec".
-            source = "noninteractive" if meta.get("source") == "exec" else "interactive"
+        try:
+            for record in read_jsonl(file):
+                if meta is None:
+                    # The first record names the working directory; skip other projects' sessions there.
+                    meta = (record.get("payload") or {}) if record.get("type") == "session_meta" else {}
+                    if not under(meta.get("cwd"), roots):
+                        break
+                last = record.get("timestamp") or last
+        except Unreadable:
+            unreadable += 1
+            continue
+        if meta and under(meta.get("cwd"), roots) and not codex_parent(meta):
+            # `codex exec` runs, often started by another agent, record source "exec"; a subagent
+            # the harness started on its own (no parent thread) records a "subagent" source object.
+            source = meta.get("source")
+            source = "noninteractive" if source == "exec" or isinstance(source, dict) else "interactive"
             found.append(session_entry(file, meta.get("id"), meta.get("cwd"), (meta.get("git") or {}).get("branch"),
                                        meta.get("timestamp"), last, source))
-    return found
+    return found, {"compressed_skipped": compressed, "unreadable": unreadable}
 
 
 def session_entry(file, session_id, cwd, branch, start, end, source):
@@ -125,11 +188,37 @@ def session_entry(file, session_id, cwd, branch, start, end, source):
 
 
 def codex_id(file):
-    for record in read_jsonl(file):
-        if record.get("type") == "session_meta":
-            return (record.get("payload") or {}).get("id") or file.stem
-        break
-    return file.stem
+    return codex_meta(file).get("id") or file.stem
+
+
+def codex_index():
+    """Spawned rollouts by parent thread id, plus counts of the store's rollouts that could not be checked."""
+    by_parent, unreadable = {}, 0
+    files, compressed = codex_rollouts()
+    for file in files:
+        try:
+            meta = codex_meta(file)
+        except Unreadable:
+            unreadable += 1
+            continue
+        parent = codex_parent(meta)
+        if parent:
+            by_parent.setdefault(parent, []).append((meta.get("timestamp") or "", meta.get("id") or "", file))
+    return by_parent, {"compressed_skipped": compressed, "unreadable": unreadable}
+
+
+def codex_children(session_id, by_parent):
+    """(rollout, its id, parent id) for each rollout spawned from this thread, and from those in turn."""
+    children, queue, seen = [], [session_id], {session_id}
+    while queue:
+        parent = queue.pop(0)
+        for _, child_id, file in sorted(by_parent.get(parent, [])):
+            if child_id in seen:
+                continue
+            seen.add(child_id)
+            children.append((file, child_id, parent))
+            queue.append(child_id)
+    return children
 
 
 def claude_lines(file, subagent=False):
@@ -156,47 +245,95 @@ def claude_lines(file, subagent=False):
 
 
 def codex_lines(file):
+    """(kind, line) pairs: kind "event" for a line from an event record, "response" for one from a response item."""
     for record in read_jsonl(file):
+        item = record.get("payload") or {}
+        if record.get("type") == "event_msg" and item.get("type") == "item_completed":
+            # An MCP tool call's failure shows only on its completed item, not in the response items.
+            call = item.get("item") or {}
+            if call.get("type") == "McpToolCall" and (call.get("status") == "failed" or call.get("error")):
+                detail = call.get("error") or call.get("result") or ""
+                if not isinstance(detail, str):
+                    detail = json.dumps(detail, ensure_ascii=False)
+                yield "event", f"FAILED: mcp {call.get('server')}.{call.get('tool')}: {shorten(detail, ERROR_LIMIT)}"
+            continue
         if record.get("type") != "response_item":
             continue
-        item = record.get("payload") or {}
         part = item.get("type")
         if part == "message" and item.get("role") == "user":
             texts = [c.get("text", "") for c in item.get("content") or [] if isinstance(c, dict)]
             text = " ".join(texts)
             # Codex injects instructions and environment context as user messages; skip those.
             if text and not text.lstrip().startswith(("<environment_context", "<user_instructions", "# AGENTS.md")):
-                yield f"USER: {shorten(text, TEXT_LIMIT)}"
+                yield "response", f"USER: {shorten(text, TEXT_LIMIT)}"
         elif part in ("function_call", "custom_tool_call"):
-            yield f"CALL {item.get('name')}: {shorten(item.get('arguments') or item.get('input'), CALL_LIMIT)}"
+            yield "response", f"CALL {item.get('name')}: {shorten(item.get('arguments') or item.get('input'), CALL_LIMIT)}"
         elif part in ("function_call_output", "custom_tool_call_output"):
             output = item.get("output")
             if not isinstance(output, str):
                 output = json.dumps(output, ensure_ascii=False)
             if FAILED_OUTPUT.search(output):
-                yield f"FAILED: {shorten(output, ERROR_LIMIT)}"
+                yield "response", f"FAILED: {shorten(output, ERROR_LIMIT)}"
+
+
+def inherited_prefix(child, parent):
+    """How many of the child's leading entries repeat the parent's history, matching exact duplicates only.
+
+    A parent's event-derived lines may be missing from the child's copy, so they are stepped over
+    rather than ending the match."""
+    i = j = 0
+    while i < len(child) and j < len(parent):
+        if child[i] == parent[j]:
+            i, j = i + 1, j + 1
+        elif parent[j][0] == "event":
+            j += 1
+        else:
+            break
+    return i
 
 
 def extract(harness, out, files):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    written = []
+    written, skipped = [], []
+    result = {"skeletons": written, "skipped": skipped}
+    if harness == "codex":
+        by_parent, counts = codex_index()
+        result.update(counts)
     for name in files:
         file = Path(name)
-        parts = [file]
-        if harness == "claude":
-            parts += sorted((file.parent / file.stem / "subagents").glob("*.jsonl"))
-        lines = []
-        for part in parts:
-            if part != file:
-                lines.append(f"--- subagent {part.stem} ---")
-            lines += list(claude_lines(part, part != file) if harness == "claude" else codex_lines(part))
-        session_id = file.stem if harness == "claude" else codex_id(file)
+        try:
+            if harness == "claude":
+                session_id = file.stem
+                lines = list(claude_lines(file))
+                for part in sorted((file.parent / file.stem / "subagents").glob("*.jsonl")):
+                    lines.append(f"--- subagent {part.stem} ---")
+                    lines += list(claude_lines(part, True))
+            else:
+                session_id = codex_id(file)
+                full = {session_id: list(codex_lines(file))}
+                lines = [line for _, line in full[session_id]]
+        except Unreadable as err:
+            skipped.append({"file": str(file), "reason": str(err)})
+            continue
+        if harness == "codex":
+            for part, child_id, parent in codex_children(session_id, by_parent):
+                try:
+                    full[child_id] = list(codex_lines(part))
+                except Unreadable as err:
+                    skipped.append({"file": str(part), "session": session_id, "reason": str(err)})
+                    continue
+                # A spawned rollout can open with the history it inherited from its parent; skip the
+                # entries that repeat the parent's so they are not counted twice.
+                skip = inherited_prefix(full[child_id], full.get(parent, []))
+                lines.append(f"--- subagent {child_id or part.stem} ---")
+                # The spawned thread's user turns are the parent agent's brief, not the user.
+                lines += ["BRIEF:" + line[5:] if line.startswith("USER:") else line for _, line in full[child_id][skip:]]
         target = out / f"{session_id}.skeleton.txt"
         target.write_text("\n".join(lines) + "\n", encoding="utf-8")
         written.append({"session": session_id, "skeleton": str(target), "lines": len(lines),
                         "failed": sum(1 for line in lines if line.startswith("FAILED")), "unrecognized": not lines})
-    return written
+    return result
 
 
 def run_record(record):
@@ -246,7 +383,7 @@ def append_record(path, record):
 
 
 def ledger_read(path, target):
-    records = list(read_jsonl(path)) if Path(path).exists() else []
+    records = list(read_jsonl(path, objects_only=False)) if Path(path).exists() else []
     for record in records:
         if not isinstance(record, dict):
             print(f"{path}: skipping a line that is not a JSON object: {record!r}", file=sys.stderr)
@@ -297,14 +434,14 @@ def main():
     try:
         if args.command == "sessions":
             roots = worktree_roots(args.root)
-            found = (claude_sessions if args.harness == "claude" else codex_sessions)(roots)
+            found, counts = (claude_sessions if args.harness == "claude" else codex_sessions)(roots)
             if not args.include_noninteractive:
                 found = [s for s in found if s["source"] == "interactive"]
             if args.since:
                 found = [s for s in found if (s["end"] or "") > args.since]
             found.sort(key=lambda s: s["end"] or "", reverse=True)
             store = STORES[args.harness]
-            result = {"store": str(store), "store_exists": store.is_dir(), "total": len(found),
+            result = {"store": str(store), "store_exists": store.is_dir(), "total": len(found), **counts,
                       "sessions": found[: args.limit]}
         elif args.command == "extract":
             result = extract(args.harness, args.out, args.files)

@@ -26,16 +26,18 @@ Work through each level sequentially. Complete all tests in a level before movin
 
 ### Execution Loop (Per Test)
 
+Drive OAuth, email, payments, SMS, and other third-party APIs only through the project's local stand-ins (test keys, a mail catcher, fixtures, a sandbox mode): the ones the plan names, or that you find in the project, naming them in the report, never spending money, mailing or messaging real people, or writing to a hosted system, because testing must leave the outside world untouched. A step no stand-in covers is SKIP, marked "needs human verify". A step only a person can do, such as a third-party sign-in, an emailed code, or a permission prompt, pauses for the user with `AskUserQuestion`; when there is no user to ask, as in a subagent, it is SKIP. Use one browser session (context or profile) per test user, so one user's cookies and storage never stand in for another's.
+
 1. Set up the preconditions described in the test scenario
 2. Enter the way the scenario says and perform the exact steps
 3. Capture the result (screenshot, output, or state observation) and the destination: where it lands, and whether the right item is shown, focused, or scrolled into view with the right data
 4. Follow each side effect to its end state by observing it, not by changing anything: the email or notification reached the right recipient with sensible content and its link leads to the right place, the job finished, the created record shows wherever it should. A side effect that only fired is not a pass
-5. Compare against the expected outcome
-6. Record **PASS** or **FAIL** with details, and any friction for the persona the scenario names (a confusing label, an extra step, missing feedback, an unexpected jump), even on a pass
+5. Compare against the expected outcome. An action that reports success, such as a toast, a 200, or a "sent", is not a pass by itself; the observable effect decides
+6. Record **PASS**, **FAIL**, or **SKIP** with details (a FAIL stays FAIL until a retest of the same step passes; when the retest passes with the code unchanged, record PASS marked flaky, with both results), and any friction for the persona the scenario names (a confusing label, an extra step, missing feedback, an unexpected jump), even on a pass
 
 ### Level Progression
 
-1. **Level 1: Basic Functionality** — If any Level 1 test fails, report early and use `AskUserQuestion` to ask whether to continue. Basic failures may indicate the feature is too broken for deeper testing.
+1. **Level 1: Basic Functionality** — If any Level 1 test fails, report early and use `AskUserQuestion` to ask whether to continue. When there is no user to ask (for example, as a subagent), stop after Level 1 and report. Basic failures may indicate the feature is too broken for deeper testing.
 2. **Level 2: Complex Operations** — Execute all tests regardless of individual failures.
 3. **Level 3: Adversarial Testing** — Execute all tests. Failures here are expected and valuable.
 4. **Level 4: Cross-Cutting Scenarios** — Execute all tests.
@@ -79,19 +81,22 @@ Exploratory Test Results:
 - [PASS] Test name: description
 - [FAIL] Test name: description — [what went wrong]
 
-Overall: X/Y passed across all levels
+Overall: PASS | PARTIAL | UNVERIFIED | FAIL — X/Y passed, Z skipped across all levels
+Stand-ins: [service → stand-in used]
 
 ## Friction
 - [persona] Test name: what felt wrong — severity (minor / moderate / major)
 ```
 
+List each skipped test as `[SKIP] Test name: description — [needs human verify, or the human-only step]` under its level. Overall is PASS when every test passed, FAIL when any failed, PARTIAL when none failed and some passed but some were skipped, and UNVERIFIED when none failed and none passed: a run that verified nothing is not a partial pass. Mark flaky tests in the results.
+
 For each failure, include the relevant screenshot, output, or state observation. Omit the Friction section when no scenario recorded any.
 
-Update `<artifacts>/test-plan.md` by checking off completed tests and annotating results.
+Update `<artifacts>/test-plan.md` by checking off passed tests and annotating each result; a FAIL or SKIP stays unchecked.
 
 ## Rules
 
-- Always clean up: close browser sessions, stop dev servers started by this skill.
+- Always clean up: close browser sessions, stop dev servers started by this skill, and delete the data it seeded.
 - Never modify application code. This skill is read-only verification. Report failures without attempting to fix them.
 - If the dev server fails to start, report the error and stop.
 - Use the Monitor tool to tail app logs for errors or warnings while running tests, so backend failures surface alongside test observations.

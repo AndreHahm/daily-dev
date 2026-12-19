@@ -23,7 +23,7 @@ Before launching any subagent, read the subagent settings: run `.daily-dev/bin/d
 Spawn a single subagent (the subagent `model` and `effort` from the settings, do not set `run_in_background`). The subagent's prompt must include:
 
 1. The confirmed task description from Step 1
-2. An instruction to read [references/pattern-surveyor.md](references/pattern-surveyor.md) for survey guidelines, categories, and output format before searching
+2. An instruction to read `<skill-dir>/references/pattern-surveyor.md`, given as an absolute path with `<skill-dir>` the folder this skill was loaded from, for survey guidelines, categories, and output format before searching
 
 The subagent covers all three categories (Analogous Features, Reusable Utilities, Convention Anchors) in one sweep and returns a single structured report.
 

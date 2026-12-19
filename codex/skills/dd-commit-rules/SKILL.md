@@ -7,16 +7,18 @@ description: "Shared commit message rules and technical constraints, loaded befo
 
 ## Commit Message Rules
 
-- Match the style from `git log -n 10 --oneline`
+- Match the style from `git log -n 10 --oneline`, unless the project instructions state a commit-message convention: then follow that convention, because it is the project's stated decision and the log can hold commits from before it or from contributors who ignored it
 - Concise and descriptive
 - Imperative mood, present tense
 - Read the commit settings first: run `.daily-dev/bin/dd-config get commit.subjectMaxLength commit.body` from the repository root, using `commit.subjectMaxLength` (default `100`) and `commit.body` (default `none`). Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the defaults; if it exits 1, use the defaults and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. The two rules below follow them.
 - Aim for at most `commit.subjectMaxLength` characters in the subject
 - Follow `commit.body`: with `none`, add no commit description and summarize everything in the subject; with `allowed`, add a short body only when the subject cannot carry the reason for the change; with `required`, always add one
 - When a commit includes changes written by someone who is not the commit's author, credit each of them with a trailer: `git commit -m "subject" --trailer "Co-authored-by: Name <email>"`, one `--trailer` per person. Copy the name and email exactly from where their authorship is recorded (their commits, trailers, or a patch's `From:` header). Never guess an email, and give bot accounts no trailer.
+- Never write an unfixed vulnerability into a commit message, and describe a security fix by the behavior it changes, not by how the flaw could be exploited. A pushed commit can be read by everyone with access to the repository, often before the fix ships. When the fault is in an upstream project, tell the user to report it through that project's private channel (its security policy or private vulnerability reporting) rather than in a commit.
 - Don't reference Daily-Dev's working files, in `.daily-dev/` or the artifact root (filenames, requirement IDs, shell references, headings), in commit messages. Gitignored files are missing for anyone reading without local copies, and a tracked artifact root holds working notes that move or get deleted, so these references would not stay meaningful.
 
 ## Technical Constraints
 
 - Use `git commit -m "message"` directly—do not use heredoc syntax (sandbox blocks temp file creation). For a body, add a second `-m "<body>"`
 - Never bypass commit signing (`--no-gpg-sign`, `-c commit.gpgsign=false`). If signing fails, use `request_user_input` to let the user resolve it—they may need to approve a key prompt.
+- Never pass `--no-verify` (or `-n`) to skip the commit hooks. When a hook fails, fix the cause it reports and commit again. When a hook modified files (a formatter, for example), stage its changes only to files already in this commit and commit again; leave any other file it touched unstaged and tell the user, because it may hold unrelated work.

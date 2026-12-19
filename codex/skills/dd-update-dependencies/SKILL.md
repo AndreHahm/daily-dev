@@ -29,10 +29,14 @@ Run the `$dd-review-dependencies` skill to detect package managers and discover 
 
 ## Phase 2: User Strategy Selection
 
+Settle each target version before the summary. Prefer the newest release published at least 7 days ago, which gives the ecosystem time to catch and pull a broken or compromised release. Take a newer release only when it fixes an advisory this project is exposed to, and say so.
+
 Present a summary showing:
 - Count and list of major updates (with current → target versions)
 - Count of minor updates
 - Count of patch updates
+- Each target held back by the 7-day rule, and each newer release taken for an advisory
+- The review's note that it did not cover transitive dependencies, when it gives one
 
 Use `request_user_input` for upgrade strategy (Codex `request_user_input` allows up to 3 options per question, so the four strategies are split across two questions):
 
@@ -50,6 +54,8 @@ If the user picks **Major handling**, ask a follow-up:
 - **Interactive** — Ask for each major update individually
 - **Cancel** — Cancel and return to the previous step
 
+Once the user has picked a strategy, read the changelog or release notes between the current and target versions for every update it keeps, not only major ones, and note any behavior change for Phase 4 and Phase 7.
+
 ## Phase 3: Research Breaking Changes
 
 For **each package with a major version update**:
@@ -59,6 +65,7 @@ For **each package with a major version update**:
 Identify all major versions between current and target. For example:
 - `react: 17.0.2 → 19.0.0` → research v18 AND v19 breaking changes
 - `Alamofire: 4.9.1 → 6.0.0` → research v5 AND v6 breaking changes
+- `some-lib: 0.3.2 → 0.5.0` → research 0.4 AND 0.5, since before 1.0 each minor version is a major one
 
 ### Step 2: Research Each Major Version
 
@@ -108,6 +115,8 @@ If "Show details" selected, display full migration research, then ask again.
 
 Read the project's commands from settings first: run `.daily-dev/bin/dd-config get commands.test commands.build commands.lint` from the repository root, using `commands.test` (default unset), `commands.build` (default unset), and `commands.lint` (default unset). Each one that is set is the command this skill runs for that purpose, as written, here and in Phase 7; work out the unset ones from the project's config files and scripts. Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the defaults; if it exits 1, use the defaults and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
 
+Install the target versions settled in Phase 2. Install each target exactly, so no update command resolves a newer release, and keep the manifest's range style (a caret range stays a caret range, starting at the target); write the exact version into the manifest only when its range would still resolve past the target.
+
 ### Cautious Strategy
 
 First upgrade minor and patch only using the package manager's semver-respecting update command, then run tests. If tests fail, stop before proceeding with major upgrades.
@@ -145,6 +154,8 @@ If configuration format changed, read current config, transform to new format, w
 ## Phase 7: Verification
 
 Run the project's test, build, and lint commands, using the ones the settings in Phase 5 set. Detect which commands are available from the project's config files and scripts. Use project-level task runners when present (`Makefile`, `Taskfile`, `justfile`, npm scripts, etc.).
+
+When an upgraded package changes how stored content is read or written (a serialization format, a database driver, a migration tool), also run a check that opens existing content written before the upgrade, such as a committed fixture, a copy of a real store, or the migrations run against a copy of the current database. Treat the upgrade as failed until that check passes: tests that write fresh data and read it back pass even when the new version can no longer read what users already have. When no such content or check exists, say so and list the upgrade under remaining manual tasks.
 
 ### Report Results
 
