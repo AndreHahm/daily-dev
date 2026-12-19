@@ -13,6 +13,7 @@
 - **Risk-level mismatch** — high-risk code (auth, data handling, financial logic) with only basic happy-path tests
 - **Convention gaps** — tests not following the project's established testing patterns
 - **Tests that cannot fail** — a test whose expected value is computed by the code under test, whose asserted result a mock or fixture supplies, or that checks text or a call is present instead of the resulting behavior; it passes with the behavior broken, so the code counts as untested
+- **Fakes that share the code's belief** — a fake, stub, or recorded response for an outside system (an API, a CLI, a service) built from the same assumption the code makes about that system, such as what a status means or which records a list returns; the test cannot disagree with the code, so the assumption is untested. When the code decides from that system's answers, check each assumption the fake encodes against the real system with read-only calls (a public repository, a dry-run endpoint, the system's own documentation of the response) and flag one the real system contradicts. Weigh it highest where a wrong yes acts without a person, such as a merge, a push, or a deletion
 
 ## Determination Criteria
 

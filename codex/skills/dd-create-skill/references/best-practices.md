@@ -491,6 +491,15 @@ When a skill describes a threshold the agent must judge (when something is too l
 
 Use numbers only when the threshold is mechanically verifiable and the count is the actual signal (e.g., "cap at 3 retries", "every R-id must appear in at least one Covers field").
 
+### Name Review Checks by Framework and Detection Condition
+
+When a skill or reference file tells a reviewer what to look for, give each check its canonical name from a published framework (a named code smell, an OWASP category, a CWE identifier) together with a condition the reviewer can detect in a diff. The name ties the finding to a shared vocabulary; the condition, not the name, decides whether the finding fires. A name alone invites findings on a resemblance.
+
+- ✗ **Avoid**: "Flag repeated switches."
+- ✓ **Good**: "**Repeated Switches**: the change adds another branch over a discriminator (an enum, a type tag, a status string) that code elsewhere already branches on, so the next variant needs an edit in every copy."
+
+Name frameworks, never people: an instruction to review as a well-known engineer does not improve findings. Leave out checks that need reasoning across many files to detect, such as Refused Bequest and Shotgun Surgery, because models detect them poorly and they mostly produce wrong findings. Keep study names and scores out of the skill; the check carries only its name and condition.
+
 ### Avoid Time-Sensitive Information
 
 Don't include information that will become outdated:

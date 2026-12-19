@@ -36,9 +36,9 @@ Steps 7 and 8 repeat once per approved item this run owns, and Step 9 once per a
 
 `<skill-dir>/scripts/retro.py`, run with `python3`, does the mechanical parts and prints JSON:
 
-- `sessions --harness claude [--root <dir>] [--limit N] [--since <iso>]` prints `total` (every matching session) and `sessions`: this repository's interactive sessions across its worktrees, newest first, each with `id`, `file`, `cwd`, `branch`, `start`, `end`, `bytes`, and `active` (written to within the last two minutes, which is most likely the running session). `--include-noninteractive` adds `claude -p` and SDK runs.
-- `extract --harness claude --out <dir> <session-file>...` writes one skeleton per session, named by session id, and prints each skeleton's path, line count, and failure count. A skeleton holds the user's turns (`USER:`), tool calls (`CALL`), failed tool results (`FAILED:`), and each subagent's part of the session, opened by its brief (`BRIEF:`), all shortened.
-- `ledger-read --file <ledger> [--target <path>]` and `ledger-add --file <ledger>`, which reads one JSON record on stdin (Step 10).
+- `sessions --harness claude [--root <dir>] [--limit N] [--since <iso>]` prints `total` (every matching session) and `sessions`: this repository's interactive sessions across its worktrees, newest first, each with `id`, `file`, `cwd`, `branch`, `start`, `end`, `bytes`, and `active` (written to within the last two minutes, which is most likely the running session), plus `store` and `store_exists`, the harness's session store. `--include-noninteractive` adds `claude -p` and SDK runs.
+- `extract --harness claude --out <dir> <session-file>...` writes one skeleton per session, named by session id, and prints each skeleton's path, line count, and failure count. A skeleton marked `unrecognized` came back empty: the file's format was not recognized. A skeleton holds the user's turns (`USER:`), tool calls (`CALL`), failed tool results (`FAILED:`), and each subagent's part of the session, opened by its brief (`BRIEF:`), all shortened.
+- `ledger-read --file <ledger> [--target <path>]` prints `decisions`, the decision records (only those for one target when given), and `cutoffs`: for each harness, the newest session time an earlier run took candidates up to. `ledger-add --file <ledger>` reads one JSON record on stdin, a decision or a run record (Step 10).
 
 The ledger is `.daily-dev/retro-ledger.jsonl` at the root of the main worktree (the parent of `git rev-parse --path-format=absolute --git-common-dir`), so every worktree shares one ledger. It stays in `.daily-dev/`, never in the artifact root, because it cites sessions and can hold personal data or secrets. Before the first `ledger-add`, run two checks from the main worktree's root. First, if git tracks it (`git ls-files .daily-dev/retro-ledger.jsonl` prints the path), stop before writing and ask the user to untrack it (`git rm --cached .daily-dev/retro-ledger.jsonl`). Then, if git does not ignore it (`git check-ignore -q .daily-dev/retro-ledger.jsonl` exits non-zero), add a line `retro-ledger.jsonl` to `.daily-dev/.gitignore`, creating the file when needed, and say so in the report.
 
@@ -54,7 +54,7 @@ If `AskUserQuestion` is unavailable, read this session only.
 
 Read the ledger with `ledger-read`. Mine the current session from your own context, leaving out everything since `/dd-retro` was invoked, since this run's own steps are not friction. For **This session only**, skip the rest of this step.
 
-Otherwise run `sessions`. For a time-based scope pass `--since` and `--limit 200`; for a count, pass it as `--limit`. Drop the `active` session, which you already mine from context. When `total` is larger than the sessions returned, name how many were left out. Make a scratch directory outside the repository (`mktemp -d "${TMPDIR:-/tmp}/daily-dev-retro.XXXXXX"`), never inside it, and run `extract` for the chosen sessions into it.
+Otherwise run `sessions`. For a time-based scope pass `--since` and `--limit 200`; for a count, pass it as `--limit`. For the default scope or a count, also pass this harness's cutoff from the ledger as `--since` when it has one, so candidates come only from sessions newer than the last run read; a time span or particular sessions the user named ignore the cutoff. Then run `sessions --harness codex --limit 0` for the coverage line in Step 10; it prints no transcript text. Drop the `active` session, which you already mine from context. When `total` is larger than the sessions returned, name how many were left out. Make a scratch directory outside the repository (`mktemp -d "${TMPDIR:-/tmp}/daily-dev-retro.XXXXXX"`), never inside it, and run `extract` for the chosen sessions into it.
 
 If no session is left to read and the current session holds nothing before this run, say so, mark the remaining tasks deleted via `TaskUpdate`, and skip to the TaskList line at the end of Step 10.
 
@@ -79,7 +79,7 @@ Each subagent saw only a few sessions, so repetition is yours to find. Group the
 
 **Grade earlier fixes.** For each `accepted` record in the ledger, check its `signal` against the sessions read and the current tree. A fix that worked needs nothing. A fix that did not work becomes a candidate to revert or replace. A fix with no session since it landed is "not yet gradable".
 
-**Drop what was already decided.** A candidate matching a `rejected`, `routed`, or `routed-skipped` record for the same target and friction is dropped, unless these sessions show cost newer than that decision; then keep it and say in Step 6 that it was decided before and why it is back. When a commit deliberately removed text a candidate would restore (`git log -S '<text>'`), restoring it needs cost that recurred since the removal.
+**Drop what was already decided.** A candidate matching a `rejected`, `routed`, or `routed-skipped` record for the same target and friction is dropped, unless these sessions show cost newer than that decision; then keep it and say in Step 6 that it was decided before and why it is back. When the `rejected` records show the user turned down the same kind of fix several times (the same `fix`, or new text in the same `target`), raise the bar for that kind this run: a candidate of that kind needs clearly more cost than the rejected ones showed, and Step 6 says the bar was raised and why. When a commit deliberately removed text a candidate would restore (`git log -S '<text>'`), restoring it needs cost that recurred since the removal.
 
 **Hold each candidate to the bar.** It must meet all of these:
 
@@ -99,10 +99,14 @@ For each passing candidate, pick the cheapest fix that works, in this order:
 3. **Add a pointer** where agents look first, to the file or fact they keep searching for.
 4. **Add an instruction**, in the narrowest file that loads for the work it concerns.
 
+A missing tool, script, or access path, such as a script for a sequence agents keep running by hand or a log a dev server should write to a file, is a fix in its own right. Prefer it to an instruction that tells agents to work around the gap.
+
 Then decide who owns it:
 
 - **This run:** removals, corrections, pointers, and instructions in the repository's environment files: instruction files, docs, the repository's harness settings, and its project skills (`.claude/skills/`).
-- **`/dd-note-improvement`:** a new check (it is a code change), a product-code bug, a larger change that needs its own task, and friction caused by an installed Daily-Dev skill, whose fix belongs in that skill rather than in this repository.
+- **`/dd-note-improvement`:** a new check or a new script (each is a code change), a product-code bug, a larger change that needs its own task, and friction caused by an installed Daily-Dev skill, whose fix belongs in that skill rather than in this repository.
+
+Then decide where it lives. A preference only this user holds, one a teammate would not share, never goes in a committed file: apply it to `CLAUDE.local.md` at the repository root when git ignores that file (`git check-ignore -q CLAUDE.local.md` exits 0), and otherwise quote the line in the account for the user to add to their own `~/.claude/CLAUDE.md`, since this run edits nothing outside the repository. A fact about the repository goes in the committed file.
 
 When two candidates would change the same lines, merge them or keep them as alternatives so the user cannot approve both.
 
@@ -128,6 +132,8 @@ Apply removals and corrections first. An instruction this run found stale or har
 
 For each approved item this run owns, make the edit, then verify it with the check that proved the candidate: the path now resolves, the command now runs, the instruction is gone. If verification fails, undo the edit, record the item as approved but not applied with the reason, and skip Step 8 for it. If a file the item touches had uncommitted changes before this run, keep the edit, skip Step 8 for it, and say in the report that it is applied but not committed.
 
+For an item in `CLAUDE.local.md`, make the edit and verify it, but skip staging and Step 8: it stays uncommitted, and the report says so. For an item the user adds to their own instruction file, make no edit; it is recorded as routed to the user.
+
 Otherwise stage only that item's files with `git add <files>`.
 
 ## Step 8: Run `/dd-commit-staged` Skill
@@ -140,19 +146,22 @@ For each approved item `/dd-note-improvement` owns, run the `/dd-note-improvemen
 
 ## Step 10: Record and Report
 
-Record one ledger decision per item the user decided on, with `ledger-add`. Each record is a JSON object with `target` (the file or setting), `kind` (a few words naming the friction), `state`, `sessions` (ids), a short `title`, and either `signal` or `reason`, all in your own words:
+Record one ledger decision per item the user decided on, with `ledger-add`. Each record is a JSON object with `target` (the file or setting), `kind` (a few words naming the friction), `state`, `sessions` (ids), a short `title`, `fix` (the kind of fix: `remove`, `correct`, `check`, `pointer`, `instruction`, or `tool`), and either `signal` or `reason`, all in your own words:
 
 | Outcome | `state` | Detail |
 |---|---|---|
 | Applied and verified, committed or not | `accepted` | `signal`: what a later run should see if the fix worked |
 | Handed to `/dd-note-improvement` | `routed` | `signal`: where it was noted |
+| Left for the user to add to their own instruction file | `routed` | `signal`: the file named |
 | The owner declined it | `routed-skipped` | `reason` |
 | Approved, but not applied | `approved-not-applied` | `reason` |
 | Rejected by the user | `rejected` | `reason`: the user's words, paraphrased |
 
 When an item matched an earlier record, reuse that record's `target` and `kind` so both stay one item.
 
-Then report: the sessions read and any left out, the commits made and any edits left uncommitted, the items routed, the earlier fixes graded, and the path to `candidates.md`. Delete the skeletons once the report is written; they hold transcript text.
+Then record the cutoff for this harness, so the next run takes candidates only from newer sessions: `ledger-add` with `{"cutoffs": {"<harness>": "<end>"}}`, where `<end>` is the `end` of the newest session read from the `sessions` listing. Write none for **This session only**, a run with a focus, a run that read no session from the listing, or a run whose Step 6 could not ask the user. Sessions the scope left out are older than the new cutoff, so a later default run does not read them either; a time span reaches them.
+
+Then report: the coverage for each harness, as **searched** (sessions found, read, and left out, with why: past the limit, before the cutoff, or an evaluation, synthetic run, or retro the miner skipped), **present but not read** (the other harness's store, with how many of this repository's sessions it holds, and any skeleton marked `unrecognized`, never counted as clean), or **absent** (no store); a store that exists but matched no session says so rather than reporting zero sessions. Also report the commits made and any edits left uncommitted, the items routed, the earlier fixes graded, and the path to `candidates.md`. Delete the skeletons once the report is written; they hold transcript text.
 
 Then use the TaskList tool and proceed to any remaining task.
 

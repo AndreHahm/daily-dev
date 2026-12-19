@@ -41,6 +41,12 @@ Plans with `status: done` are finished; skip them.
 | To find out why something fails | `/dd-investigate` | `/dd-explain-this`, which explains without diagnosing |
 | To try competing options for how something should look or work before building it | `/dd-prototype` | `/dd-preview`, which runs an already-built change, or `/dd-idea-refinement`, which decides what to build |
 | To learn a change deeply | `/dd-understand-change` | `/dd-explain-this`, a one-off explanation |
+| Ideas for what to build or improve next in an area | `/dd-ideate` | `/dd-suggest-features`, which ranks ideas from SWOT, audit, or issue findings |
+| To settle a hard design fork with competing proposals | `/dd-bakeoff` | `/dd-idea-refinement`, which explores one idea with you |
+| To write down the product strategy | `/dd-draft-strategy` | `/dd-draft-standards`, which writes review rules |
+| To catch up on what happened recently | `/dd-recap` | `/dd-understand-change`, which studies one change deeply |
+| To work in an isolated worktree | `/dd-worktree` | a new branch in the current checkout, when isolation is not needed |
+| To check that instructions, memory, and project skills still match the code | `/dd-refresh-knowledge` | `/dd-self-improve`, which adds lessons from this session |
 | To plan but unsure how much | `/dd-planning` | `/dd-draft-plan` or `/dd-draft-spec` directly |
 | To wrap up finished work | `/dd-finalize` | `/dd-ship`, which skips the polish, review, and changelog that `/dd-finalize` runs first |
 | A second model's view of a change | `/dd-peer-review` | `/dd-codex-review`, which runs Codex's own review command |

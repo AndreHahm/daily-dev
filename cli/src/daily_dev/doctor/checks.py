@@ -61,6 +61,8 @@ MUST_IGNORE = (
     "screenshots/",
     "oracle/",
     "optimize/",
+    "prototype-server/",
+    "prototype-overlay/",
     "codex/",
     "claude/",
 )
@@ -958,6 +960,10 @@ class Doctor:
         found = VALIDATE_LINE.match(line)
         layer = layers.get(found.group("path")) if found else None
         key = found.group("key") if found else None
+        if found is not None and found.group("problem").startswith("is retired and ignored"):
+            # A retired key is not a current setting, so unsetting it is not the repair: migrating it is.
+            self.problem("settings.invalid", f"{line}; or run /dd-config to migrate it", Fix.user)
+            return
         if found is None or layer is None or key not in settings:
             self.problem("settings.invalid", f"{line}; fix it with daily-dev config or by hand", Fix.user)
             return

@@ -1,6 +1,6 @@
 ---
 name: dd-suggest-features
-description: "Turn SWOT or audit findings into a ranked, evidence-traced backlog of features and chores, scored by impact, effort, risk reduction, and confidence, then record chosen items as backlog entries or plan the top item. Reads .daily-dev/swot.md or .daily-dev/audit.md (the more recently modified one when both exist), else findings in the conversation. On request, it can instead cluster the repository's GitHub issues into themes as its findings. Use when the user asks to \"suggest features\", \"what should we build next\", \"turn the SWOT into a backlog\", \"recommend improvements from the audit\", \"issue themes\", or \"what do our issues say\"."
+description: "Turn SWOT or audit findings into a ranked, evidence-traced backlog of features and chores, scored by impact, effort, risk reduction, and confidence, then record chosen items as backlog entries or plan the top item. Reads .daily-dev/swot.md or .daily-dev/audit.md (the more recently modified one when both exist), else findings in the conversation. On request, it can instead cluster the repository's GitHub issues into themes as its findings. Use when the user asks to \"suggest features\", \"what should we build next from these findings\", \"turn the SWOT into a backlog\", \"recommend improvements from the audit\", \"issue themes\", or \"what do our issues say\". For ideas about an area without prior findings, use /dd-ideate."
 ---
 
 # Suggest Features
@@ -31,7 +31,7 @@ When the user asks for issue themes, use the repository's GitHub issues instead,
 
 State which source you are using. Also record any product goals, constraints, release horizon, or capacity the user gave in `$ARGUMENTS` or the conversation; they shape the ranking. When the repository root has a strategy or product document (such as `STRATEGY.md`, `PRODUCT.md`, or `VISION.md`), read it for its focus areas, boundaries, and success measures, and record those as goals and constraints too; what the user states in this session wins over the document.
 
-If no source exists, present this message: "No findings to build a backlog from. Run `/dd-swot-analysis` (or `/dd-audit`) first, then run `/dd-suggest-features` again, or ask it for issue themes to build the backlog from the repository's GitHub issues." Mark the remaining tasks completed without running them. Then use the TaskList tool and proceed to any remaining task.
+If no source exists, present this message: "No findings to build a backlog from. Run `/dd-swot-analysis` (or `/dd-audit`) first, then run `/dd-suggest-features` again, or ask it for issue themes to build the backlog from the repository's GitHub issues. For ideas about an area without prior findings, run `/dd-ideate` instead." Mark the remaining tasks completed without running them. Then use the TaskList tool and proceed to any remaining task.
 
 ### Issue Themes
 

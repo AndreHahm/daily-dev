@@ -1,6 +1,6 @@
 ---
 name: dd-implement-plan
-description: "Execute an implementation plan file produced by /dd-draft-plan, /dd-planning, or /dd-expand-shell. Runs pre-implementation prep, then runs /dd-implement to execute the steps and finalize. Use when the user asks to \"implement plan\", \"implement the plan\", \"execute the plan\", \"run the plan\", \"implement plans/<slug>.md\", \"start implementing the plan\", or starts a fresh session to implement a previously drafted plan."
+description: "Execute an implementation plan file produced by /dd-draft-plan, /dd-planning, or /dd-expand-shell. Runs pre-implementation prep, then runs /dd-implement to execute the steps, independent ones optionally as parallel waves, and finalize. Use when the user asks to \"implement plan\", \"implement the plan\", \"execute the plan\", \"run the plan\", \"implement the plan in parallel\", \"implement plans/<slug>.md\", \"start implementing the plan\", or starts a fresh session to implement a previously drafted plan."
 ---
 
 # Implement Plan

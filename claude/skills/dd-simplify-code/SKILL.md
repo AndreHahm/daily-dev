@@ -1,11 +1,11 @@
 ---
 name: dd-simplify-code
-description: "Run a multi-agent review of changed files for reuse, quality, efficiency, clarity, altitude, and test-value issues followed by verified fixes. Use when the user asks to \"simplify code\", \"review changed code\", \"check for code reuse\", \"review code quality\", \"review efficiency\", \"simplify changes\", \"clean up code\", \"refactor changes\", \"prune tests\", \"review test value\", \"remove redundant tests\", or \"run simplify\"."
+description: "Run a multi-agent review of changed files for reuse, quality, efficiency, clarity, altitude, and test-value issues, plus a structural review of existing code against how it changes in git history, followed by verified fixes. Use when the user asks to \"simplify code\", \"review changed code\", \"check for code reuse\", \"review code quality\", \"review efficiency\", \"simplify changes\", \"clean up code\", \"refactor changes\", \"prune tests\", \"review test value\", \"remove redundant tests\", \"structural review\", \"find hidden coupling\", \"what changes together\", or \"run simplify\"."
 ---
 
 # Simplify Code
 
-Review code for reuse, quality, efficiency, clarity, altitude, and test-value issues, then fix them and verify the fixes.
+Review code for reuse, quality, efficiency, clarity, altitude, test-value, and structure issues, then fix them and verify the fixes.
 
 ## Step 1: Determine the Scope
 
@@ -14,6 +14,8 @@ Determine what to review:
 - If a specific **diff command** was provided (e.g., `git diff --cached`), use that.
 - If a **file list or directory** was provided, review those files directly (read the full files, not a diff).
 - If **neither** was provided, determine the appropriate diff command (e.g., `git diff`, `git diff --cached`, `git diff HEAD`) based on the current git state. If there are no git changes, review the most recently modified files mentioned in the conversation.
+
+The structural review (Agent 7) runs when the scope is a file list or directory, so the code is reviewed as it stands rather than as a set of changes, unless the request is only about tests; it also runs whenever the user asks for a structural review. When the user asks only for a structural review, launch only Agent 7.
 
 ## Step 2: Launch the Review Agents in Parallel
 
@@ -85,11 +87,23 @@ Launch this agent only when the scope contains test files. Review the tests in s
 
 For each test proposed for deletion, name the remaining test that covers the same ground.
 
+### Agent 7: Structure Review
+
+Launch this agent only when the structural review runs (Step 1). Before launching any agent, gather its evidence: make a scratch directory with `mktemp -d "${TMPDIR:-/tmp}/daily-dev-simplify.XXXXXX"`, then from the repository root run `python3 <skill-dir>/scripts/structure-evidence.py <scope paths> > <scratch>/evidence.json`. Its JSON lists how often each file in scope changed (`most_changed`), the pairs of files that changed in the same commits (`co_change`), and the imports that point from a file that changes less often to one that changes more often (`imports_toward_more_changed`). It parses imports for JavaScript, TypeScript, and Python; `imports_not_parsed` counts the other code files by extension, whose imports you gather with a search of your own. If the script fails, gather the same evidence with short `git log --name-only` and search commands.
+
+When the scope is too large for one agent to read in full, also write an outline of it to the scratch directory: each file's exports and function signatures, without bodies. Every agent then gets the outline in place of the full file set and opens the files it needs.
+
+Tell this subagent to read `<skill-dir>/references/structure-reviewer.md`, given as an absolute path, and follow it. Pass it the scope, the path of the evidence file, and the user's constraints. It is read-only: it edits nothing and runs nothing that changes state. Its work ends when it has reported on every file in the scope it was given: it does not widen the review past that scope or start fixing what it finds, and when it cannot finish, it keeps the findings it has already made and reports them with the files it did not review. It reports its findings in the format the reference names, and anything that did not go as briefed, such as a file it could not read.
+
 ## Step 3: Fix Issues
 
-Wait for all agents to complete and aggregate their findings, skipping false positives. Before editing anything, run the checks Step 4 uses and note what already fails, so Step 4 can tell new failures from old ones. Then apply each fix directly.
+Wait for all agents to complete and aggregate their findings, skipping false positives.
 
-Apply a fix only when it keeps the behavior a caller or user can observe (returned values, raised errors that callers handle, persisted or sent data, the order of effects others depend on), and skip it when that cannot be established. Treat a defensive check as live unless every path to it is shown to be already validated; that it never fires in the code in scope does not count, and validation at a trust boundary is the usual case. Keep the signature and behavior of an exported interface that existed before the reviewed change, even when no caller is visible; an export the reviewed change added may change or go.
+When Agent 7 ran, group the findings from every agent under the change that removes them before fixing anything. Work out each change as if the code had been designed for today's requirements from the start: one change often removes several findings that look unrelated, and it often looks like none of them. A special case goes under a change only when that change makes it unnecessary; one the code still needs stays a finding of its own, with the requirement it suggests. Keep a grouping only when all three of these hold after its change: pieces that change together end up together, pieces that do not are no longer tied, and dependencies point toward code that changes less. Drop a grouping that fails any of them and keep its findings separate. Write the groupings and their reasons to the scratch directory as you go, so they survive a compaction.
+
+Before editing anything, run the checks Step 4 uses and note what already fails, so Step 4 can tell new failures from old ones. Then apply each fix directly.
+
+Apply a fix only when it keeps the behavior a caller or user can observe (returned values, raised errors that callers handle, persisted or sent data, the order of effects others depend on), and skip it when that cannot be established. Treat a defensive check as live unless every path to it is shown to be already validated; that it never fires in the code in scope does not count, and validation at a trust boundary is the usual case. Keep the signature and behavior of an exported interface that existed before the reviewed change, even when no caller is visible; an export the reviewed change added may change or go. A grouped change is applied whole under these rules and only inside the scope: it may move logic behind an export, but the export keeps its signature and behavior. When it cannot, do not apply it, and list it as not applicable with the reason. A grouped change that would correct a bug is reported as a possible defect, not applied as a simplification.
 
 Delete a test only when its finding names a remaining test that asserts the same behavior through the same or a more public interface, and the test passed in the check run before any fix. A test that already fails may be catching a real defect, so report it instead.
 
@@ -101,6 +115,8 @@ Skip this step when Step 3 changed nothing. Otherwise run whichever of the proje
 
 For a failure the fixes introduced, fix the cause or undo the edit responsible. Undo only your own edit and leave the user's uncommitted changes intact; never restore a file from git to do it. Never weaken or delete a test to get a check passing. Report failures that were already present before the fixes as pre-existing.
 
-When done, briefly summarize what was fixed, what was undone and why, and which checks ran (or confirm the code was already clean).
+When a grouped change was applied, regenerate the evidence for the files it changed with the same script into a new file in the scratch directory, then launch Agent 7 once more, with the same settings, on those files and that evidence, and report what it finds without starting another round.
+
+When done, briefly summarize what was fixed, what was undone and why, and which checks ran (or confirm the code was already clean). When Agent 7 ran, list each grouped change with the findings it removes beneath it, then the findings no change removes, then the changes not applied, one line each with the reason.
 
 Then use the TaskList tool and proceed to any remaining task.

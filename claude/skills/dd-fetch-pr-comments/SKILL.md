@@ -1,11 +1,11 @@
 ---
 name: dd-fetch-pr-comments
-description: "Fetch and summarize review feedback and conversation from a GitHub PR (unresolved review threads, review bodies, and PR conversation comments) without making changes. Use when the user asks to \"fetch PR comments\", \"show PR comments\", \"check PR for unresolved comments\", \"list review comments\", \"what comments are on the PR\", \"show unresolved threads\", or \"summarize PR feedback\"."
+description: "Fetch and summarize review feedback and conversation from a GitHub PR (unresolved review threads, review bodies, and PR conversation comments, plus resolved threads when asked) without making changes. Use when the user asks to \"fetch PR comments\", \"show PR comments\", \"check PR for unresolved comments\", \"list review comments\", \"what comments are on the PR\", \"show unresolved threads\", \"show resolved threads\", or \"summarize PR feedback\"."
 ---
 
 # Fetch PR Comments
 
-Fetch unresolved review comments, top-level review body comments, and PR conversation comments from a GitHub PR and present them in a readable summary. This is a read-only skill -- it does not evaluate, fix, or reply to any comments.
+Fetch unresolved review comments, top-level review body comments, and PR conversation comments from a GitHub PR and present them in a readable summary. Resolved threads are left out unless they were asked for, for example to check that earlier feedback still holds. This is a read-only skill -- it does not evaluate, fix, or reply to any comments.
 
 ## Step 1: Fetch Comments
 
@@ -27,7 +27,7 @@ Output shape:
 }
 ```
 
-Filter review threads to unresolved only. Filter reviews to those with a non-empty body, excluding `PENDING` state (unsubmitted drafts). Filter issue comments to those with a non-empty body.
+Filter review threads to unresolved only; when resolved threads were asked for, keep them as well, in a separate group. Filter reviews to those with a non-empty body, excluding `PENDING` state (unsubmitted drafts). Filter issue comments to those with a non-empty body.
 
 ## Step 2: Present Results
 
@@ -37,7 +37,7 @@ Display a summary header followed by comments grouped by file.
 
 - PR title and link
 - Branch: `head` -> `base`
-- Total threads / unresolved threads
+- Total threads / unresolved threads (and resolved threads, when they were asked for)
 
 **Top-level review comments (if any):**
 
@@ -89,6 +89,10 @@ For each file with unresolved threads, show:
 > **@reply-author:** Reply body
 ````
 
+**Resolved threads (only when asked for):**
+
+After the unresolved threads, show the resolved ones under `## Resolved Threads`, grouped by file in the same format, each heading marked `[resolved]`.
+
 **Formatting rules:**
 - Show top-level review body comments first, grouped under "Review Comments"
 - Show PR conversation comments next, grouped under "Issue Comments", ordered by `createdAt`
@@ -100,7 +104,7 @@ For each file with unresolved threads, show:
 - Mark outdated threads with `[outdated]`
 - Use blockquotes for comment bodies
 - For threads with multiple comments, show each comment with its author
-- If there are zero unresolved threads, zero review body comments, and zero issue comments, say so and skip the remaining output
+- If there are zero unresolved threads, zero review body comments, zero issue comments, and no resolved threads to show, say so and skip the remaining output
 
 Then use the TaskList tool and proceed to any remaining task.
 

@@ -1,6 +1,6 @@
 ---
 name: dd-create-test-plan
-description: "Analyze what changed and generate a structured test plan at .daily-dev/test-plan.md covering four escalating levels: basic functionality, complex operations, adversarial testing, and cross-cutting scenarios. Use when the user asks to \"create a test plan\", \"plan tests\", \"what should I test\", \"generate test scenarios\", \"test plan for this PR\", or \"what are the test cases\"."
+description: "Analyze what changed and generate a structured test plan at .daily-dev/test-plan.md that traces user journeys through their side effects across four escalating levels: basic functionality, complex operations, adversarial testing, and cross-cutting scenarios. Use when the user asks to \"create a test plan\", \"plan tests\", \"what should I test\", \"generate test scenarios\", \"test plan for this PR\", or \"what are the test cases\"."
 ---
 
 # Create Test Plan
@@ -28,6 +28,21 @@ After identifying scope, read the actual code in depth to understand:
 - Error paths and edge cases
 - Other features or components that could be affected
 
+Map each changed file to the pages or commands that exercise it, and expand each into the user journeys that pass through it:
+
+| Changed file | Pages or commands to test |
+|---|---|
+| A page, view, or route handler | The pages or routes it serves (list, detail, create, edit) |
+| A shared component | Every page that renders it |
+| A layout or global stylesheet | All key pages, at least the entry page |
+| A helper or util | The pages or commands that call it |
+| Client-side behavior (a script or controller) | The pages where it is wired |
+| A CLI command, flag, or its parser | That command, and the commands sharing the parser |
+
+Include the neighbouring journeys a change could plausibly break even though no changed file belongs to them, such as a journey that reads the data a changed one writes.
+
+Note the personas the project documents (in its README or product docs), if any; the experience checks in Step 4 use them.
+
 Then read the existing coverage: find the tests that import the changed files or exercise the affected flows. A behavior counts as covered only when you can name a test's input and the outcome it asserts. A test double that replaces something the behavior really calls marks where coverage stops, so the real call past it is still open; it is usually a mock of the network, a backend, the database, auth, or a third-party service, and seeded test data is not one. Stop once every behavior in scope is either named as covered or marked open.
 
 ## Step 3: Determine Testing Approach
@@ -45,6 +60,14 @@ Read the dev-server setting first: run `.daily-dev/bin/dd-config get commands.de
 
 For each level, generate specific, actionable test scenarios tailored to the actual change. Each scenario needs exact steps and an expected outcome. Aim scenarios at the behaviors existing coverage leaves open; add one for a covered behavior only when there is reason to doubt its test.
 
+Write each scenario as a journey through five parts:
+
+- **Entry** — how the user arrives (a link, a redirect, a notification, a deep link, a command line)
+- **Action** — what they do
+- **Result** — what should happen
+- **Destination** — where they land, and whether the right item is shown, focused, or scrolled into view with the right data
+- **Aftermath** — where each side effect ends up: an email or notification reaches the right recipient with sensible content and its link leads to the right place, a job finishes, a created record shows correctly wherever it should. That a side effect fired is not the expected outcome
+
 ### Level 1: Basic Functionality
 
 Does the feature work at all? Verify the happy path and the most obvious behavior.
@@ -52,6 +75,7 @@ Does the feature work at all? Verify the happy path and the most obvious behavio
 - Core feature works as described
 - Expected output/UI matches the spec or PR description
 - No regressions in directly related functionality
+- Experience checks: walk each journey as each documented persona (one generic user when the project documents none) and say what to watch for: copy that does not match how that persona thinks, an extra step, missing feedback, a slow-feeling step. The run records such friction even when the scenario passes
 
 ### Level 2: Complex Operations
 
@@ -66,6 +90,9 @@ Combine multiple actions in sequence. Verify state consistency across operations
 Actively try to break the feature. Explore boundary conditions and unexpected inputs.
 
 - Invalid, empty, or extreme inputs
+- Empty states: no data yet shows a sensible empty view, not a blank or broken one
+- Boundaries: zero, maximum values, very long text, special characters, unicode
+- Re-entry: double submit, the back button after submitting, a refresh mid-flow, a stale tab acting on data that changed elsewhere
 - Rapid repeated actions
 - Interrupting operations midway (cancel, disconnect, close)
 - Resource limits (very large files, deep structures, long names)
@@ -78,6 +105,7 @@ Explore state interactions across system boundaries. These surface the hardest b
 - Concurrent modifications from different sources
 - State transitions (online to offline to online, foreground to background)
 - Interactions with other features that share state
+- Neighbouring journeys from Step 2 that the change could break: re-test them end to end
 - Race conditions between asynchronous operations
 
 ### When a Level Does Not Apply
@@ -102,6 +130,15 @@ Create the `<artifacts>/` directory if it does not exist. Write the plan to `<ar
 - <Behavior> — covered by `<test>` (<input> → <asserted outcome>)
 - <Behavior> — open past the mock of <dependency>
 
+## Pages and Commands
+
+| Changed file | Pages or commands to test |
+|---|---|
+| `<file>` | <pages, routes, or commands> |
+
+Neighbouring journeys: <journeys the change could break, and why>
+Personas: <documented personas, or "generic user">
+
 ## Approach
 
 <Testing approach: agent-browser / claude-in-chrome / computer-use / terminal>
@@ -109,20 +146,22 @@ Create the `<artifacts>/` directory if it does not exist. Write the plan to `<ar
 
 ## Level 1: Basic Functionality
 
-- [ ] **<Test name>** — <Steps to perform> → Expected: <expected outcome>
+- [ ] **<Test name>** (<persona>) — Entry: <how the user arrives> → <steps to perform> → Expected: <result>; lands on <destination>; aftermath: <where each side effect ends up>
 
 ## Level 2: Complex Operations
 
-- [ ] **<Test name>** — <Steps to perform> → Expected: <expected outcome>
+- [ ] **<Test name>** — Entry: <how the user arrives> → <steps to perform> → Expected: <result>; lands on <destination>; aftermath: <where each side effect ends up>
 
 ## Level 3: Adversarial Testing
 
-- [ ] **<Test name>** — <Steps to perform> → Expected: <expected outcome>
+- [ ] **<Test name>** — Entry: <how the user arrives> → <steps to perform> → Expected: <result>; lands on <destination>; aftermath: <where each side effect ends up>
 
 ## Level 4: Cross-Cutting Scenarios
 
-- [ ] **<Test name>** — <Steps to perform> → Expected: <expected outcome>
+- [ ] **<Test name>** — Entry: <how the user arrives> → <steps to perform> → Expected: <result>; lands on <destination>; aftermath: <where each side effect ends up>
 ```
+
+Drop the destination or aftermath part of a scenario that has none, such as a command with no side effects.
 
 Then use the TaskList tool and proceed to any remaining task.
 
