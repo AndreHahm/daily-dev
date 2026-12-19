@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.4](https://github.com/AndreHahm/daily-dev/compare/v0.2.3...v0.2.4) (2026-12-19)
+
+
+### Features
+
+* add dd-refresh-knowledge and port review, workflow, and authoring safeguards ([#117](https://github.com/AndreHahm/daily-dev/issues/117)) ([ea9644a](https://github.com/AndreHahm/daily-dev/commit/ea9644aaec840876c93012f62cc2a189ea987e63))
+* adopt review, debugging, handoff, and test safeguards ([#115](https://github.com/AndreHahm/daily-dev/issues/115)) ([0239248](https://github.com/AndreHahm/daily-dev/commit/0239248a3a3f5cac9a67e83e7dd79b98d95555a9))
+
 ## [0.2.3](https://github.com/AndreHahm/daily-dev/compare/v0.2.2...v0.2.3) (2026-12-18)
 
 
