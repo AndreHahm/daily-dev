@@ -104,6 +104,10 @@ CODEX_LARGE_FILES = {
     os.path.join("codex", "skills", "dd-create-skill", "references", "best-practices.md"):
         "dd-create-skill Step 4 reads it in line ranges",
 }
+# A subagent starts in the user's project, so a reference it is told to read needs an absolute path (<skill-dir>/references/...).
+SUBAGENT_BRIEF = re.compile(r"\b(?:subagent|sub-agent|Agent tool|spawn_agent|instruct)", re.I)
+RELATIVE_REFERENCE_READ = re.compile(r"\breads?\b.{0,40}?\[?`?references/[\w-]+\.md", re.I)
+OWN_REFERENCE = re.compile(r"\bif you are a sub-?agent\b", re.I)
 IMPLICIT_OFF = re.compile(r"^[^#\n]*\ballow_implicit_invocation:\s*false\b", re.M | re.I)
 SKIP_DIRS = {".git", ".temp", ".claude", ".agentkit", ".daily-dev", ".idea", "plans", "node_modules"}
 
@@ -320,6 +324,11 @@ def check_invocation_and_size():
                         problem(f"{rel}: frontmatter sets disable-model-invocation: true; skills invoke each other")
                     if f == "openai.yaml" and os.path.basename(dirpath) == "agents" and IMPLICIT_OFF.search(read(rel)):
                         problem(f"{rel}: sets allow_implicit_invocation: false; skills invoke each other")
+                    if f.endswith(".md"):
+                        for n, line in enumerate(read(rel).splitlines(), 1):
+                            if (SUBAGENT_BRIEF.search(line) and RELATIVE_REFERENCE_READ.search(line) and not OWN_REFERENCE.search(line)
+                                    and "absolute path" not in line and "<skill-dir>" not in line):
+                                problem(f"{rel}:{n}: tells a subagent to read a relative references/ path; pass <skill-dir>/references/<file>.md as an absolute path")
                     if ed == "codex" and f.endswith(".md") and rel not in CODEX_LARGE_FILES and os.path.getsize(full) > CODEX_READ_LIMIT:
                         problem(f"{rel}: {os.path.getsize(full)} bytes is more than one Codex tool output keeps; add it to CODEX_LARGE_FILES with how it is read")
     for rel in CODEX_LARGE_FILES:

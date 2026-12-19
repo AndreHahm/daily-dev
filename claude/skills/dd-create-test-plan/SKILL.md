@@ -41,6 +41,8 @@ Map each changed file to the pages or commands that exercise it, and expand each
 
 Include the neighbouring journeys a change could plausibly break even though no changed file belongs to them, such as a journey that reads the data a changed one writes.
 
+Note which journeys reach OAuth, email, payments, SMS, or another third-party API, and the local stand-in the project has for each (test keys, a mail catcher, fixtures, a sandbox mode). A test run drives these services only through stand-ins, never spending money, mailing or messaging real people, or writing to a hosted system.
+
 Note the personas the project documents (in its README or product docs), if any; the experience checks in Step 4 use them.
 
 Then read the existing coverage: find the tests that import the changed files or exercise the affected flows. A behavior counts as covered only when you can name a test's input and the outcome it asserts. A test double that replaces something the behavior really calls marks where coverage stops, so the real call past it is still open; it is usually a mock of the network, a backend, the database, auth, or a third-party service, and seeded test data is not one. Stop once every behavior in scope is either named as covered or marked open.
@@ -67,6 +69,8 @@ Write each scenario as a journey through five parts:
 - **Result** — what should happen
 - **Destination** — where they land, and whether the right item is shown, focused, or scrolled into view with the right data
 - **Aftermath** — where each side effect ends up: an email or notification reaches the right recipient with sensible content and its link leads to the right place, a job finishes, a created record shows correctly wherever it should. That a side effect fired is not the expected outcome
+
+Mark a step no stand-in covers "needs human verify": the run never drives it and records SKIP, leaving it for a person to check, including when it runs unattended. Mark a step only a person can do (a third-party sign-in, an emailed code, a permission prompt) "human step": the run pauses for the user there, and records SKIP when no user is present. Name each test user a scenario needs, since the run gives each one its own browser session, and the data it seeds, so the run can delete it afterwards.
 
 ### Level 1: Basic Functionality
 
@@ -143,6 +147,9 @@ Personas: <documented personas, or "generic user">
 
 <Testing approach: agent-browser / claude-in-chrome / computer-use / terminal>
 <Dev server command if applicable>
+Stand-ins: <service → stand-in, or "needs human verify">
+Test users and seeded data: <users, and data to delete after the run>
+Status: each scenario is recorded PASS, FAIL, or SKIP; the run overall is PASS, PARTIAL, UNVERIFIED (nothing passed or failed), or FAIL
 
 ## Level 1: Basic Functionality
 
@@ -161,7 +168,7 @@ Personas: <documented personas, or "generic user">
 - [ ] **<Test name>** — Entry: <how the user arrives> → <steps to perform> → Expected: <result>; lands on <destination>; aftermath: <where each side effect ends up>
 ```
 
-Drop the destination or aftermath part of a scenario that has none, such as a command with no side effects.
+Append `[needs human verify]` or `[human step]` to a scenario that has one. Drop the destination or aftermath part of a scenario that has none, such as a command with no side effects.
 
 Then use the TaskList tool and proceed to any remaining task.
 

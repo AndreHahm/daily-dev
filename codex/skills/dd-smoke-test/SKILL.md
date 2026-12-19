@@ -32,7 +32,7 @@ Read the project's commands from settings first: run `.daily-dev/bin/dd-config g
 Before drafting tests, check whether there is something to exercise:
 
 - **No user-visible change in the resolved scope** — look for an existing integration test target that covers the change and is not part of the default test suite (so it hasn't already run in this session). If one exists, run it via the Integration Test Path in Step 4. If nothing exists, report that there is no interactive surface to verify and no separate integration suite to fall back on, then stop.
-- **Required infrastructure cannot be stood up in this session** (backend service, auth provider, seed data, external dependency) — report blocked, naming what is missing, then stop.
+- **No scoped flow can run at all**, because required infrastructure cannot be stood up in this session (backend service, auth provider, seed data, external dependency) — report blocked, naming what is missing, then stop. When only some steps lack infrastructure or a stand-in, plan the rest and record those steps SKIP.
 
 Otherwise, read the existing coverage first: find the tests that import the changed files or exercise the scoped flows. A behavior counts as covered only when you can name a test's input and the outcome it asserts. A test double that replaces something the behavior really calls marks where coverage stops, so the real call past it is still open; it is usually a mock of the network, a backend, the database, auth, or a third-party service, and seeded test data is not one. Stop once every behavior in scope is either named as covered or marked open.
 
@@ -41,6 +41,8 @@ Then design targeted smoke tests. Give each scoped flow one end-to-end interacti
 1. Exercise a specific flow from the determined scope
 2. Verify the happy path works end-to-end, or the open behavior it targets
 3. Check one obvious edge case if applicable
+
+Drive OAuth, email, payments, SMS, and other third-party APIs only through the project's local stand-ins (test keys, a mail catcher, fixtures, a sandbox mode), never spending money, mailing or messaging real people, or writing to a hosted system, because a smoke test must leave the outside world untouched. Mark a step no stand-in covers "needs human verify" instead of running it. A step only a person can do, such as a third-party sign-in, an emailed code, or a permission prompt, pauses for the user with `request_user_input`. When `request_user_input` is unavailable (for example in a sub-agent or in Default mode without the feature flag), it is SKIP.
 
 Output the plan as text:
 
@@ -52,6 +54,7 @@ Smoke Test Plan:
 2. [Interaction with the running app] — what the interaction verifies
 3. [Interaction with the running app] — what the interaction verifies
 
+Stand-ins: [service → stand-in, or "needs human verify"; human-only steps]
 Approach: [browser-use@openai-bundled / computer-use@openai-bundled / terminal]
 Dev server command: [command]
 ```
@@ -59,6 +62,8 @@ Dev server command: [command]
 ## Step 4: Execute
 
 If a project-specific testing skill or MCP tool was identified in Step 2, use that. The paths below are fallbacks.
+
+Each test's status comes from evidence: PASS, FAIL, or SKIP (needs human verify, or a human-only step with no user to ask). An action that reports success, such as a toast, a 200, or a "sent", is not a pass by itself: check its observable effect, such as the record that now shows, the message in the mail catcher, or the changed file. A FAIL stays FAIL until a retest of the same step passes; when the retest passes with the code unchanged, record PASS marked flaky, with both results, because the failure may come back. Use one browser session (context or profile) per test user, so one user's cookies and storage never stand in for another's.
 
 ### Web App Path
 
@@ -70,7 +75,7 @@ Core verification loop per test:
 2. Snapshot and verify expected UI elements exist
 3. Interact (fill forms, click buttons, navigate)
 4. Re-snapshot and verify the expected outcome
-5. Record pass/fail
+5. Record PASS, FAIL, or SKIP
 
 Close the browser session and stop the dev server if this skill started it.
 
@@ -83,7 +88,7 @@ Core verification loop per test:
 1. Capture the UI state
 2. Interact with the relevant controls
 3. Re-capture and verify the expected outcome
-4. Record pass/fail
+4. Record PASS, FAIL, or SKIP
 
 ### Screenshots
 
@@ -102,7 +107,7 @@ Core verification loop per test:
 1. Run the command with expected inputs
 2. Check stdout/stderr for expected output
 3. Verify side effects (files created, data changed)
-4. Record pass/fail
+4. Record PASS, FAIL, or SKIP
 
 ### Integration Test Path
 
@@ -112,7 +117,7 @@ Core verification loop per run:
 
 1. Run the command
 2. Capture exit code and the relevant summary output
-3. Record pass/fail per named test when the output exposes them, otherwise overall
+3. Record PASS, FAIL, or SKIP (a test the suite itself skipped) per named test when the output exposes them, otherwise overall
 
 Do not invent a target if none was found in Step 3 — that gate already stopped.
 
@@ -124,9 +129,18 @@ Present a summary:
 Smoke Test Results:
 - [PASS] Test 1: description
 - [FAIL] Test 2: description — [what went wrong]
-- [PASS] Test 3: description
+- [SKIP] Test 3: description — [needs human verify, or the human-only step]
 
-Overall: X/Y passed
+Overall: PASS | PARTIAL | UNVERIFIED | FAIL — X/Y passed, Z skipped
+```
+
+Overall is PASS when every test passed, FAIL when any failed, PARTIAL when none failed and some passed but some were skipped, and UNVERIFIED when none failed and none passed: a run that verified nothing is not a partial pass. Mark flaky tests in the results.
+
+When the run was blocked (Step 3's gate, or a port held by another process), report that instead:
+
+```
+Smoke Test Results: BLOCKED — [what is missing, or the port and the process holding it]
+Not run: [the planned or scoped flows]
 ```
 
 If any test failed, include the relevant snapshot, screenshot, or output showing the failure. List the screenshots saved under `.daily-dev/screenshots/`, and the ones deleted for what they showed.
@@ -137,7 +151,7 @@ Then update or check the active plan and proceed to any remaining task.
 
 ## Rules
 
-- Always clean up: close browser sessions, stop dev servers started by this skill, and remove any worktree it created.
+- Always clean up: close browser sessions, stop dev servers started by this skill, remove any worktree it created, and delete the data it seeded.
 - Never modify code. This skill is read-only verification. If a test fails, report the failure — do not attempt to fix it.
 - If the dev server fails to start, report the error and stop.
 - Keep tests focused on the determined scope.

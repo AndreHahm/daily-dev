@@ -25,6 +25,8 @@ Draft a title and description by the Description Writing rules below, embedding 
 
 ## Step 3: Confirm and Create
 
+Before pushing, check the branch against the vulnerability rule under Rules. When it would publish a vulnerability it does not fix, or the fault is in an upstream project, push nothing and create no PR: tell the user as that rule says, mark the remaining tasks deleted with `TaskUpdate`, and then use the TaskList tool and proceed to any remaining task.
+
 Use `AskUserQuestion` for confirmation and the attachment choice only. Write the drafted body to `.daily-dev/pr/body.md` with the Write tool, then make sure the branch is on the remote (if it has no upstream, run `git push -u origin HEAD`; if it has unpushed commits, run `git push`) and create the PR against the base Step 1 resolved with `gh pr create --base --body-file`:
 
 ```bash
@@ -112,3 +114,4 @@ stateDiagram-v2
 ## Rules
 
 - Don't reference Daily-Dev's working files, in `.daily-dev/` or the artifact root (filenames, requirement IDs, shell references, headings), in the title or body. Gitignored files are missing for anyone reading without local copies, and a tracked artifact root holds working notes that move or get deleted, so these references would not stay meaningful.
+- Never write an unfixed vulnerability into the title, body, or a branch you push: the PR and the branch can be read by everyone with access to the repository. Describe a security fix by the behavior it changes, not by how the flaw could be exploited. When the branch would publish a vulnerability it does not fix, or the fault is in an upstream project, do not push or create the PR; tell the user, and for an upstream fault name that project's private reporting channel (its security policy or private vulnerability reporting).

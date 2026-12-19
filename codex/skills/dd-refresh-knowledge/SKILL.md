@@ -117,7 +117,7 @@ If you are a sub-agent, or `request_user_input` is otherwise unavailable, apply 
 
 Use `update_plan` to add one step per approved edit to a project skill ("Run `$dd-create-skill` for <skill-name>") before applying anything. Then:
 
-1. **Instruction files** — Edit in place with `apply_patch`, matching the file's tone and format.
+1. **Instruction files** — Edit in place with `apply_patch`, matching the file's tone and format, and outside any block another tool manages (marked by lines such as `<!-- NAME_START -->` and `<!-- NAME_END -->`), since that tool rewrites the block on its next sync. An addition goes after the block; a change that belongs inside one is not applied, and Step 8 lists it under **Not applied**.
 2. **Project memory** — Edit or remove the memory file; when you found an index that lists the note, update or remove its line there too.
 3. **Project skills** — An edit to a project skill goes through `$dd-create-skill`: run it for each approved edit, passing the change and its evidence. A Delete of a whole skill removes its folder directly.
 4. **Deletes** — Remove the file or section, and clean up the decorative inbound links found in Step 4.

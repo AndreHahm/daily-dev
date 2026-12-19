@@ -117,7 +117,7 @@ If you are a subagent, `AskUserQuestion` is not available: apply nothing, mark S
 
 Use `TaskCreate` to add one task per approved edit to a project skill ("Run `/dd-create-skill` for <skill-name>") before applying anything. Then:
 
-1. **Instruction files and rules** — Edit in place, matching the file's tone and format.
+1. **Instruction files and rules** — Edit in place, matching the file's tone and format, and outside any block another tool manages (marked by lines such as `<!-- NAME_START -->` and `<!-- NAME_END -->`), since that tool rewrites the block on its next sync. An addition goes after the block; a change that belongs inside one is not applied, and Step 8 lists it under **Not applied**.
 2. **Auto memory** — Edit or remove the memory file, and update or remove its line in `MEMORY.md`.
 3. **Project skills** — An edit to a project skill goes through `/dd-create-skill`: run it for each approved edit, passing the change and its evidence. A Delete of a whole skill removes its folder directly.
 4. **Deletes** — Remove the file or section, and clean up the decorative inbound links found in Step 4.

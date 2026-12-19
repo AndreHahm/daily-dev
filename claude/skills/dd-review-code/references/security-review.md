@@ -18,6 +18,7 @@ Do not treat the existence of a check, sanitizer, or authorization guard as proo
 - **Insecure defaults** — debug mode, permissive CORS, disabled TLS verification, fail-open behavior
 - **Deserialization** — untrusted data deserialization without type constraints
 - **Dependency risks** — new dependencies with known CVEs, removed security-related dependencies
+- **Lockfile red flags** — in a changed lockfile, an entry that adds a new source host or registry, resolves from a git URL, a local file, or a link instead of the registry, changes its integrity hash while keeping its version, or adds an install script (a preinstall, install, or postinstall hook, or the ecosystem's equivalent). Each lets code nobody reviewed run at install time, and whoever controls the source controls that code, so it meets criterion 3 below. Flag it unless the change states why (a deliberate registry move, a fork pinned on purpose), and quote the lockfile line
 - **Race conditions** — TOCTOU bugs, unprotected shared state in security-critical paths
 - **Transformation chain bypasses** — validation or sanitization that runs before encoding, decoding, normalization, or type coercion, allowing the constrained value to diverge after transformation
 - **State and invariant violations** — workflow bypasses where security-critical operations proceed without required preconditions, missing state guards on multi-step processes

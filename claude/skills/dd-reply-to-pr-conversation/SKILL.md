@@ -51,7 +51,7 @@ Then use `AskUserQuestion` to ask whether to post. Offer:
 
 ## Step 4: Post the Comment
 
-Auto-detect owner, repo, and PR number from the current branch if not provided. Write the drafted body to `.daily-dev/pr/comment.md` with the Write tool, then post via the issue-comments REST endpoint:
+Auto-detect owner, repo, and PR number from the current branch if not provided. Write the drafted body, followed by a final line `<!-- dd-reply -->`, to `.daily-dev/pr/comment.md` with the Write tool, then post via the issue-comments REST endpoint:
 
 ```bash
 gh api -X POST \
@@ -65,5 +65,6 @@ Then use the TaskList tool and proceed to any remaining task.
 
 ## Rules
 
+- Keep the final `<!-- dd-reply -->` line in every posted body. The hidden marker identifies the reply as Daily-Dev's, so a PR watch does not take it for new feedback.
 - Never close the PR, resolve a thread, or edit existing comments. Only post a new issue comment.
 - If the post fails, report the failure and leave the drafted body in the output so the user can post it manually.
