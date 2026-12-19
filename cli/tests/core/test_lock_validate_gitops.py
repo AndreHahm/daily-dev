@@ -94,6 +94,7 @@ def test_main_checkout_maps_a_linked_worktree_to_the_main_one(tmp_path):
     repo = make_repo(tmp_path / "repo")
     git(repo, "worktree", "add", "-q", "-b", "side", str(tmp_path / "side"))
     side = gitops.toplevel(tmp_path / "side")
+    assert side is not None
     assert gitops.main_checkout(side) == repo
     assert gitops.main_checkout(repo) == repo
 
@@ -112,6 +113,7 @@ def test_a_bare_repository_maps_every_worktree_to_itself(tmp_path, bare_name):
     git(bare, "worktree", "add", "-q", str(bare.parent / "0first"), "first")
     for name in ("a", "b", "0first"):
         root = gitops.toplevel(bare.parent / name)
+        assert root is not None
         assert gitops.main_checkout(root) == root
 
 
