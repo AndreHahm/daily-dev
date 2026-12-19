@@ -120,6 +120,8 @@ Claude Code's built-in plan mode is a starting point, but it tends to produce pl
 
 Every sub-skill works standalone too. Run [`/dd-draft-plan`](claude/skills/dd-draft-plan/SKILL.md) directly if you want to draft a plan without the rest of the pipeline. Run [`/dd-refine-plan`](claude/skills/dd-refine-plan/SKILL.md) on a plan you wrote yourself. Run [`/dd-implement-plan`](claude/skills/dd-implement-plan/SKILL.md) in a fresh session on any plan file. Run [`/dd-draft-spec`](claude/skills/dd-draft-spec/SKILL.md) to write a spec without committing to the full pipeline.
 
+Before planning, three skills help decide what to plan. [`/dd-ideate`](claude/skills/dd-ideate/SKILL.md) generates grounded ideas for an area and keeps the five to seven that survive a fresh-context check. [`/dd-bakeoff`](claude/skills/dd-bakeoff/SKILL.md) settles a consequential design fork by having independent agents propose competing solutions and a blind judge compare them, and picks one only when the evidence holds. [`/dd-draft-strategy`](claude/skills/dd-draft-strategy/SKILL.md) writes the product strategy that feature suggestions read, from your answers only.
+
 ### Shells and the Spec-Mode Flow
 
 In spec mode, [`/dd-draft-shells`](claude/skills/dd-draft-shells/SKILL.md) decomposes the spec into **shells**: structured decomposition artifacts that capture the wiring invariants (Produces, Consumes, Covers spec requirements) and high-level Implementation Steps. Shells lock in the decomposition — what each session builds, what it depends on, what spec requirements it covers — without committing to concrete file paths. [`/dd-refine-plan`](claude/skills/dd-refine-plan/SKILL.md) reviews and tightens the shells until stable.
@@ -290,6 +292,15 @@ remove the AI tells from this draft, /dd-plain-prose  ← edits only the sentenc
 # Exploring an idea before planning
 /dd-idea-refinement an offline mode for the app  ← options, challenge, one-pager → /dd-planning
 
+# Finding what to build next in an area
+/dd-ideate onboarding  ← grounded ideas from six angles, verified; 5-7 survivors → /dd-idea-refinement or /dd-planning
+
+# Settling a hard design fork
+/dd-bakeoff how should sync handle conflicts  ← three independent proposals, a blind judge, a verified pick
+
+# Writing down the product strategy
+/dd-draft-strategy  ← interview for STRATEGY.md; every answer is yours
+
 # Assessing strengths and choosing what to build
 /dd-swot-analysis
 /dd-suggest-features  ← ranked backlog from the SWOT, audit, or issue themes
@@ -299,6 +310,12 @@ remove the AI tells from this draft, /dd-plain-prose  ← edits only the sentenc
 
 # Picking the next issue to work on
 /dd-pick-next-issue
+
+# Catching up on recent work
+/dd-recap since Monday  ← grouped commits and PRs with their reasons
+
+# Working in an isolated worktree
+/dd-worktree  ← new worktree for this task; removes it safely when done
 
 # Extracting session learnings
 /dd-self-improve

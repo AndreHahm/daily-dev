@@ -610,6 +610,140 @@ def bin_symlinked_source_refused(box):
     check(code == 2 and out and "symbolic link" in out["errors"][0], f"a symlinked project file is not promoted, got {code} {out}")
 
 
+def retired_schema(d):
+    """A registry with one entry of each kind, on top of the shipped schema."""
+    d["x-retired"] = {
+        "//": "test entries",
+        "watchPr.oldTimer": {"kind": "remove", "reason": "No longer does anything."},
+        "peerReview.enabled": {"kind": "migrate", "target": "peerReview.mode", "values": {"true": "auto", "false": "off"},
+                               "reason": "Renamed to peerReview.mode."},
+        "watchLength": {"kind": "migrate", "target": "watchPr.duration", "reason": "Renamed to watchPr.duration."},
+        "oldReviewers": {"kind": "relocate", "file": "reviewers.json", "target": "list", "reason": "Moved to reviewers.json."},
+        "watchPr.duration": {"kind": "remove", "reason": "a current setting, so the resolver skips this entry"},
+        "broken": {"kind": "migrate", "reason": "no target, so the resolver skips this entry"},
+    }
+
+
+def retired_registry_shipped(box):
+    with open(os.path.join(ROOT, "config", "config.schema.json"), encoding="utf-8") as f:
+        schema = json.load(f)
+    leaves = set()
+
+    def walk(spec, prefix):
+        for name, sub in spec.get("properties", {}).items():
+            if sub.get("type") == "object" and "properties" in sub:
+                walk(sub, f"{prefix}{name}.")
+            else:
+                leaves.add(f"{prefix}{name}")
+    walk(schema, "")
+    need = {"remove": (), "migrate": ("target",), "relocate": ("file", "target")}
+    targets = {}
+    for key, entry in schema.get("x-retired", {}).items():
+        if key.startswith("//"):
+            continue
+        check(key not in leaves and not any(k.startswith(key + ".") for k in leaves),
+              f"retired key {key} is also a current setting")
+        check(isinstance(entry, dict) and entry.get("kind") in need and isinstance(entry.get("reason"), str)
+              and all(isinstance(entry.get(n), str) for n in need.get(entry.get("kind"), ())),
+              f"retired key {key} needs a kind, a reason, and that kind's fields, got {entry}")
+        if isinstance(entry, dict) and entry.get("kind") == "migrate":
+            check(entry.get("target") in leaves, f"retired key {key} migrates to {entry.get('target')}, which is not a setting")
+            check(entry.get("target") not in targets,
+                  f"retired keys {targets.get(entry.get('target'))} and {key} both migrate to {entry.get('target')}")
+            targets[entry.get("target")] = key
+
+
+def retired_warns(box):
+    resolver = os.path.join(install_copy(box, schema=retired_schema), "dd-config")
+    box.team({"watchPr": {"oldTimer": 5, "duration": "1h"}, "peerReview": {"enabled": False}, "bogus": 1})
+    code, out, _ = box.run("get", "watchPr.duration", "peerReview.mode", resolver=resolver)
+    w = out["warnings"] if out else []
+    check(code == 0 and out["settings"]["watchPr.duration"]["value"] == "1h"
+          and out["settings"]["peerReview.mode"] == {"value": "auto", "source": "default"},
+          f"a retired key is ignored on read, got {code} {out}")
+    check(any("watchPr.oldTimer is retired and ignored: No longer does anything." in x and ".daily-dev/bin/dd-config migrate --layer team removes it" in x for x in w)
+          and any("peerReview.enabled is retired" in x and "moves it to peerReview.mode" in x for x in w)
+          and any("unknown setting bogus" in x for x in w) and not any("unknown setting watchPr.oldTimer" in x for x in w),
+          f"a retired key warns with its reason instead of unknown setting, got {w}")
+    check(box.read("repo/.daily-dev.json")["watchPr"]["oldTimer"] == 5, "reading never changes the layer file")
+    code, out, _ = box.run("validate", resolver=resolver)
+    check(code == 1 and any("oldTimer is retired" in p for p in out["problems"]), f"validate lists a retired key, got {code} {out}")
+    code, _, err = box.run("get", "peerReview.enabled", resolver=resolver)
+    check(code == 1 and "is retired: Renamed to peerReview.mode.; set peerReview.mode instead" in err, f"get of a retired key names it, got {err}")
+    code, _, err = box.run("set", "watchPr.oldTimer", "3", "--layer", "user", resolver=resolver)
+    check(code == 1 and "is retired" in err, f"set of a retired key is refused, got {err}")
+    box.team({"broken": 1})
+    code, out, _ = box.run("get", "watchPr.duration", resolver=resolver)
+    check(out["settings"]["watchPr.duration"]["value"] == "2h" and any("unknown setting broken" in x for x in out["warnings"]),
+          f"a malformed registry entry is ignored, and a current setting is never retired, got {out}")
+
+
+def retired_migrate(box):
+    resolver = os.path.join(install_copy(box, schema=retired_schema), "dd-config")
+    box.team({"watchPr": {"oldTimer": 5, "quietSeconds": 60}, "peerReview": {"enabled": False}, "keep": 1})
+    code, out, _ = box.run("migrate", "--layer", "team", "--dry-run", resolver=resolver)
+    check(code == 0 and out["dryRun"] and out["changed"] and box.read("repo/.daily-dev.json")["peerReview"] == {"enabled": False},
+          f"a dry run reports and writes nothing, got {code} {out}")
+    code, out, _ = box.run("migrate", "--layer", "team", resolver=resolver)
+    team = box.read("repo/.daily-dev.json")
+    actions = {c["key"]: c["action"] for c in (out or {}).get("changes", [])}
+    check(code == 0 and actions == {"watchPr.oldTimer": "removed", "peerReview.enabled": "migrated"}
+          and team == {"watchPr": {"quietSeconds": 60}, "peerReview": {"mode": "off"}, "keep": 1},
+          f"migrate removes, renames with the value map, and keeps other keys, got {code} {out} {team}")
+    code, out, _ = box.run("migrate", "--layer", "team", resolver=resolver)
+    check(code == 0 and out["changed"] is False and out["changes"] == [], f"a second migrate has nothing to do, got {out}")
+
+
+def retired_migrate_no_overwrite(box):
+    resolver = os.path.join(install_copy(box, schema=retired_schema), "dd-config")
+    box.user({"watchLength": "9h", "watchPr": {"duration": "3h"}})
+    box.local({"watchLength": "45m"})
+    code, out, _ = box.run("migrate", "--layer", "user", resolver=resolver)
+    user = box.read("home/.daily-dev/config.json")
+    check(code == 0 and out["changes"][0]["action"] == "removed" and "already set" in out["changes"][0]["note"]
+          and user["settings"] == {"watchPr": {"duration": "3h"}} and user["repoMode"] == "clone",
+          f"a target already set keeps its value, got {out} {user}")
+    code, out, _ = box.run("migrate", "--layer", "local", resolver=resolver)
+    check(code == 0 and out["changes"][0]["action"] == "migrated" and box.read("repo/.daily-dev/config.local.json") == {"watchPr": {"duration": "45m"}},
+          f"an unset target takes the value, got {out}")
+    box.local({"watchLength": "soon"})
+    code, out, _ = box.run("migrate", "--layer", "local", resolver=resolver)
+    check(code == 0 and out["changes"][0]["action"] == "kept" and box.read("repo/.daily-dev/config.local.json") == {"watchLength": "soon"},
+          f"a value the target rejects stays where it is, got {out}")
+
+
+def retired_shared_target(box):
+    def shared(d):
+        retired_schema(d)
+        d["x-retired"]["peerReview.on"] = {"kind": "migrate", "target": "peerReview.mode", "reason": "Renamed to peerReview.mode."}
+    resolver = os.path.join(install_copy(box, schema=shared), "dd-config")
+    box.team({"peerReview": {"enabled": False, "on": "auto"}})
+    code, out, _ = box.run("get", "peerReview.mode", resolver=resolver)
+    check(code == 0 and any("peerReview.enabled, peerReview.on all migrate to peerReview.mode" in x for x in out["warnings"]),
+          f"registry entries that share a target warn, got {code} {out}")
+    code, out, _ = box.run("migrate", "--layer", "team", resolver=resolver)
+    changes = {c["key"]: c for c in (out or {}).get("changes", [])}
+    check(code == 0 and changes["peerReview.enabled"]["action"] == "migrated"
+          and changes["peerReview.on"]["action"] == "removed"
+          and "set from peerReview.enabled earlier in this run" in changes["peerReview.on"].get("note", "")
+          and box.read("repo/.daily-dev.json") == {"peerReview": {"mode": "off"}},
+          f"a target set earlier in the run is named as such, got {code} {out}")
+
+
+def retired_relocate(box):
+    resolver = os.path.join(install_copy(box, schema=retired_schema), "dd-config")
+    box.team({"oldReviewers": ["a", "b"]})
+    code, out, _ = box.run("migrate", "--layer", "team", resolver=resolver)
+    check(code == 0 and out["changes"][0]["action"] == "kept" and box.read("repo/.daily-dev.json") == {"oldReviewers": ["a", "b"]},
+          f"a relocated key stays until its new file holds it, got {out}")
+    box.write("repo/reviewers.json", {"list": ["b", "a", "c"]})
+    code, out, _ = box.run("migrate", "--layer", "team", resolver=resolver)
+    check(code == 0 and out["changes"][0]["action"] == "removed" and box.read("repo/.daily-dev.json") == {},
+          f"a relocated key goes once every entry is in its new file, got {out}")
+    code, _, err = box.run("migrate", "--layer", "nowhere", resolver=resolver)
+    check(code == 1 and "--layer must be one of" in err, f"migrate checks the layer, got {err}")
+
+
 def main():
     for fn in (defaults, layer_order, independent_keys, invalid_falls_through, types, null_handling,
                comments_and_unknown, unreadable_layer, artifact_root, no_repo, set_and_unset, dry_run, example_is_valid,
@@ -618,7 +752,8 @@ def main():
                git_unavailable, odd_files, set_null, bin_sync_restores, bin_sync_from_project,
                bin_sync_refuses_bad_sums, bin_sync_refuses_tracked, bin_status_differs, bin_usage, bin_outside_repo,
                bin_worktree, bin_symlink_refused, bin_status_missing_project,
-               bin_partial_project, bin_symlinked_source_refused):
+               bin_partial_project, bin_symlinked_source_refused, retired_registry_shipped, retired_warns,
+               retired_migrate, retired_migrate_no_overwrite, retired_shared_target, retired_relocate):
         case(fn)
     print(f"passed: {PASSED}, failed: {len(FAILURES)}")
     return 1 if FAILURES else 0

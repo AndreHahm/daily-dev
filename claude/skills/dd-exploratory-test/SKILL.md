@@ -27,10 +27,11 @@ Work through each level sequentially. Complete all tests in a level before movin
 ### Execution Loop (Per Test)
 
 1. Set up the preconditions described in the test scenario
-2. Perform the exact steps
-3. Capture the result (screenshot, output, or state observation)
-4. Compare against the expected outcome
-5. Record **PASS** or **FAIL** with details
+2. Enter the way the scenario says and perform the exact steps
+3. Capture the result (screenshot, output, or state observation) and the destination: where it lands, and whether the right item is shown, focused, or scrolled into view with the right data
+4. Follow each side effect to its end state by observing it, not by changing anything: the email or notification reached the right recipient with sensible content and its link leads to the right place, the job finished, the created record shows wherever it should. A side effect that only fired is not a pass
+5. Compare against the expected outcome
+6. Record **PASS** or **FAIL** with details, and any friction for the persona the scenario names (a confusing label, an extra step, missing feedback, an unexpected jump), even on a pass
 
 ### Level Progression
 
@@ -45,7 +46,7 @@ If a project-specific testing skill or MCP tool was identified in Step 2, use th
 
 Read the project's commands from settings first: run `.daily-dev/bin/dd-config get commands.devServer commands.devServerPort` from the repository root, using `commands.devServer` (default unset) and `commands.devServerPort` (default unset). A set `commands.devServer` is the command that starts the dev server, run as written, and a set `commands.devServerPort` is its port; work out any that is unset from the project as usual. Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the defaults; if it exits 1, use the defaults and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
 
-Start the dev server if not already running. Wait for it to be ready. If `/agent-browser` is available, run the `/agent-browser` skill. Otherwise, use `claude-in-chrome` MCP to interact with the app.
+Reuse or start the dev server by the rules of `/dd-smoke-test` Step 4's Web App Path: reuse one only when it serves this working tree's current code, resolve an unset port with `python3 <skill-dir>/scripts/resolve-port.py <app-dir>`, where `<app-dir>` is the directory the dev server runs from (it prints `{"port": <n>, "source": "..."}`, and when it exits 1, read the port from the dev server's startup output), and when another process holds the port, leave it running and report blocked, naming the process. Wait for the server to be ready. If `/agent-browser` is available, run the `/agent-browser` skill. Otherwise, use `claude-in-chrome` MCP to interact with the app.
 
 ### UI/Native App Path
 
@@ -79,9 +80,12 @@ Exploratory Test Results:
 - [FAIL] Test name: description — [what went wrong]
 
 Overall: X/Y passed across all levels
+
+## Friction
+- [persona] Test name: what felt wrong — severity (minor / moderate / major)
 ```
 
-For each failure, include the relevant screenshot, output, or state observation.
+For each failure, include the relevant screenshot, output, or state observation. Omit the Friction section when no scenario recorded any.
 
 Update `<artifacts>/test-plan.md` by checking off completed tests and annotating results.
 

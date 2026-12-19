@@ -328,7 +328,7 @@ def check_invocation_and_size():
 
 
 SETTING_REF = re.compile(r"`([a-z][A-Za-z]*(?:\.[A-Za-z]+)*)`\s+\(default:?\s+(?:`([^`]*)`|(unset))\)")
-DURABLE = re.compile(r"(?<![~\w/])\.daily-dev/(plans|specs|shells|ideas|improvements\.md|understand|threat-model\.md|audit\.(?:md|html)|onboarding\.(?:md|html)|swot\.(?:md|html)|codebase-map\.(?:md|html)|test-plan\.md|prototypes|issues)")
+DURABLE = re.compile(r"(?<![~\w/])\.daily-dev/(plans|specs|shells|ideas|improvements\.md|understand|threat-model\.md|audit\.(?:md|html)|onboarding\.(?:md|html)|swot\.(?:md|html)|codebase-map\.(?:md|html)|test-plan\.md|prototypes|issues|bakeoffs|recaps)")
 # Skills run the project copy; the user copy only restores it (dd-config bin sync).
 RESOLVER_GET = re.compile(r"(?<![~\w/])\.daily-dev/bin/dd-config get ([^`\n&|;>]+)")
 USER_COPY_GET = re.compile(r"~/\.daily-dev/bin/dd-config (?:get|show|validate|set|unset|example)\b")

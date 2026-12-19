@@ -8,6 +8,9 @@
   dd-config unset KEY --layer LAYER         remove one key
       --dry-run (last)                      check the write as set or unset does, write nothing,
                                             and print the key as get would resolve it afterwards
+  dd-config migrate --layer LAYER [--dry-run]
+                                            apply the schema's retired-settings registry to one
+                                            layer file: remove, rename, or report each retired key
   dd-config example                         every key with its default and description
   dd-config bin status                      checksums of both copies, and whether they match
   dd-config bin sync [--from user|project]  copy this resolver over the other copy
@@ -21,6 +24,17 @@ one run sits above all of them; the skill applies it. get and show print
 Exit codes: 0 resolved; 1 usage error (an unknown key or command); 2 error. An invalid
 value is a warning and falls through to the next layer, except for a fail-closed key
 (artifactRoot): its invalid value is an error. Any crash is also exit 2.
+
+Retired settings: the schema's x-retired map names each setting Daily-Dev no longer reads.
+Reading a layer that still holds one warns with the registry's reason and ignores the value;
+only `migrate` changes the file. Each entry has a kind and a one-line reason:
+  remove    migrate drops the key.
+  migrate   a rename: migrate writes the value to `target`, mapped through `values` (old value,
+            as a string or JSON text, to new value) when present, and drops the key. A target
+            already set in that layer, or set from another retired key earlier in the same run,
+            keeps its value, and the retired key is dropped. Entries that share a target warn.
+  relocate  the value moved to key `target` of the JSON file `file` (repository-relative, or ~/...);
+            migrate drops the key only once that file holds the value, or for a list every entry.
 
 Two copies exist. Skills run the project copy, .daily-dev/bin in the repository, so that
 they keep working in a sandbox that reaches only the repository. The user copy,
@@ -112,7 +126,11 @@ def find_roots():
     return root, main, None
 
 
-def leaves_of(schema_file):
+RETIRED_KINDS = {"remove": (), "migrate": ("target",), "relocate": ("file", "target")}
+
+
+def schema_of(schema_file):
+    """(leaves, retired): every setting's spec by dotted key, and the well-formed x-retired entries."""
     with open(schema_file, encoding="utf-8") as f:
         schema = json.load(f)
     leaves = {}
@@ -126,7 +144,17 @@ def leaves_of(schema_file):
                 leaves[path] = sub
 
     walk(schema, "")
-    return leaves
+    retired = {}
+    for key, entry in (schema.get("x-retired") or {}).items():
+        if comment_key(key) or not isinstance(entry, dict) or not isinstance(entry.get("reason"), str):
+            continue
+        need = RETIRED_KINDS.get(entry.get("kind"))
+        if need is None or not all(isinstance(entry.get(n), str) for n in need):
+            continue
+        if key in leaves or any(k.startswith(key + ".") for k in leaves):
+            continue  # a current setting wins over a stale registry entry
+        retired[key] = entry
+    return leaves, retired
 
 
 def bin_dirs(root):
@@ -396,17 +424,35 @@ def read_json(path):
     return data, None
 
 
-def flatten(data, leaves, prefix, out, unknown):
+def flatten(data, leaves, retired, prefix, out, found, unknown):
     for name, value in data.items():
         if comment_key(name):
             continue
         path = f"{prefix}{name}"
         if path in leaves:
             out[path] = value
-        elif isinstance(value, dict) and any(k.startswith(path + ".") for k in leaves):
-            flatten(value, leaves, path + ".", out, unknown)
+        elif path in retired:
+            found[path] = value
+        elif isinstance(value, dict) and any(k.startswith(path + ".") for k in (*leaves, *retired)):
+            flatten(value, leaves, retired, path + ".", out, found, unknown)
         else:
             unknown.append(path)
+
+
+def retired_hint(key, entry, layer):
+    """The warning's advice for a retired key found in layer."""
+    command = f".daily-dev/bin/dd-config migrate --layer {layer}"
+    if entry["kind"] == "remove":
+        return f"{command} removes it"
+    if entry["kind"] == "migrate":
+        return f"{command} moves it to {entry['target']}"
+    return f"move it to {entry['target']} in {entry['file']}, then {command} removes it"
+
+
+def retired_message(key, entry):
+    """Why a command refuses a retired key."""
+    text = f"{key} is retired: {entry['reason']}"
+    return text + (f"; set {entry['target']} instead" if entry["kind"] == "migrate" else "")
 
 
 class Resolver:
@@ -414,11 +460,17 @@ class Resolver:
         self.root = root
         self.repo_problem = repo_problem
         try:
-            self.leaves = leaves_of(SCHEMA_FILE)
-        except (OSError, ValueError) as err:
+            self.leaves, self.retired = schema_of(SCHEMA_FILE)
+        except (OSError, ValueError, AttributeError) as err:
             raise ConfigError(f"cannot read the schema at {SCHEMA_FILE}: {err}")
         self.paths = layer_paths(root, main)
-        self.values, self.warnings, self.unreadable = {}, [], set()
+        self.values, self.found, self.warnings, self.unreadable = {}, {}, [], set()
+        sources = {}
+        for key, entry in self.retired.items():
+            if entry["kind"] == "migrate":
+                sources.setdefault(entry["target"], []).append(key)
+        self.warnings += [f"{SCHEMA_FILE}: x-retired entries {', '.join(keys)} all migrate to {target}; migrate moves "
+                          "only the first of them a layer holds and drops the rest" for target, keys in sources.items() if len(keys) > 1]
         for layer in LAYERS:
             path = self.paths.get(layer)
             if not path:
@@ -434,10 +486,13 @@ class Resolver:
             if not isinstance(settings, dict):
                 self.warnings.append(f"{path}: settings is not a JSON object")
                 continue
-            flat, unknown = {}, []
-            flatten(settings, self.leaves, "", flat, unknown)
+            flat, found, unknown = {}, {}, []
+            flatten(settings, self.leaves, self.retired, "", flat, found, unknown)
+            self.warnings += [f"{path}: {k} is retired and ignored: {self.retired[k]['reason']}; "
+                              f"{retired_hint(k, self.retired[k], layer)}" for k in found]
             self.warnings += [f"{path}: unknown setting {k}, ignored" for k in unknown]
             self.values[layer] = flat
+            self.found[layer] = found
 
     def problem(self, key, layer, value):
         """Why value cannot come from layer, or None."""
@@ -562,6 +617,8 @@ def write_layer(resolver, key, layer, raw, remove, dry_run=False):
     """Write or remove one key; a dry run checks the same things, writes nothing, and changes only
     the resolver's own values, so a later resolve shows the effect."""
     spec = resolver.leaves.get(key)
+    if spec is None and key in resolver.retired:
+        raise UsageError(retired_message(key, resolver.retired[key]))
     if spec is None:
         raise UsageError(f"unknown setting {key}")
     if layer not in LAYERS:
@@ -576,6 +633,25 @@ def write_layer(resolver, key, layer, raw, remove, dry_run=False):
         problem = resolver.problem(key, layer, value)
         if problem:
             raise UsageError(f"{key} {problem}")
+    data, node = layer_data(path, layer)
+    if remove:
+        if not drop_key(node, key):
+            return False
+    else:
+        put_key(node, key, normalize(spec, value), path)
+    if dry_run:
+        values = resolver.values.setdefault(layer, {})
+        if remove:
+            values.pop(key, None)
+        else:
+            values[key] = normalize(spec, value)
+        return True
+    save_layer(path, layer, data)
+    return True
+
+
+def layer_data(path, layer):
+    """(data, node): a layer file's JSON, or a new one, and the object that holds its settings."""
     data, problem = read_json(path)
     if problem:
         raise UsageError(f"{problem}; fix or remove the file first")
@@ -586,40 +662,122 @@ def write_layer(resolver, key, layer, raw, remove, dry_run=False):
     node = data.setdefault("settings", {}) if layer == "user" else data
     if not isinstance(node, dict):
         raise UsageError(f"{path}: settings is not a JSON object")
+    return data, node
+
+
+def put_key(node, key, value, path):
+    *parents, leaf = key.split(".")
+    for p in parents:
+        nxt = node.get(p)
+        if not isinstance(nxt, dict):
+            if p in node:
+                raise UsageError(f"{path}: {p} holds {json.dumps(nxt)}, not an object; fix the file first")
+            nxt = node[p] = {}
+        node = nxt
+    node[leaf] = value
+
+
+def drop_key(node, key):
+    """Remove a dotted key, and the objects it leaves empty; False when it is not there."""
     *parents, leaf = key.split(".")
     chain = [node]
     for p in parents:
         nxt = chain[-1].get(p)
         if not isinstance(nxt, dict):
-            if remove:
-                return False
-            if p in chain[-1]:
-                raise UsageError(f"{path}: {p} holds {json.dumps(nxt)}, not an object; fix the file first")
-            nxt = chain[-1][p] = {}
-        chain.append(nxt)
-    if remove:
-        if leaf not in chain[-1]:
             return False
-        del chain[-1][leaf]
-        for parent, name in reversed(list(zip(chain[:-1], parents))):
-            if parent[name] == {}:
-                del parent[name]
-        if layer == "user" and data.get("settings") == {}:
-            del data["settings"]
-    else:
-        chain[-1][leaf] = normalize(spec, value)
-    if dry_run:
-        values = resolver.values.setdefault(layer, {})
-        if remove:
-            values.pop(key, None)
-        else:
-            values[key] = normalize(spec, value)
-        return True
+        chain.append(nxt)
+    if leaf not in chain[-1]:
+        return False
+    del chain[-1][leaf]
+    for parent, name in reversed(list(zip(chain[:-1], parents))):
+        if parent[name] == {}:
+            del parent[name]
+    return True
+
+
+def save_layer(path, layer, data):
+    if layer == "user" and data.get("settings") == {}:
+        del data["settings"]
     try:
         write_json(path, data)
     except OSError as err:
         raise UsageError(f"cannot write {path}: {err}")
-    return True
+
+
+def relocated(resolver, entry, value):
+    """Whether entry's file already holds value under entry's target key."""
+    name = entry["file"]
+    if name.startswith("~/"):
+        path = os.path.expanduser(name)
+    elif resolver.root and not os.path.isabs(name):
+        path = os.path.join(resolver.root, name)
+    else:
+        return False
+    data, problem = read_json(path)
+    if problem or data is None:
+        return False
+    there = data
+    for part in entry["target"].split("."):
+        if not isinstance(there, dict) or part not in there:
+            return False
+        there = there[part]
+    if isinstance(value, list) and isinstance(there, list):
+        return all(item in there for item in value)
+    return there == value
+
+
+def migrate_layer(resolver, layer, dry_run):
+    """Apply the retired-settings registry to one layer file; report each retired key and what happened."""
+    if layer not in LAYERS:
+        raise UsageError(f"--layer must be one of {', '.join(LAYERS)}")
+    path = resolver.paths.get(layer)
+    if path is None:
+        raise UsageError(f"the {layer} layer needs a git repository")
+    found = resolver.found.get(layer, {})
+    changes = []
+    if not found:
+        return {"layer": layer, "path": path, "changed": False, "changes": changes}
+    data, node = layer_data(path, layer)
+    migrated_from = {}  # target -> the retired key this run moved into it
+    for key, value in found.items():
+        entry = resolver.retired[key]
+        change = {"key": key, "kind": entry["kind"], "reason": entry["reason"]}
+        if entry["kind"] == "remove":
+            change["action"] = "removed"
+        elif entry["kind"] == "migrate":
+            target = change["target"] = entry["target"]
+            values = entry.get("values") if isinstance(entry.get("values"), dict) else {}
+            new = values.get(value if isinstance(value, str) else json.dumps(value), value)
+            if target not in resolver.leaves:
+                change.update(action="kept", note=f"{target} is not a setting this resolver knows; update Daily-Dev")
+            elif target in migrated_from:
+                change.update(action="removed", note=f"{target} was set from {migrated_from[target]} earlier in this run, so that value stays")
+            elif target in resolver.values.get(layer, {}):
+                change.update(action="removed", note=f"{target} is already set in this layer, so its value stays")
+            else:
+                problem = resolver.problem(target, layer, new)
+                if problem:
+                    change.update(action="kept", note=f"{target} {problem}; set {target} with dd-config set, then migrate again")
+                else:
+                    new = normalize(resolver.leaves[target], new)
+                    put_key(node, target, new, path)
+                    resolver.values.setdefault(layer, {})[target] = new
+                    migrated_from[target] = key
+                    change.update(action="migrated", value=new)
+        else:
+            change.update(target=entry["target"], file=entry["file"])
+            if relocated(resolver, entry, value):
+                change.update(action="removed", note=f"{entry['file']} already holds it under {entry['target']}")
+            else:
+                change.update(action="kept", note=f"move it to {entry['target']} in {entry['file']}, then migrate again")
+        if change["action"] != "kept":
+            drop_key(node, key)
+        changes.append(change)
+    changed = any(c["action"] != "kept" for c in changes)
+    if changed and not dry_run:
+        save_layer(path, layer, data)
+    out = {"layer": layer, "path": path, "changed": changed, "changes": changes}
+    return {**out, "dryRun": True} if dry_run else out
 
 
 def run(argv):
@@ -634,6 +792,9 @@ def run(argv):
     if cmd == "get":
         if not args:
             raise UsageError("get needs at least one key")
+        retired = [k for k in args if k in resolver.retired]
+        if retired:
+            raise UsageError("; ".join(retired_message(k, resolver.retired[k]) for k in retired))
         unknown = [k for k in args if k not in resolver.leaves]
         if unknown:
             raise UsageError(f"unknown setting {', '.join(unknown)}; if Daily-Dev was updated, refresh this copy with ~/.daily-dev/bin/dd-config bin sync")
@@ -646,6 +807,14 @@ def run(argv):
         problems = resolver.validate()
         print(json.dumps({"problems": problems}, indent=2))
         return 1 if problems else 0
+    elif cmd == "migrate":
+        dry_run = args[-1:] == ["--dry-run"]
+        if dry_run:
+            args = args[:-1]
+        if len(args) != 2 or args[0] != "--layer":
+            raise UsageError("usage: dd-config migrate --layer LAYER [--dry-run]")
+        print(json.dumps(migrate_layer(resolver, args[1], dry_run), indent=2))
+        return 0
     elif cmd == "example":
         print(json.dumps(example(resolver.leaves), indent=2))
         return 0

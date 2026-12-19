@@ -9,13 +9,17 @@
 
 `sessions` prints {"total": N, "sessions": [...]}: the interactive sessions
 whose working directory is the repository or one of its worktrees, newest
-first, at most --limit of them, with "total" counting every match. A session
+first, at most --limit of them, with "total" counting every match, and the
+harness's session store with whether it exists. A session
 written to within the last two minutes is marked "active": it is most likely
 the one running this command. `extract` writes a compact
 skeleton per session (USER turns, BRIEF lines that start a subagent, CALL
-lines, and FAILED tool results, each shortened) to DIR and prints what it wrote. Claude subagent transcripts are
-extracted with their parent session. `ledger-add` validates one JSON record and
-appends it with today's date; `ledger-read` prints the records as a JSON list.
+lines, and FAILED tool results, each shortened) to DIR and prints what it wrote,
+marking a skeleton with no lines "unrecognized". Claude subagent transcripts are
+extracted with their parent session. `ledger-add` validates one JSON record, a
+decision or a run record ({"cutoffs": {HARNESS: ISO}}), and appends it with
+today's date; `ledger-read` prints {"decisions": [...], "cutoffs": {...}}, the
+decision records and, per harness, the newest cutoff a run recorded.
 """
 
 import argparse
@@ -32,7 +36,10 @@ CALL_LIMIT = 300
 ERROR_LIMIT = 500
 STATES = {"accepted", "rejected", "routed", "routed-skipped", "approved-not-applied"}
 REQUIRED = {"target", "kind", "state", "sessions"}
-ALLOWED = REQUIRED | {"signal", "reason", "title"}
+ALLOWED = REQUIRED | {"signal", "reason", "title", "fix"}
+FIXES = {"remove", "correct", "check", "pointer", "instruction", "tool"}
+HARNESSES = ("claude", "codex")
+STORES = {"claude": Path.home() / ".claude" / "projects", "codex": Path.home() / ".codex" / "sessions"}
 # Codex reports a failed command as `exit_code=1`, as `"exit_code": 1` inside JSON, or as
 # "Process exited with code 1"; prose that merely mentions an exit code does not match.
 FAILED_OUTPUT = re.compile(r'exit_code\\*"?\s*[=:]\s*[1-9]|Process exited with code [1-9]')
@@ -69,7 +76,7 @@ def read_jsonl(path):
 
 
 def claude_sessions(roots):
-    base = Path.home() / ".claude" / "projects"
+    base = STORES["claude"]
     prefixes = [re.sub(r"[^A-Za-z0-9]", "-", str(r)) for r in roots]
     found = []
     for folder in base.iterdir() if base.is_dir() else []:
@@ -92,7 +99,7 @@ def claude_sessions(roots):
 
 
 def codex_sessions(roots):
-    base = Path.home() / ".codex" / "sessions"
+    base = STORES["codex"]
     found = []
     for file in base.rglob("rollout-*.jsonl") if base.is_dir() else []:
         meta, last = None, None
@@ -188,13 +195,31 @@ def extract(harness, out, files):
         target = out / f"{session_id}.skeleton.txt"
         target.write_text("\n".join(lines) + "\n", encoding="utf-8")
         written.append({"session": session_id, "skeleton": str(target), "lines": len(lines),
-                        "failed": sum(1 for line in lines if line.startswith("FAILED"))})
+                        "failed": sum(1 for line in lines if line.startswith("FAILED")), "unrecognized": not lines})
     return written
+
+
+def run_record(record):
+    cutoffs = record["cutoffs"]
+    if record.keys() != {"cutoffs"} or not isinstance(cutoffs, dict) or not cutoffs:
+        raise ValueError('a run record is {"cutoffs": {HARNESS: ISO time}} and nothing else')
+    for harness, stamp in cutoffs.items():
+        if harness not in HARNESSES:
+            raise ValueError(f"cutoff harness must be one of {list(HARNESSES)}")
+        try:
+            when = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+        except ValueError:
+            raise ValueError(f"cutoff for {harness} is not an ISO time: {stamp!r}") from None
+        if when.tzinfo is None:
+            raise ValueError(f"cutoff for {harness} needs a time zone: {stamp!r}")
+    return record
 
 
 def ledger_add(path, record):
     if not isinstance(record, dict):
         raise ValueError("the record must be a JSON object")
+    if "cutoffs" in record:
+        return append_record(path, run_record(record))
     missing = REQUIRED - record.keys()
     extra = record.keys() - ALLOWED
     if missing or extra:
@@ -207,6 +232,12 @@ def ledger_add(path, record):
         raise ValueError("accepted and routed records need a signal")
     if record["state"] not in ("accepted", "routed") and not record.get("reason"):
         raise ValueError("this state needs a reason")
+    if "fix" in record and record["fix"] not in FIXES:
+        raise ValueError(f"fix must be one of {sorted(FIXES)}")
+    return append_record(path, record)
+
+
+def append_record(path, record):
     record = {"date": datetime.now(timezone.utc).strftime("%Y-%m-%d"), **record}
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a", encoding="utf-8") as handle:
@@ -215,24 +246,46 @@ def ledger_add(path, record):
 
 
 def ledger_read(path, target):
-    if not Path(path).exists():
-        return []
-    records = list(read_jsonl(path))
-    return [r for r in records if not target or r.get("target") == target]
+    records = list(read_jsonl(path)) if Path(path).exists() else []
+    for record in records:
+        if not isinstance(record, dict):
+            print(f"{path}: skipping a line that is not a JSON object: {record!r}", file=sys.stderr)
+    records = [r for r in records if isinstance(r, dict)]
+    cutoffs = {}
+    for record in records:
+        if "cutoffs" not in record:
+            continue
+        if not isinstance(record["cutoffs"], dict):
+            print(f"{path}: skipping a run record whose cutoffs is not an object: {record['cutoffs']!r}", file=sys.stderr)
+            continue
+        for harness, stamp in record["cutoffs"].items():
+            # Compare as times, so a run over an older span never moves a cutoff back.
+            try:
+                when = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+            except ValueError:
+                when = None
+            if when is None or when.tzinfo is None:
+                print(f"{path}: skipping the {harness} cutoff {stamp!r}, which is not an ISO time with a time zone",
+                      file=sys.stderr)
+                continue
+            if harness not in cutoffs or when > cutoffs[harness][0]:
+                cutoffs[harness] = (when, stamp)
+    decisions = [r for r in records if "cutoffs" not in r and (not target or r.get("target") == target)]
+    return {"decisions": decisions, "cutoffs": {h: stamp for h, (_, stamp) in cutoffs.items()}}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("sessions")
-    p.add_argument("--harness", choices=("claude", "codex"), required=True)
+    p.add_argument("--harness", choices=HARNESSES, required=True)
     p.add_argument("--root", default=".")
     p.add_argument("--limit", type=int, default=10)
     p.add_argument("--since", help="ISO time; only sessions that ended after it")
     p.add_argument("--include-noninteractive", action="store_true",
                    help="also list `claude -p`, SDK, and `codex exec` runs")
     p = sub.add_parser("extract")
-    p.add_argument("--harness", choices=("claude", "codex"), required=True)
+    p.add_argument("--harness", choices=HARNESSES, required=True)
     p.add_argument("--out", required=True)
     p.add_argument("files", nargs="+")
     p = sub.add_parser("ledger-read")
@@ -250,7 +303,9 @@ def main():
             if args.since:
                 found = [s for s in found if (s["end"] or "") > args.since]
             found.sort(key=lambda s: s["end"] or "", reverse=True)
-            result = {"total": len(found), "sessions": found[: args.limit]}
+            store = STORES[args.harness]
+            result = {"store": str(store), "store_exists": store.is_dir(), "total": len(found),
+                      "sessions": found[: args.limit]}
         elif args.command == "extract":
             result = extract(args.harness, args.out, args.files)
         elif args.command == "ledger-read":

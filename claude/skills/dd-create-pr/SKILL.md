@@ -5,11 +5,11 @@ description: "Create a GitHub pull request with a drafted title and description.
 
 # Create Pull Request
 
-Draft a concise and descriptive title and a short paragraph for a PR. Explain the purpose of the changes, the problem they solve, and the general approach taken. When the changes involve clear runtime flows or state transitions, include Mermaid diagrams.
+Draft a title and description for a PR that explain what the diff cannot show: what is now possible, fixed, or different, why it takes this shape, and what the reviewer still has to judge. When the changes involve clear runtime flows or state transitions, include Mermaid diagrams.
 
 ## Step 1: Analyze Changes
 
-If git is in a feature branch, examine all commit messages and the full diff to understand the overall changes. Analyze the diff for diagram opportunities (see Diagrams section below).
+If git is in a feature branch, examine all commit messages and the full diff against the base to understand the overall changes. The base is the branch the user named, or else the default branch (`gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`). Resolve its remote once: the remote in `git remote -v` whose URL points at the repository `gh` resolves (`gh repo view --json nameWithOwner --jq .nameWithOwner`), or else the remote of the branch's upstream (`git config "branch.$(git branch --show-current).remote"`). Fetch it with `git fetch "<remote>" "<base>"`; the base ref is `<remote>/<base>`, and every later step uses that ref. Diff with `git diff "<base-ref>...HEAD"`. Analyze the diff for diagram opportunities (see Diagrams section below).
 
 Look for a PR template: `pull_request_template.md` or `.txt` in `.github/`, `docs/`, or the repository root (GitHub matches the name in any case), a `PULL_REQUEST_TEMPLATE/` folder in those places, and any contribution guide that the project instructions or the template point to. A folder can hold several templates; pick the one that fits the change and name it alongside the draft.
 
@@ -21,14 +21,14 @@ Collect screenshots to offer: image or video files the user names, and the files
 
 Run `/dd-github-voice` to load writing style rules before drafting.
 
-Draft a title and description, embedding any diagrams in the body. When a template exists, its headings, fields, and checklists are the minimum structure: fill the draft into them in their order, and follow any PR rules the contribution guide sets. When the template, the guide, or the project instructions ask for exactly the template, add no other sections, and put any diagram inside the closest template section or leave it out. Output the drafted title and description as chat text so the user can review it. List the screenshots Step 1 found below the draft, each with its proposed alt text.
+Draft a title and description by the Description Writing rules below, embedding any diagrams in the body. When a template exists, its headings, fields, and checklists are the minimum structure: fill the draft into them in their order, and follow any PR rules the contribution guide sets. When the template, the guide, or the project instructions ask for exactly the template, add no other sections, and put any diagram inside the closest template section or leave it out. Before showing the draft, audit it by the checklist under Description Writing and revise what fails. Output the drafted title and description as chat text so the user can review it. List the screenshots Step 1 found below the draft, each with its proposed alt text.
 
 ## Step 3: Confirm and Create
 
-Use `AskUserQuestion` for confirmation and the attachment choice only. Write the drafted body to `.daily-dev/pr/body.md` with the Write tool, then make sure the branch is on the remote (if it has no upstream, run `git push -u origin HEAD`; if it has unpushed commits, run `git push`) and create the PR with `gh pr create --body-file`:
+Use `AskUserQuestion` for confirmation and the attachment choice only. Write the drafted body to `.daily-dev/pr/body.md` with the Write tool, then make sure the branch is on the remote (if it has no upstream, run `git push -u origin HEAD`; if it has unpushed commits, run `git push`) and create the PR against the base Step 1 resolved with `gh pr create --base --body-file`:
 
 ```bash
-gh pr create --title "<TITLE>" --body-file .daily-dev/pr/body.md
+gh pr create --base "<base>" --title "<TITLE>" --body-file .daily-dev/pr/body.md
 ```
 
 When Step 1 found screenshots, ask which to attach in the same `AskUserQuestion` call, as multi-select questions with at most four options each; spread the files over further questions in that call, and group them by view when they still do not fit. Attaching uploads a file to GitHub, where anyone who can see the PR can open it, so attach only the files the user picked; when you cannot ask, attach only files the user already asked to attach. Pass each picked file as `--attach '<path>#<alt text>'`, with alt text that says what the view shows; gh appends the attachments to the body. If the command exits non-zero but prints the PR URL, some uploads failed: the PR exists, so do not run `gh pr create` again, and name the files that failed.
@@ -37,12 +37,32 @@ Do not set `--assignee` unless the user explicitly asks to assign someone.
 
 Then use the TaskList tool and proceed to any remaining task.
 
+## Description Writing
+
+**Size by what the reviewer still has to work out, not by the diff's size.** A five-line change to ranking or deployment can need more explanation than a five-hundred-line mechanical rename. Group the commits and the final diff into the outcomes they deliver (often one), ignoring fix-up commits, and name one outcome that covers them all, taken from the whole range rather than from the last commit, the branch name, or the request that started the work. Then size the body:
+
+- A small, simple change (typo, config, dependency bump): one or two sentences, no headings.
+- A small change in behavior (a bug fix): three to five sentences, with the visible before and after when the bug was observable.
+- A medium or large change: an opening of one or two sentences, then only sections that each answer a question the reviewer still has, such as a design decision and why it went this way. A large change gets more selective, not longer.
+- A performance change: the before and after measurements, each with what bounds it (runs, spread, workload).
+
+Include evidence only when it changes confidence in a claim, and state a result rather than "tests passed".
+
+**New concepts.** When the change introduces a pattern, technique, library, or domain idea that a reader of this repository plausibly would not know, add a `## New concepts` section for at most two of them: what it is in plain words, why it fits here over the obvious alternative, one example from this PR, and when not to use it. A concept counts only when it is absent at the base: check each candidate with `git grep -ilF -e "<term>" --end-of-options "<base-ref>" | head -5`, never against the working tree, which already holds this PR's own code. Most PRs have none; when in doubt, leave the section out. Established patterns, ordinary refactors, renames, and dependency bumps are never new concepts.
+
+**Audit before showing the draft:**
+
+- The title and the opening state the outcome, what is now different for someone using this, not the mechanism that produced it. "Evidence capture now handles CLI tools as well as web pages" states an outcome; "Adds `evidence.ts` and calls it from the capture step" restates the diff. A mechanism stays when it is the outcome itself, such as an atomicity or API guarantee.
+- When the change delivers several peer outcomes, the opening names them all at parity rather than leading with the one the work started from.
+- A reviewer who reads only the opening can say what the PR changes and why it takes this shape.
+- Cut every sentence, list, or table the diff already shows, such as a list of changed files, and every section that answers no remaining reviewer question. Keep what the template or the project requires.
+
 ## Issue References
 
 A closing keyword closes the issue when the PR merges, so it is an action, not decoration.
 
 - Treat a number from the branch name or a commit message as a candidate until the issue itself matches the change (`gh issue view <N>`). If no issue exists under that number, or it does not match the change, leave the number out.
-- Write `Fixes #N` on its own line only when the PR fully resolves the issue and targets the default branch, which `gh pr create` uses unless the user named another base. GitHub ignores closing keywords in PRs to other branches, so the line would mislead.
+- Write `Fixes #N` on its own line only when the PR fully resolves the issue and targets the default branch, which Step 1 uses as the base unless the user named another. GitHub ignores closing keywords in PRs to other branches, so the line would mislead.
 - Write `Related: #N` on its own line for partial work, follow-ups, a non-default base, or when it is unclear whether the PR fully resolves the issue.
 - Keep a related issue number out of sentences that say fix, close, or resolve. Describe the scope in prose and leave the number to its own line.
 - If a branch commit message carries a closing keyword for an issue the PR only partly resolves, point it out next to the draft. Commit messages that reach the default branch close issues too, whatever the body says.

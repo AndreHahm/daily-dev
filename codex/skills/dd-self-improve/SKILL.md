@@ -1,6 +1,6 @@
 ---
 name: dd-self-improve
-description: "Extract lessons from the current session and route them to the appropriate knowledge layer (project AGENTS.md, auto memory, existing skills, or new skills). Use when the user asks to \"self-improve\", \"distill this session\", \"save learnings\", \"update AGENTS.md with what we learned\", \"capture session insights\", \"remember this for next time\", \"extract lessons\", \"update skills from session\", or \"what did we learn\"."
+description: "Extract lessons from the current session and route them to the appropriate knowledge layer (project AGENTS.md, auto memory, the project glossary, existing skills, or new skills). Use when the user asks to \"self-improve\", \"distill this session\", \"save learnings\", \"update AGENTS.md with what we learned\", \"capture session insights\", \"remember this for next time\", \"extract lessons\", \"update skills from session\", or \"what did we learn\"."
 ---
 
 # Self-Improve
@@ -26,9 +26,10 @@ Available destinations:
 
 - **Project AGENTS.md** — `AGENTS.md` in the project root, plus any nested `AGENTS.md` files in subdirectories. A nested file scopes its guidance to that subtree, so a lesson scoped to one subtree belongs in the nearest enclosing file, with the root reserved for project-wide rules.
 - **Auto memory** — Codex memory, if the active harness exposes a project-specific memory file. If no memory location is available, skip this destination.
+- **Project glossary** — `CONCEPTS.md` at the repository root: one entry per project-specific term. Optional; it may not exist yet.
 - **Skills** — Project skills at `.agents/skills/` (walked from project root down to cwd), or in the folder `projectSkills.dir` names, and user-installed skills at `~/.agents/skills/` (resolve symlinks). Read the folder setting first: run `.daily-dev/bin/dd-config get projectSkills.dir` from the repository root, using `projectSkills.dir` (default unset). Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the defaults; if it exits 1, use the defaults and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When it is set, that folder is where project skills live.
 
-Discover the project AGENTS.md files (the root file and any nested ones in subdirectories) and read them, then read any available Codex memory. List all skill directories but do not read them yet — Step 2 needs to run first so you know what to look for.
+Discover the project AGENTS.md files (the root file and any nested ones in subdirectories) and read them, then read any available Codex memory and, when it exists, `CONCEPTS.md`. List all skill directories but do not read them yet — Step 2 needs to run first so you know what to look for.
 
 ### Daily-Dev Skill Detection
 
@@ -79,7 +80,7 @@ After scanning, read all skill SKILL.md files (they are small). This gives Step 
 Keep only lessons that are:
 - **Stable** — likely to remain true across future sessions
 - **Non-obvious** — Codex would not already know this
-- **Actionable** — can be expressed as a rule or instruction
+- **Actionable** — can be expressed as a rule or instruction, or, for a project-specific term, as a definition
 - **Not already documented** — absent from the files read in Step 1. A lesson documented only in an unrelated subtree's AGENTS.md still counts as undocumented for the subtree it actually applies to. A lesson that came back although a note already covers it is not "already documented": the note failed to prevent it. Keep it, and give it a stronger form in Step 4.
 - **Still a concern** — the issue is not already fixed by changes made in this session. If a bug was found and fixed, or a missing feature was added, future sessions will see the corrected code — they don't need a reminder about the old problem. **Exception: successful workflows and procedures are not "resolved" — they're skill candidates precisely because they worked and will need to be repeated.**
 
@@ -96,6 +97,7 @@ Assign each surviving lesson to exactly one destination.
 | **Project improvements** | Actionable improvement to existing **code**: refactoring, performance, reliability, readability, testing, or DX. Not for documentation fixes — factual errors in AGENTS.md belong in the **Project AGENTS.md** row. Route to `<artifacts>/improvements.md` via the `$dd-note-improvement` skill. |
 | **Auto memory** | Discovered knowledge with no skill home: API quirks, debugging workarounds, compiler gotchas, tool pitfalls, user preferences. Must not overlap with any existing skill's domain — if it does, route to the skill instead (see skill-first rule above). |
 | **Project AGENTS.md** | Intentional project decisions: conventions, architecture, stack choices, build setup, module boundaries. Also factual corrections to AGENTS.md content (wrong commands, outdated paths, incorrect conventions) — fix these directly, do not defer to Project improvements. When the lesson applies only to one subtree, route it to the nearest enclosing AGENTS.md; reserve the root file for project-wide decisions. |
+| **Project glossary** | A project-specific term the session surfaced whose meaning a new contributor would need defined, or a sharper definition of a term already in `CONCEPTS.md`. Only the definition goes here; a rule about the term goes to the destination that owns the rule. Follow [references/concepts-glossary.md](references/concepts-glossary.md) for what qualifies. When `CONCEPTS.md` does not exist yet, the first qualifying term creates it. |
 | **Existing user/project skill** | Lesson would improve a skill's instructions, supporting files, or reference materials, add a missing edge case, correct its workflow, or refine its trigger conditions. Route to any skill whose *domain* covers the lesson — not just the skill worked on in this session. Changes go to the skill file directly. No contribution flow. |
 | **New skill** | A cohesive body of knowledge emerged that deserves its own on-demand context. The test: would this knowledge be too large for an AGENTS.md section, and should it only be loaded when relevant? See the skill categories table below. |
 | **Existing daily-dev skill** | Same criteria as **Existing user/project skill** above, but for daily-dev skills. **Before routing here, run `test -d ~/.daily-dev/repo/codex/skills/<name>`; if the directory does not exist, route to the Existing user/project skill destination instead.** Changes go to the installed copy at `<skills>/`. If `repoMode` is `"fork"` or `"source"`, flag for contribution (see Step 6). |
@@ -129,6 +131,7 @@ When a lesson recurred despite an existing note, do not add a second note next t
 4. **Skill vs. auto memory → always the skill.** If a lesson falls within the domain of an existing skill, it goes to the skill. Auto memory is for knowledge that has no skill home.
 5. **AGENTS.md vs. auto memory** — intentional decisions go to AGENTS.md. Discovered knowledge (gotchas, workarounds, quirks) goes to auto memory.
 6. **Lesson vs. improvement** — if the item is *knowledge to remember*, it's a lesson. If it's *work to do later*, it's an improvement. They don't compete — the same session can produce both.
+7. **Term vs. rule** — what a project word means goes to the project glossary; what to do about it goes to the destination the table names for that rule. When one finding holds both a definition and a rule, split it into two lessons, the term and the rule, and route each on its own.
 
 ## Step 5: Present Routing Plan
 
@@ -154,9 +157,10 @@ Use `update_plan` to add one plan item per approved change before executing any 
 1. **Improvements** — For items routed to project improvements, run `$dd-note-improvement` with the summary, location, and rationale for each.
 2. **Updates to auto memory** — Read the target, find the right section, append or update in place, following the memory system conventions from the system prompt.
 3. **Updates to AGENTS.md** — Read the target file selected in Step 4 (the root file or a nested subtree file), find the right section, append or update in place. Match the tone and format already present.
-4. **Updates to user/project skills** — Run `$dd-create-skill` to apply changes to any file inside the skill directory (SKILL.md, references, scripts, assets).
-5. **New skills** — Run `$dd-create-skill` for each new skill. Provide the trigger conditions and relevant context from the session.
-6. **Updates to daily-dev skills** — For each lesson routed to a daily-dev skill:
+4. **Updates to the project glossary** — Read [references/concepts-glossary.md](references/concepts-glossary.md), then `CONCEPTS.md` when it exists, and add or change only the entries the approved lessons name, creating the file when it does not exist.
+5. **Updates to user/project skills** — Run `$dd-create-skill` to apply changes to any file inside the skill directory (SKILL.md, references, scripts, assets).
+6. **New skills** — Run `$dd-create-skill` for each new skill. Provide the trigger conditions and relevant context from the session.
+7. **Updates to daily-dev skills** — For each lesson routed to a daily-dev skill:
    1. Read `~/.daily-dev/repo/codex/SKILL-CONVENTIONS.md` so daily-dev-specific conventions are in context before any editing.
    2. Run `$dd-create-skill` to update the installed copy at `<skills>/<name>/`.
    3. Read the upstream setting first: run `.daily-dev/bin/dd-config get selfImprove.contributeUpstream` from the repository root, using `selfImprove.contributeUpstream` (default `ask`). Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the defaults; if it exits 1, use the defaults and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When it is `never`, skip the upstream offer in this item and say in one line that settings turned it off. After the edit is in place and reviewed, if `repoMode` is `"fork"` or `"source"` and settings did not turn the offer off, use `request_user_input` to ask "These daily-dev skill improvements could benefit other users. Submit them upstream?" When the user confirms, run `$dd-contribute-daily-dev`.

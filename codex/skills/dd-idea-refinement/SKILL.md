@@ -1,6 +1,6 @@
 ---
 name: dd-idea-refinement
-description: "Refine a raw idea through divergent then convergent thinking, challenge the strongest direction from several perspectives, and write a one-pager with an explicit Not Doing list at .daily-dev/ideas/<slug>.md. Use when the user asks to \"refine this idea\", \"brainstorm an idea\", \"brainstorm a feature idea\", \"ideate\", \"ideate on\", \"explore options for\", \"stress-test this idea\", \"poke holes in this idea\", or \"is this worth building\"."
+description: "Refine a raw idea through divergent then convergent thinking, challenge the strongest direction from several perspectives, and write a one-pager with an explicit Not Doing list at .daily-dev/ideas/<slug>.md. Use when the user asks to \"refine this idea\", \"brainstorm an idea\", \"brainstorm a feature idea\", \"explore options for\", \"stress-test this idea\", \"poke holes in this idea\", or \"is this worth building\"."
 ---
 
 # Idea Refinement
@@ -55,6 +55,8 @@ Interview guidelines:
 - Use `request_user_input` to ask one question at a time, with a concrete answer you recommend placed first and labeled "(Recommended)".
 - Skip anything the user already answered. Keep the interview short: a handful of questions, not a questionnaire.
 - When running inside a codebase, explore it for existing architecture, patterns, constraints, and prior art instead of asking questions the code can answer.
+
+Unfamiliar territory: before the first question, check the opening request against the vocabulary lens in [references/unfamiliar-territory.md](references/unfamiliar-territory.md) and show the lens when it applies. During the interview, watch for the decision map's signal as that reference defines it. On the signal, say in a sentence what the map would cover, then use `request_user_input` to offer **Map the decisions first** (Recommended) or **Keep asking**, where unanswered gaps take recommended defaults recorded as assumptions. Build and present the map as the reference describes. After the map, ask the user free-form which items to walk through. Carry each unpicked item's default and each hazard's constraint into Step 6 as an assumption.
 
 Move on once the target user and success criteria are defined.
 
@@ -157,6 +159,7 @@ Drafting rules:
 
 - The Not Doing list is mandatory and carries real candidates: good ideas from Steps 3-5 that were cut, each with its reason. It is where the focus of the one-pager shows.
 - Order Key Assumptions by how likely each is to kill the idea, and give every assumption a concrete validation method.
+- Key Assumptions include the defaults and hazard constraints recorded from a decision map, keeping the **Unverified** label on any that rest on model knowledge.
 - Use concrete details from the conversation, not generic statements.
 - When the honest conclusion is that the idea should not be built yet, make that the Recommended Direction and state what would need to change.
 

@@ -30,6 +30,9 @@ Paths under `.daily-dev/` below name the default artifact root; a team can move 
 | [`/dd-pick-next-issue`](skills/dd-pick-next-issue/SKILL.md) | Pick the most popular open GitHub issue and plan it | [`/dd-planning`](skills/dd-planning/SKILL.md) |
 | [`/dd-suggest-features`](skills/dd-suggest-features/SKILL.md) | Turn SWOT, audit, or GitHub issue-theme findings into a ranked feature backlog, then record or plan the chosen items | [`/dd-note-improvement`](skills/dd-note-improvement/SKILL.md), [`/dd-planning`](skills/dd-planning/SKILL.md) |
 | [`/dd-survey-patterns`](skills/dd-survey-patterns/SKILL.md) | Survey the codebase for analogous features, reusable utilities, and convention anchors | |
+| [`/dd-bakeoff`](skills/dd-bakeoff/SKILL.md) | Develop independent competing solutions for a consequential fork, judge them blind, and select one only when verified evidence supports it; decision record at `.daily-dev/bakeoffs/<date>-<slug>.md` | [`/dd-idea-refinement`](skills/dd-idea-refinement/SKILL.md), [`/dd-optimize`](skills/dd-optimize/SKILL.md), [`/dd-prototype`](skills/dd-prototype/SKILL.md), [`/dd-planning`](skills/dd-planning/SKILL.md) |
+| [`/dd-ideate`](skills/dd-ideate/SKILL.md) | Generate grounded ideas for what to build or improve next in an area: axes, six parallel frames, fresh-context verification, 5-7 survivors at `.daily-dev/ideas/<slug>-ideation.md` | [`/dd-idea-refinement`](skills/dd-idea-refinement/SKILL.md), [`/dd-planning`](skills/dd-planning/SKILL.md) |
+| [`/dd-draft-strategy`](skills/dd-draft-strategy/SKILL.md) | Write or update the repository's product strategy document through an interview where the user supplies every answer |  |
 
 ## Code
 
@@ -55,7 +58,7 @@ Paths under `.daily-dev/` below name the default artifact root; a team can move 
 | [`/dd-create-test-plan`](skills/dd-create-test-plan/SKILL.md) | Generate a structured test plan at `.daily-dev/test-plan.md` with four escalating levels | |
 | [`/dd-smoke-test`](skills/dd-smoke-test/SKILL.md) | Launch the app and verify changes manually | [`/agent-browser`](https://github.com/vercel-labs/agent-browser), [`/dd-investigate`](skills/dd-investigate/SKILL.md) |
 | [`/dd-preview`](skills/dd-preview/SKILL.md) | Stand up the live app and hand it to the user to judge a UI/UX change firsthand | |
-| [`/dd-exploratory-test`](skills/dd-exploratory-test/SKILL.md) | Multi-level exploratory testing: basic, complex, adversarial, and cross-cutting scenarios | [`/dd-create-test-plan`](skills/dd-create-test-plan/SKILL.md), [`/agent-browser`](https://github.com/vercel-labs/agent-browser), [`/dd-investigate`](skills/dd-investigate/SKILL.md) |
+| [`/dd-exploratory-test`](skills/dd-exploratory-test/SKILL.md) | Multi-level exploratory testing: basic, complex, adversarial, and cross-cutting scenarios | [`/dd-create-test-plan`](skills/dd-create-test-plan/SKILL.md), [`/dd-smoke-test`](skills/dd-smoke-test/SKILL.md), [`/agent-browser`](https://github.com/vercel-labs/agent-browser), [`/dd-investigate`](skills/dd-investigate/SKILL.md) |
 
 ## Dependencies and Tooling
 
@@ -98,6 +101,7 @@ Paths under `.daily-dev/` below name the default artifact root; a team can move 
 | [`/dd-answer-reviewer-questions`](skills/dd-answer-reviewer-questions/SKILL.md) | Recall implementation reasoning and compose raw answers to reviewer questions | [`/dd-recall-reasoning`](skills/dd-recall-reasoning/SKILL.md) |
 | [`/dd-reply-to-pr-threads`](skills/dd-reply-to-pr-threads/SKILL.md) | Draft, confirm, and post PR thread replies; re-fetches resolution state to skip auto-resolved threads | [`/dd-github-voice`](skills/dd-github-voice/SKILL.md) |
 | [`/dd-reply-to-pr-conversation`](skills/dd-reply-to-pr-conversation/SKILL.md) | Draft, confirm, and post a single conversational reply to PR issue comments, addressing tracked items as natural prose | [`/dd-github-voice`](skills/dd-github-voice/SKILL.md) |
+| [`/dd-worktree`](skills/dd-worktree/SKILL.md) | Set up an isolated git worktree for new work or an existing branch, PR, or commit, and remove it safely |  |
 
 ## External Tools
 
@@ -146,3 +150,4 @@ Paths under `.daily-dev/` below name the default artifact root; a team can move 
 | [`/dd-create-changelog`](skills/dd-create-changelog/SKILL.md) | Create a CHANGELOG.md with version history backfilled from GitHub releases or git tags | [`/dd-changelog-rules`](skills/dd-changelog-rules/SKILL.md) |
 | [`/dd-update-changelog`](skills/dd-update-changelog/SKILL.md) | Update the Unreleased section of CHANGELOG.md based on current changes (no-op if no changelog) | [`/dd-changelog-rules`](skills/dd-changelog-rules/SKILL.md) |
 | [`/dd-bump-version`](skills/dd-bump-version/SKILL.md) | Bump the project version: find version files, propose a semver level from changes since the last tag, update files and lock files, move the changelog's Unreleased entries; no commit or tag | [`/dd-changelog-rules`](skills/dd-changelog-rules/SKILL.md) |
+| [`/dd-recap`](skills/dd-recap/SKILL.md) | Recap what happened in the repository over a window (catch me up, standup prep): grouped commits, PRs when `gh` responds, quoted reasons |  |

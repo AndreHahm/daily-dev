@@ -251,6 +251,25 @@ def test_an_invalid_setting_is_unset_only_with_consent(here, doctor, repair):
     assert "settings" not in load(here / ".daily-dev" / "config.json")
 
 
+def test_a_retired_setting_is_left_to_migrate_not_unset(here, doctor):
+    schema_file = here / ".daily-dev" / "bin" / "config.schema.json"
+    schema = load(schema_file)
+    schema["x-retired"] = {"watchPr.oldTimer": {"kind": "remove", "reason": "No longer does anything."}}
+    save(schema_file, schema)
+    config = load(here / ".daily-dev" / "config.json")
+    config["settings"] = {"watchPr": {"oldTimer": 5}}
+    save(here / ".daily-dev" / "config.json", config)
+    code, out = doctor()
+    [retired] = [f for f in out["findings"] if f["id"] == "settings.invalid"]
+    assert code == 1
+    assert retired["fix"] == "user"
+    assert retired.get("question") is None
+    assert "watchPr.oldTimer is retired and ignored" in retired["message"]
+    assert ".daily-dev/bin/dd-config migrate --layer user" in retired["message"]
+    assert "/dd-config to migrate it" in retired["message"]
+    assert "by hand" not in retired["message"]
+
+
 # Repository scope
 
 
