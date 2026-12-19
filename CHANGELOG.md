@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.5](https://github.com/AndreHahm/daily-dev/compare/v0.2.4...v0.2.5) (2026-12-19)
+
+
+### Features
+
+* add bake-off, ideation, strategy, recap, and worktree skills and port the remaining safeguards ([#118](https://github.com/AndreHahm/daily-dev/issues/118)) ([ac7a02c](https://github.com/AndreHahm/daily-dev/commit/ac7a02c70e9fbcf0163d4fe747b33c784da696ff))
+
 ## [0.2.4](https://github.com/AndreHahm/daily-dev/compare/v0.2.3...v0.2.4) (2026-12-19)
 
 
