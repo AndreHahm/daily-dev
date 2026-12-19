@@ -10,6 +10,10 @@ When the change adds a guard that protects a resource (a file, a directory, a re
 
 When the change adds an early return, a catch, or a wider fallback, name what the new path now skips or swallows (a later validation, a cleanup, an error the caller relied on) and confirm that is intended.
 
+At each I/O boundary the change adds or changes (network calls, database queries, file operations, subprocesses, queues), check that a slow or failed dependency cannot wedge or mislead the code: the call has a timeout, explicit or set by the client the project configures; a retry has a maximum number of attempts and backs off between them; an error is not caught and ignored, logged and dropped, or turned into a default that the caller reads as success; and every connection, handle, lock, or subscription acquired is released on the error path as well as on success. Flag a gap only when the failure it allows costs something where the code runs, such as a hung process, a wrong result acted on, or work left half-done that a rerun does not repair.
+
+For code with a lifecycle (a UI component, a controller, a connection, a long-running worker), check that listeners, timers, observers, and pending async work started by it are cancelled or ignored once it is torn down, and that two overlapping runs of the same async action (a repeated click, a refetch while the first is in flight) cannot apply results out of order or both proceed when they should exclude each other.
+
 ## Determination Criteria
 
 Flag an issue only when ALL of these hold:

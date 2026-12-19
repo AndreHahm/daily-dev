@@ -45,7 +45,7 @@ Run `git diff --cached --stat` and `git diff --cached` to understand the scope. 
 - **Layer/domain**: backend, frontend, database migrations, i18n, tests, configuration
 - **Logical unit**: files that form a coherent, independently reviewable change
 
-A split is warranted when the staged changes contain multiple reviewable units. Each unit should be independently understandable, testable, and revertable. When deciding group boundaries, consider whether a reviewer could evaluate each group without needing context from the others.
+Keep the changes together by default. A split is warranted only when the staged changes contain multiple reviewable units and a listed reason calls for separate PRs: a project rule, a review-size limit the project states, a part that must ship early, or a deploy dependency. Each unit should be independently understandable, testable, and revertable; that alone, a different risk level, or a preferred merge order is no reason to split. When deciding group boundaries, consider whether a reviewer could evaluate each group without needing context from the others.
 
 ### Step 2: Present Analysis and Choose Path
 
@@ -53,16 +53,16 @@ Output the split analysis as text.
 
 If changes form a single cohesive unit, note this and run the `/dd-ship` skill.
 
-If changes span multiple reviewable units, propose an ordered list of groups. For each group, specify:
+If Step 1 found a split warranted, propose an ordered list of groups. For each group, specify:
 
 - Name and one-line description
 - File list (flag files with mixed-concern hunks)
 - Branch topology: stacked on the previous group (when this group depends on it) or independent (when it can stand alone)
 
-Use `AskUserQuestion` to let the user choose whether to keep the changes together or split them.
+Use `AskUserQuestion` to let the user choose whether to keep the changes together or split them. Put the recommended option first: **Ship together** is recommended unless a listed reason from Step 1 applies, and then **Split** is.
 
-- **Ship together** — run the `/dd-ship` skill
-- **Split** — run the `/dd-split-and-ship` skill
+- **Ship together** (Recommended unless a listed reason applies) — run the `/dd-ship` skill
+- **Split** (Recommended when a listed reason applies) — run the `/dd-split-and-ship` skill
 
 Then use the TaskList tool and proceed to any remaining task.
 

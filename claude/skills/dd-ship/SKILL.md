@@ -83,7 +83,9 @@ If the commit fails due to a pre-commit hook (formatter, linter), fix the issues
 
 ## Step 7: Push (if Requested)
 
-If the chosen option includes pushing, check the upstream again first, since Step 2 may have created the branch:
+If the chosen option includes pushing, first work out which checks the project's instructions require before a push or a review. Only a result valid for the exact commit being pushed counts; an earlier passing result may be reused when its inputs have not changed since. When a required check has no such result or fails, stop before the push and report what is missing or failing; the commit stays local, and the rest of this skill does not run: mark the remaining tasks deleted via `TaskUpdate`, and end with "Then use the TaskList tool and proceed to any remaining task."
+
+Then check the upstream again, since Step 2 may have created the branch:
 
 - Branch with an upstream: `git push`, which pushes to that upstream
 - Branch without an upstream: `git push -u origin HEAD`, which creates the branch on `origin` and sets it as the upstream

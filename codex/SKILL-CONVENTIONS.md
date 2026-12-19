@@ -37,7 +37,7 @@ This file holds Daily-Dev conventions for the Codex edition. The Claude Code edi
 
 ## Harness Reference
 
-Quick reference for the Codex CLI harness. The prescriptive rules above derive from these facts; cross-edition porters should read this section before translating a Claude skill into Codex idioms. Check a claim about the Codex CLI, Claude Code, or another outside tool, here or in any other Daily-Dev file, against the tool itself (a run, its source, or its own documentation), not against what others say about it. When adding or changing a claim, record the tool version and date it was verified on, as the `$ARGUMENTS` row below does. Give a claim that something does not exist the same record, because it goes stale without breaking anything, and recheck it when editing the text around it.
+Quick reference for the Codex CLI harness. The prescriptive rules above derive from these facts; cross-edition porters should read this section before translating a Claude skill into Codex idioms. Check a claim about the Codex CLI, Claude Code, or another outside tool, here or in any other Daily-Dev file, against the tool itself (a run, its source, or its own documentation), not against what others say about it. A model's description of its own tools, or of which model served a run, is not evidence about the tool; only an executed call in a session log or a field in the response is. When adding or changing a claim, record the tool version and date it was verified on, as the `$ARGUMENTS` row below does. Give a claim that something does not exist the same record, because it goes stale without breaking anything, and recheck it when editing the text around it.
 
 **Tools (canonical names):**
 
@@ -62,6 +62,10 @@ Quick reference for the Codex CLI harness. The prescriptive rules above derive f
 - Skills invoked as `$skill-name` (slash form also works); `SKILL.md` frontmatter requires `name` and `description`.
 
 **Tool output:** one tool output keeps a fixed number of tokens and drops the middle; for prose that came to about 40 KB. A single `cat` of a 56,571-byte file returned 40,860 bytes, opening with `Warning: truncated output (original token count: 14143)`, with the start and end of the file and the middle missing (codex-cli 0.173.0, checked 2026-12-14).
+
+**Shell commands:** the agent's shell tool runs each command through the user's shell as a login shell, `$SHELL -lc '<command>'`, so login startup files can reorder `PATH` ahead of entries the parent process prepended; `-c allow_login_shell=false` runs it as `$SHELL -c '<command>'` instead (live `codex exec --json` runs with codex-cli 0.173.0 on 2026-12-19 recorded `/bin/bash -lc '…'`, and `/bin/bash -c '…'` with the override).
+
+**Session logs:** each session is recorded as `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-<timestamp>-<id>.jsonl` (`~/.codex` by default), opening with a `session_meta` entry whose `payload.cwd` is the session's working directory (the same runs, checked 2026-12-19).
 
 **AGENTS.md hierarchy:**
 

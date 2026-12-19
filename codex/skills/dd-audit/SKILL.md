@@ -171,5 +171,5 @@ Convert the markdown report into a styled, interactive HTML page.
 ## Rules
 
 - If any skill is unavailable or fails, proceed with findings from the remaining skills and note the failure in the report.
-- `$dd-peer-review` covers all concerns (correctness, security, api-usage, consistency, simplicity, coverage). Distribute its findings into their matching category sections. Deduplicate findings that overlap with the specialized reviewers.
+- `$dd-peer-review` covers all concerns (correctness, security, api-usage, api-contract, data-migration, consistency, simplicity, coverage). Distribute its findings into their matching category sections, and its `api-contract` and `data-migration` findings, which have no section here, into Correctness. Deduplicate findings that overlap with the specialized reviewers.
 - Does not modify source code, stage files, or commit.

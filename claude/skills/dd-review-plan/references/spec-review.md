@@ -15,6 +15,8 @@ Read project context (CLAUDE.md and any existing codebase) to understand constra
 - **YAGNI** — Unrequested features, over-engineering, or premature abstractions that add complexity without clear value
 - **Design Direction** — Whether the proposed system design is the simplest safe option. Challenge assumptions about users, environment, or dependencies and flag when a different approach would be safer or simpler
 - **Failure Modes** — Failures the system will actually meet in use that the spec leaves unaddressed: who depends on it, what they see when it fails, and who notices. What the change itself does to existing data, callers, or public contracts is always in scope, so a migration that can lose data is a finding. Any other failure nothing in the spec's use makes likely is not a finding, and neither is a failure the spec names as out of scope with a reason
+- **Security** — Whether the spec commits to the security stances its design needs, not how to implement them: it names the attack surface it adds (endpoints, commands, data stores, integrations, new inputs), states who may use each feature, identifies the sensitive data it handles and requires protecting it, says what it trusts third parties with and what happens when one fails or is compromised, and requires secrets to be kept out of code, logs, and version control. Name the top exploits the design would allow as written (the most likely, the most damaging, and the least obvious), each with the requirement that would prevent it. Report only a gap you can trace from an input the design accepts to the harm
+- **Premise** — Whether the problem the spec solves is the real one: a different framing that leads to a simpler or more effective system, requirements that solve a stand-in for the outcome users want, goals no requirement serves or requirements that serve no goal, success criteria that could all pass while the problem remains, or a need that is hypothetical rather than shown by evidence such as reported pain, incidents, or measurements
 
 ## Determination Criteria
 
@@ -36,4 +38,5 @@ Flag an issue only when ALL of these hold:
 
 - Wording, stylistic, or cosmetic preferences that don't affect clarity
 - Alternative architectural approaches without evidence of concrete advantages over the chosen one
+- Theoretical attack surface with no exploit path under the design the spec describes
 - Suggestions that add complexity without clear planning value

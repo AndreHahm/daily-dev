@@ -45,7 +45,7 @@ If codex outlives the timeout, the harness force-backgrounds it (returning a tas
 |-------|------|-------------|
 | Read-only | `--sandbox read-only` | Analysis, code reading, generating reports |
 | Workspace write | `--sandbox workspace-write` | Editing files within the project |
-| Full access | `--sandbox danger-full-access` | Installing packages, running tests, system operations |
+| Full access | `--sandbox danger-full-access` | Installing packages, network-dependent tests, system operations |
 | Full auto | `--full-auto` | Combined with a sandbox level for unattended execution |
 
 Omitting `--sandbox` falls back to the codex config and project trust level (trusted projects run workspace-write), so always pass the flag explicitly.
@@ -80,6 +80,13 @@ Codex uses XML tags in its own context scaffolding, so the model parses them nat
 - `<verification_loop>`: When correctness matters — ask Codex to verify before finalizing.
 
 Keep prompts compact, with tight output contracts. One clear task per exec call.
+
+For implementation tasks, also give the prompt:
+
+- `<testing>`: Which tests to add or update for the change. Without an explicit testing section, a delegate tends to write fewer tests than the work needs.
+- `<verify>`: One combined command that runs the whole affected suite, with the instruction to run it, fix failures, and not report the work complete unless it passes. Per-file runs miss failures that only appear when tests share a process, such as state one test file leaks into another. The chosen sandbox must let that command run: `workspace-write` blocks network access (codex-cli 0.173.0, checked 2026-12-19), so a suite that needs the network fails there; pick a level that allows it, or name the network-dependent part for a run after the delegate returns.
+
+The delegate's own verify run replaces re-running its affected tests after it returns; still review the diff, and run the full suite once before shipping, since the delegate ran only the affected part. Delegating implementation has a fixed cost per call (writing the prompt, reading and checking the result), so it pays only for a substantial batch of work, not for a single small change.
 
 ## Parallel Execution
 
