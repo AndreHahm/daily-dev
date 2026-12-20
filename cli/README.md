@@ -54,9 +54,11 @@ uv run daily-dev --help
 uv run ruff check
 uv run ruff format --check
 uv run ty check
-uv run pytest --cov
+uv run pytest -n auto --cov
 ```
 
-`uv run pytest --snapshot-update` refreshes the snapshots in `tests/__snapshots__/`, `tests/install/__snapshots__/`, and `tests/uninstall/__snapshots__/` after a deliberate change to the help text, to the files install generates, or to what uninstall leaves behind.
+`-n auto` runs the tests on one worker per CPU core (pytest-xdist); drop it to run them in one process, for example to debug a single failure.
+
+`uv run pytest --snapshot-update` (without `-n`, so one process sees every snapshot) refreshes the snapshots in `tests/__snapshots__/`, `tests/install/__snapshots__/`, and `tests/uninstall/__snapshots__/` after a deliberate change to the help text, to the files install generates, or to what uninstall leaves behind.
 
 After a change to `uv.lock`, regenerate `constraints.txt` with `uv export --frozen --no-dev --no-emit-project --format requirements-txt -o constraints.txt`; CI checks that it matches.

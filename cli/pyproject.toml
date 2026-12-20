@@ -24,6 +24,7 @@ build-backend = "uv_build"
 dev = [
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.7",
     "syrupy>=7.0.4",
     "ty>=1.4.0",
@@ -53,7 +54,9 @@ testpaths = ["tests"]
 [tool.coverage.run]
 branch = true
 source = ["daily_dev"]
-patch = ["subprocess"]
+# Coverage is not started in subprocesses: doing so doubled the suite's time for the few lines only
+# `python -m daily_dev` reaches, so `__main__.py` is left out (its tests still run).
+omit = ["*/daily_dev/__main__.py"]
 
 [tool.coverage.report]
 fail_under = 85
