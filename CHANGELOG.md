@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.13](https://github.com/AndreHahm/daily-dev/compare/v0.2.12...v0.2.13) (2026-12-20)
+
+
+### Bug Fixes
+
+* find transcripts by recorded cwd and add verification, sign-off, and mention rules ([#134](https://github.com/AndreHahm/daily-dev/issues/134)) ([c592c35](https://github.com/AndreHahm/daily-dev/commit/c592c3523ab915653e8280144c70aedfdb2cfd65))
+
 ## [0.2.12](https://github.com/AndreHahm/daily-dev/compare/v0.2.11...v0.2.12) (2026-12-20)
 
 
