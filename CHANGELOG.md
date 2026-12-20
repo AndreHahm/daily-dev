@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.7](https://github.com/AndreHahm/daily-dev/compare/v0.2.6...v0.2.7) (2026-12-20)
+
+
+### Features
+
+* sharpen review, planning, implementation, and knowledge skills and add authoring guidance ([#122](https://github.com/AndreHahm/daily-dev/issues/122)) ([f6def96](https://github.com/AndreHahm/daily-dev/commit/f6def961d182e959f51c1b9a78d83810a9f3a133))
+
 ## [0.2.6](https://github.com/AndreHahm/daily-dev/compare/v0.2.5...v0.2.6) (2026-12-19)
 
 
