@@ -54,7 +54,10 @@ Checks:
  14. Risk surfaces: the "Risk surfaces are ..." sentence that dd-planning and
      dd-implement each keep for their own planning check appears once in each
      and is byte-identical across both skills and editions.
- 15. Repo rename: no tracked file outside SKIP_DIRS and CHANGELOG.md names the
+ 15. Dev-server command: the "To work out an unset command:" paragraph that
+     dd-smoke-test and dd-exploratory-test each keep appears once in each and
+     is byte-identical across the two skills within each edition.
+ 16. Repo rename: no tracked file outside SKIP_DIRS and CHANGELOG.md names the
      command that `daily-dev repo` replaced, `upstream`, with its mode and
      sync subcommands or as an argument list, unless the line tells of the
      rename (it says renamed and names `daily-dev repo`).
@@ -118,6 +121,9 @@ UNQUOTED_COMMENT = re.compile(r"(?:^|\s)#")
 # Skills that each keep their own copy of the risk-surface list, which must stay identical.
 RISK_SURFACE_SKILLS = ("dd-planning", "dd-implement")
 RISK_SURFACE = re.compile(r"Risk surfaces are .+?\.(?=\s|$)")
+# Skills that each keep their own copy of the dev-server command paragraph, identical per edition.
+DEV_COMMAND_SKILLS = ("dd-smoke-test", "dd-exploratory-test")
+DEV_COMMAND = re.compile(r"^To work out an unset command:.*$", re.M)
 SKIP_DIRS = {".git", ".temp", ".claude", ".agentkit", ".daily-dev", ".idea", "plans", "node_modules"}
 
 problems = []
@@ -614,6 +620,22 @@ def check_risk_surfaces():
         problem("risk-surface sentences differ: " + ", ".join(sorted(copies)) + "; keep them byte-identical")
 
 
+
+def check_dev_command():
+    """The dev-server command paragraph is copied unchanged into each skill that starts a dev server."""
+    for ed in EDITIONS:
+        copies = {}
+        for name in DEV_COMMAND_SKILLS:
+            rel = os.path.join(ed, "skills", name, "SKILL.md")
+            found = DEV_COMMAND.findall(read(rel))
+            if len(found) != 1:
+                problem(f"{rel}: has {len(found)} dev-server command paragraphs; keep exactly one")
+            else:
+                copies[rel] = found[0]
+        if len(set(copies.values())) > 1:
+            problem("dev-server command paragraphs differ: " + ", ".join(sorted(copies)) + "; keep them byte-identical")
+
+
 def main():
     check_editions()
     check_resolver_files()
@@ -623,6 +645,7 @@ def main():
     check_settings()
     check_releases()
     check_risk_surfaces()
+    check_dev_command()
     check_status_and_rename()
     for p in problems:
         print(f"FAIL: {p}")

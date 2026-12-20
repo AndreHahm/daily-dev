@@ -13,4 +13,8 @@ Read this for a question settled by seeing. A variant judged through a broken re
 - **Motion:** at most one authored moment, with content legible without it.
 - **Copy:** controls name the action they perform, and errors say what went wrong and what to do next.
 
+## Specificity
+
+A surface can clear every item above and still be a template, the arrangement any product would get. Rework these tells rather than soften them: a full-width opening block with a centered headline, a subhead, and two buttons; a row of equal cards, each an icon in a circle above a heading and a line of text; a gradient behind headline text; small uppercase letter-spaced labels above every section; one corner radius on every surface whatever the surface is; a numbered sequence over things that are not a sequence. Test: with the product's name and copy removed, could a reader tell which product this is? If not, the direction is not decided yet.
+
 Check the rendered result, not the stylesheet: a rule that should produce 4.5:1 and a screen that does are different claims.

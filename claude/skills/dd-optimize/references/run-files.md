@@ -1,6 +1,6 @@
 # Run Files
 
-A run lives in `.daily-dev/optimize/<slug>/`, next to its branch `optimize/<slug>`. Together they survive a compaction or a new session.
+A run lives in `.daily-dev/optimize/<slug>/`, next to its branch `optimize/<slug>`. Together they survive a compaction or a new session. A fresh start moves every file of the old run, all but `archive/` itself, into `archive/<timestamp>/` in this folder, with the UTC timestamp (`YYYYMMDDTHHMMSSZ`) of the archived branch `optimize-archive/<slug>/archived-<timestamp>`.
 
 ## spec.yaml
 
@@ -27,6 +27,8 @@ measure:
     bad: evals/known-bad/
   holdout_command: ./scripts/time-build.sh --holdout   # optional (required in judge mode): the same shape over cases the selection command never reads
   per_case: true                 # optional: the command also prints {"cases": {"<id>": "pass" | "fail"}}
+  shared_state:                  # state a run can change or another process holds, each with its mitigation
+    - "dev.sqlite3: every run starts from a fresh copy of fixtures/dev.sqlite3"
 gates:                           # cheap checks that must pass before measuring
   - npm test
 scope:
@@ -37,6 +39,8 @@ constraints:                     # what a kept change must not break, in plain w
 stop:
   max_experiments: 4             # a sensible default for a first run
   plateau: 2                     # stop after this many inconclusive or worse results in a row
+  active_hours: 1                # time spent running experiments, summed from the log lines' seconds
+  wall_hours: 1                  # backstop since the approval, pauses included; at least active_hours
 ```
 
 A judge-mode run adds a `judge` section; [judge-mode.md](judge-mode.md) defines it.
@@ -50,7 +54,7 @@ Every run's value, the median, the spread (highest minus lowest), the smallest g
 One line per experiment, appended after the experiment is decided and, for a kept change, committed; read the line back before reporting the result:
 
 ```json
-{"n": 1, "hypothesis": "cache the parsed config between builds", "expected": "-5 to -10 s", "files": ["src/build/config.js"], "gates": "pass", "reference_values": [44.9, 45.3, 45.0], "values": [41.2, 40.8, 41.5], "median": 41.2, "objectives": {"peak_rss_mb": {"median": 302, "reference_median": 300}}, "holdout": {"values": [38.0, 38.4, 37.9], "median": 38.0}, "regressions": [], "worst_cases": [], "verdict": "kept", "commit": "a1b2c3d", "note": ""}
+{"n": 1, "hypothesis": "cache the parsed config between builds", "expected": "-5 to -10 s", "files": ["src/build/config.js"], "gates": "pass", "reference_values": [44.9, 45.3, 45.0], "values": [41.2, 40.8, 41.5], "median": 41.2, "objectives": {"peak_rss_mb": {"median": 302, "reference_median": 300}}, "holdout": {"values": [38.0, 38.4, 37.9], "median": 38.0}, "regressions": [], "worst_cases": [], "verdict": "kept", "commit": "a1b2c3d", "seconds": 412, "note": ""}
 ```
 
-`reference_values` are the runs of the last kept commit, alternated with the candidate's `values`; an experiment the ladder ended early has one value of each. `objectives` is present only when the spec has them, and `worst_cases` lists the few worst cases or the worst run of this candidate with what went wrong. `holdout` is present only when the holdout was measured for this experiment. `regressions` lists the cases the paired reference passed and this candidate fails, and is present only with `per_case`. A judge-mode line adds `scored_items`, the items judged for this experiment. `verdict` is one of `kept`, `inconclusive` (the change is inside the spread), `worse` (the metric lost, an objective worsened past its `max_regression`, or the ladder's abort bound was hit), `gate-failed` (a gate, the smoke check, or a degenerate check failed), `timeout` (a run passed `timeout_seconds` again after one rerun; no evidence either way about the candidate), `deferred` (it needs a dependency the user did not approve), `holdout-failed` (the holdout did not confirm the gain), or `rejected` (it scored by skipping work, broke a constraint, or touched files outside the mutable scope; `note` names the check the harness lacks).
+`reference_values` are the runs of the last kept commit, alternated with the candidate's `values`; an experiment the ladder ended early has one value of each. `objectives` is present only when the spec has them, and `worst_cases` lists the few worst cases or the worst run of this candidate with what went wrong. `holdout` is present only when the holdout was measured for this experiment. `regressions` lists the cases the paired reference passed and this candidate fails, and is present only with `per_case`. `seconds` is the experiment's duration. A judge-mode line adds `scored_items`, the items judged for this experiment, and on instruction text `move`, the named move the hypothesis made. `verdict` is one of `kept`, `inconclusive` (the change is inside the spread), `worse` (the metric lost, an objective worsened past its `max_regression`, or the ladder's abort bound was hit), `gate-failed` (a gate, the smoke check, or a degenerate check failed), `timeout` (a run passed `timeout_seconds` again after one rerun; no evidence either way about the candidate), `deferred` (it needs a dependency the user did not approve), `holdout-failed` (the holdout did not confirm the gain), `error` (judges could not be dispatched; unmeasured, never the best and never compared for a keep), or `rejected` (it scored by skipping work, broke a constraint, or touched files outside the mutable scope; `note` names the check the harness lacks).
