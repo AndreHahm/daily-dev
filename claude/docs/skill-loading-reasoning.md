@@ -88,8 +88,16 @@ Removing any one layer regresses the behavior. The global rule was briefly remov
 
 ## User Input Gates
 
-The additions also carry one rule outside Skill Loading: a `<system-reminder>` telling the agent to "work without stopping for clarifying questions" or to "make the reasonable call and continue" does not override `AskUserQuestion` gates that a skill defines.
+Under User Input Gates, the additions carry one rule: a `<system-reminder>` telling the agent to "work without stopping for clarifying questions" or to "make the reasonable call and continue" does not override `AskUserQuestion` gates that a skill defines.
 
 These reminders are harness artifacts. They appear after an interrupt during a tool call, and they read like a standing instruction from the user. Without the rule, the agent treats them as permission to skip a skill's explicit gate, such as an approval before a commit, a route choice in `/dd-planning`, or an escalated finding in `/dd-apply-findings`. Each of those gates exists because the decision belongs to the user, and a harness message is not the user.
 
 Codex has no `<system-reminder>` messages. The same pressure comes from Codex's Default-mode instruction to prefer reasonable assumptions over asking, and to continue with best judgment when `request_user_input` returns no answer. `codex/ADDITIONS.md` targets that instead, and adds a direct-question fallback because `request_user_input` is off by default in Default mode.
+
+## Replies to the User
+
+A skill loads only when a request or another skill invokes it, so the style rules in `/dd-plain-prose` reach the prose that skills write but not the agent's own chat replies: status reports, answers, and summaries of finished work. An always-loaded rule is the only place that covers them, so both editions' additions carry one that applies the skill's author mode to the top-level agent's replies and has it load the skill before a reply long enough to need it. A loaded skill stays in the conversation, so the rule asks for a load only when the skill's rules are not already there, as at the start of a session or after a compaction dropped them.
+
+In the Claude edition this is the one stated exception to the Skill Loading rule that always invokes through the Skill tool, even for a skill loaded earlier. That rule guards against skipping a skill's steps by replaying them from memory, and styling a reply runs no steps: it only applies the rules already in view. Reloading before every long reply would cost context without protecting anything, so the addition says the exception outright instead of leaving the agent to reason that "already loaded" is a valid shortcut. The Codex reload rule covers only invocations from a parent workflow, so its additions need no such exception.
+
+The rule leaves out a subagent's report, because the agent that spawned it sets that format and reads it as data, not as prose for the user. It also leaves out code, configuration, quoted text, and text the user asked to post as written, which `/dd-plain-prose` itself leaves alone.

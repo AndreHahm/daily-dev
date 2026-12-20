@@ -174,6 +174,8 @@ The guide covers both traditional onboarding (setup, build commands, tooling) an
 
 For changes where you want to judge the feel yourself, [`/dd-preview`](claude/skills/dd-preview/SKILL.md) / [`$dd-preview`](codex/skills/dd-preview/SKILL.md) stands up the live app and hands it to you to try a UI/UX change firsthand, then waits for your verdict before continuing. `/dd-implement` runs it automatically before `/dd-finalize` when a change touches a user-facing surface, and you can run it standalone any time you want to poke at the running app.
 
+To polish a working feature with your own eyes on it, [`/dd-polish-ui`](claude/skills/dd-polish-ui/SKILL.md) / [`$dd-polish-ui`](codex/skills/dd-polish-ui/SKILL.md) puts it on its dev server, turns your observations into small UX edits you watch hot-reload, keeps a list of anything beyond polish to note as improvements, and commits locally without pushing.
+
 **Claude Code:**
 
 - **[`/agent-browser`](https://github.com/vercel-labs/agent-browser) skill** — Browser automation with the most control for web app testing.
@@ -249,7 +251,7 @@ read @.daily-dev/audit.md and /dd-apply-findings  ← follow-up session
 /dd-resolve-pr-comments
 
 # Watching a PR until it is ready
-/dd-watch-pr  ← handles feedback and CI as they arrive for the watch's duration (2 hours by default); your call to merge
+/dd-watch-pr  ← handles feedback and CI as they arrive for the watch's duration (2 hours by default); your call to merge. /dd-ship and /dd-split-and-ship offer it for a PR they open (`ship.watchPr`)
 
 # Rebasing a branch
 /dd-rebase  ← stops at conflicts and reports them
@@ -288,6 +290,7 @@ remove the AI tells from this draft, /dd-plain-prose  ← edits only the sentenc
 /dd-smoke-test
 /dd-exploratory-test
 /dd-preview  ← stand up the app so you can try a UI change yourself
+/dd-polish-ui  ← polish a working feature on its dev server; commits locally, never pushes
 
 # Exploring an idea before planning
 /dd-idea-refinement an offline mode for the app  ← options, challenge, one-pager → /dd-planning
