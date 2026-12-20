@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.12](https://github.com/AndreHahm/daily-dev/compare/v0.2.11...v0.2.12) (2026-12-20)
+
+
+### Features
+
+* add dd-polish-ui skill and ship, plan, and reply preferences ([#132](https://github.com/AndreHahm/daily-dev/issues/132)) ([d2c48cf](https://github.com/AndreHahm/daily-dev/commit/d2c48cf79861fd504c320aedcba32e523d9ab1ad))
+
 ## [0.2.11](https://github.com/AndreHahm/daily-dev/compare/v0.2.10...v0.2.11) (2026-12-20)
 
 
