@@ -14,6 +14,7 @@ from daily_dev.core.answers import Answers
 from daily_dev.core.lock import write_lock
 from daily_dev.core.resolver import ResolverError
 from daily_dev.core.result import Refused, Report, run
+from daily_dev.core.target import ConfigHomeMismatch
 from daily_dev.doctor.checks import Doctor, Finding, Fix
 from daily_dev.ops.base import StepFailed, Workspace
 from daily_dev.options import Answers as AnswersOption
@@ -28,6 +29,9 @@ def repair_report(
     with nullcontext() if dry_run else write_lock(home):
         doc = Doctor(home, cwd, every=every)
         found = doc.run()
+        # An install made for another config home: repairing it would write where the harness does not read.
+        if mismatched := [f.message for f in found if f.id == "install.configHome" and f.severity == "problem"]:
+            raise ConfigHomeMismatch("; ".join(mismatched))
         consent = [f for f in found if f.fix is Fix.consent and f.question is not None]
         chosen = answers.resolve([f.question for f in consent if f.question is not None])
         ws = Workspace(home, dry_run=dry_run)

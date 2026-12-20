@@ -18,6 +18,6 @@ Run the `$dd-stage` skill.
 
 ## Step 2: Run `$dd-commit-staged` Skill
 
-Run the `$dd-commit-staged` skill.
+Run the `$dd-commit-staged` skill. When `$dd-stage` found entries staged before this run, the commit holds exactly the paths `$dd-stage` reported as this task's, including earlier entries it kept as part of the task: only the earlier entries not part of the task stay staged and out of the commit, and the summary names what was left staged.
 
 Then update or check the active plan and proceed to any remaining task.

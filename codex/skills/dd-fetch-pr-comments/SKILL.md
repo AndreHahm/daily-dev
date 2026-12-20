@@ -19,8 +19,9 @@ Output shape:
 
 ```jsonc
 {
+  "viewer":        "<login>",
   "meta":          { "title", "url", "headRefName", "baseRefName" },
-  "reviewThreads": [ { "id", "isResolved", "isOutdated", "comments": { "nodes": [ { "author", "body", "path", "line", "originalLine", "diffHunk" } ] } } ],
+  "reviewThreads": [ { "id", "isResolved", "isOutdated", "lastIsOwnReply", "lastOwnReplyUrl", "comments": { "nodes": [ { "author", "body", "state", "path", "line", "originalLine", "diffHunk", "createdAt", "url" } ] } } ],
   "reviews":       [ { "author", "body", "state", "submittedAt" } ],
   "issueComments": [ { "author", "body", "createdAt", "url" } ],
   "commits":       [ { "commit": { "oid", "abbreviatedOid", "message", "committedDate" } } ]

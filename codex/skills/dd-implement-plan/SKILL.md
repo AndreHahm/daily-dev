@@ -24,13 +24,10 @@ Determine which plan file to implement using these rules in order:
 
 1. **Explicit path** — If an absolute or relative path was passed, use it
 2. **Explicit slug** — If a slug was passed (e.g., `add-image-cache`), resolve to `<artifacts>/plans/<slug>.md` if that file exists; otherwise fall through to rule 5 before erroring
-3. **Single file** — Glob `<artifacts>/plans/*.md`. If exactly one plan exists, use it
-4. **Most recent** — If multiple plans exist, use the most recently modified
+3. **This session's plan** — If no path or slug was passed and this session wrote, refined, or was pointed to a plan, use it; when there are several, use the one the session worked on last
+4. **Ask** — If no path or slug was passed and rule 3 found no plan, never pick one from disk on your own, because a stale or unrelated plan would then become code. The candidates are the plans in `<artifacts>/plans/*.md` whose frontmatter is not `status: done`, or, when `<artifacts>/plans/` does not exist, the legacy `.daily-dev/plan.md`. List them with their status and last-modified date, then use `request_user_input` to let the user pick one. Offer the two most recently modified at most, newest first and labeled "(Recommended)", and always a last option "Stop, run $dd-planning"; with more candidates, the user names another through Other. When `request_user_input` is unavailable in the main session, as in Default mode without its feature flag, list the candidates as text, ask the user to name one or to stop and run `$dd-planning`, and wait for the answer. On Stop, end as rule 6 does. Only a sub-agent, which cannot ask the user, uses the most recently modified candidate on its own, and it states which plan it chose and why. With no candidates, go to rule 6
 5. **Unexpanded shell** — If a slug or path was passed but resolved to no plan, derive `<slug>` from the basename (stripping `.md`) and check `<artifacts>/shells/<slug>.md`. If it exists, halt with: "`<slug>` is a shell that needs expansion first. Run `$dd-pick-next-shell` to expand and implement it."
-6. **Legacy fallback** — If `<artifacts>/plans/` does not exist but `.daily-dev/plan.md` exists, use it
-7. **Nothing found** — If no plan matched any rule above, tell the user to run `$dd-planning` (for a new task) or `$dd-pick-next-shell` (for existing shells) and stop
-
-If multiple plans exist and the most-recent choice is non-obvious (e.g., several plans were modified within the same minute), use `request_user_input` to let the user pick from the candidates.
+6. **Nothing found** — If no plan matched any rule above, tell the user to run `$dd-planning` (for a new task) or `$dd-pick-next-shell` (for existing shells), call `update_plan` with a step list that omits the remaining steps, then update or check the active plan and proceed to any remaining task
 
 State the resolved plan path before continuing, then read the file.
 

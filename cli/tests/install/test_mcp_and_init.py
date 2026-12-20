@@ -188,6 +188,18 @@ def test_claude_user_servers_go_through_the_claude_cli(home, clone, install, tmp
     assert load(c_path)["claude"]["mcpServers"] == {"managed": []} and "could not add serena" in out["warnings"]
 
 
+def test_claude_user_servers_are_read_from_the_config_home(home, clone, install, tmp_path, monkeypatch):
+    """With CLAUDE_CONFIG_DIR set, Claude Code keeps .claude.json in that folder, not beside ~/.claude."""
+    stub_claude(tmp_path / "tool-bin", tmp_path / "claude.log", "exit 0\n")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "cc"))
+    save(home / ".daily-dev/config.json", {"settings": {"mcpServers": {"gitnexus": {"enabled": True}}}})
+    save(tmp_path / "cc" / ".claude.json", {"mcpServers": {"gitnexus": {"command": "my-gitnexus"}}})
+    args = ("--edition", "claude", "--scope", "user", "--yes")
+    code, out = install(*args, answers={"claude.agentBrowser": "skip", "claude.excludeSkills": []})
+    assert code == 0, out["problems"]
+    assert "kept your own server: gitnexus" in out["warnings"]
+
+
 def test_codex_tables_follow_the_settings(home, clone, install):
     root = make_repo(home / "work")
     save(

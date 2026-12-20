@@ -49,7 +49,7 @@ Only in resolve mode. For each conflicted file:
 
 1. Read the conflict and both intents: the commit being applied (`git log -1 --format=%B REBASE_HEAD` and `git show REBASE_HEAD -- <file>`) and what changed on the target (`git log --oneline "$(git merge-base ORIG_HEAD origin/<target>)"..origin/<target> -- <file>`).
 2. Write a resolution that keeps both intents. When they cannot both be kept, or the right outcome depends on product intent, show the two versions and use `AskUserQuestion` to let the user choose.
-3. Stage the file with `git add <file>`.
+3. Check the file for leftover conflict markers with `git diff --check -- <file>`, which prints "leftover conflict marker" for each one it finds and exits non-zero (it also reports whitespace errors, which do not block). It also flags a line of exactly seven `=`, such as a Markdown or reStructuredText heading underline (git 2.56.1, checked 2026-12-20), so treat a hit as a real marker only when the file also has a line starting with `<<<<<<< ` or `>>>>>>> `; when only lone `=======` lines are flagged, read them and continue if they are legitimate content, asking the user only when unsure. Resolve every real marker, then stage the file with `git add <file>`. Before continuing, run `git diff --cached --check -- <conflicted files>`, scoped to this stop's conflicted files, and do not continue while it reports a real leftover conflict marker by the same test.
 
 When no conflicts remain, continue the rebase without opening an editor:
 

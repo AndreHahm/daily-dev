@@ -12,6 +12,7 @@ from pathlib import Path
 from daily_dev.core import files, gitops, tomlfile
 from daily_dev.core.answers import Answer, Question
 from daily_dev.core.result import Action, Refused
+from daily_dev.core.target import shown
 from daily_dev.core.values import same
 from daily_dev.ops import (
     claude_settings,
@@ -56,7 +57,8 @@ def check(ctx: Context, before: dict[str, Answer]) -> None:
     if _was(ctx, before, "trust") == "add" and ctx.answer("trust") == "prompt":
         msg = (
             f"install records no trust entry of its own for {root}, so it does not remove it; remove "
-            f'projects."{root}".trust_level from ~/.codex/config.toml yourself, then run install --reconfigure again'
+            f'projects."{root}".trust_level from {shown(ctx.target.user_settings("toml"), ctx.home)} yourself, then run '
+            "install --reconfigure again"
         )
         raise Refused(msg)
     if root is not None and _was(ctx, before, "skillsTracked") == "commit" and ctx.answer("skillsTracked") == "keep":

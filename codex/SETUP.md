@@ -98,7 +98,7 @@ A copy-mode install lands on the latest release, as `daily-dev install` does, ne
 
 Ask the user where Daily-Dev's skills should load, explaining that the choice holds for this machine and, for Repository, for one repository. Use `request_user_input` when it is available:
 
-- **User** (Recommended): in every repository. Skills go to `~/.agents/skills`, Codex settings to `~/.codex/config.toml`, and hooks to `~/.codex/hooks.json`.
+- **User** (Recommended): in every repository. Skills go to `~/.agents/skills`, Codex settings to `~/.codex/config.toml`, and hooks to `~/.codex/hooks.json`. With `CODEX_HOME` set, the settings and hooks go to `$CODEX_HOME` instead and the skills stay: `~/.codex` stands for Codex's home throughout this file (see [Install Target](#install-target)).
 - **Repository**: in one git repository only. This suits a user who keeps another skill collection at user level and wants Daily-Dev's skills, Codex settings, and hooks to stay inside one repository. Setup runs once per repository.
 
 For **Repository**, ask which repository (default: the one holding the current directory) and set `<root>` to its top level, `git -C <dir> rev-parse --show-toplevel`. If that fails, stop and tell the user that Repository scope needs a git repository, so run `git init` there first: Codex finds project skills from the nearest `.git`, and the settings resolver and the git-based skills need one too.
@@ -119,11 +119,12 @@ The scope decides where every later step writes. Write it once to `~/.daily-dev/
 ```bash
 scope=user; root=""   # Repository scope: scope=repository; root="/absolute/path/to/repo"
 t=~/.daily-dev/target-codex.sh; mkdir -p ~/.daily-dev/projects
+c=${CODEX_HOME:-$HOME/.codex}; case "$c" in /*) ;; *) c="$PWD/$c" ;; esac
 if [ "$scope" = repository ]; then
   root=$(git -C "$root" rev-parse --show-toplevel) || { echo "not a git repository: $root" >&2; exit 1; }
   cfg=~/.daily-dev/projects/$(printf %s "$root" | tr -c 'A-Za-z0-9' '-').json
   instr=$(jq -r '.codex.instructions // "AGENTS.md"' "$cfg" 2>/dev/null) || instr=AGENTS.md
-  case "$instr" in "~/"*) instr="$HOME/${instr:2}" ;; /*) ;; *) instr="$root/$instr" ;; esac
+  case "$instr" in "~/.codex/AGENTS.md") instr="$c/AGENTS.md" ;; "~/"*) instr="$HOME/${instr:2}" ;; /*) ;; *) instr="$root/$instr" ;; esac
   ex=$(git -C "$root" rev-parse --path-format=absolute --git-path info/exclude)
   printf '%s=%q\n' scope repository root "$root" cfg "$cfg" ex "$ex" \
     skills "$root/.agents/skills" toml "$root/.codex/config.toml" h "$root/.codex/hooks.json" \
@@ -131,12 +132,14 @@ if [ "$scope" = repository ]; then
     instr "$instr" > "$t"
 else
   printf '%s=%q\n' scope user root "" cfg "$HOME/.daily-dev/config.json" ex "" \
-    skills "$HOME/.agents/skills" toml "$HOME/.codex/config.toml" h "$HOME/.codex/hooks.json" \
+    skills "$HOME/.agents/skills" toml "$c/config.toml" h "$c/hooks.json" \
     hooks "$HOME/.daily-dev/hooks/codex" hookcmd "$HOME/.daily-dev/hooks/codex" hooktail "" \
-    instr "$HOME/.codex/AGENTS.md" > "$t"
+    instr "$c/AGENTS.md" > "$t"
 fi
 cat "$t"
 ```
+
+`~/.codex` here and in the later steps stands for Codex's home: the folder `CODEX_HOME` names when it is set and not empty, else `~/.codex`. codex-cli 0.173.0 reads `config.toml`, `hooks.json`, `AGENTS.md`, and the project trust entries from that folder, resolves a relative value from the working directory, and refuses to start when the folder does not exist; it still reads `~/.agents/skills` from the home folder, so the skills stay there (checked with `strace` on 2026-12-20). So run setup, and later start Codex, with the same `CODEX_HOME`. Daily-Dev's own files in `~/.daily-dev/` stay where they are.
 
 The file sets these variables, which the later steps name. A command written inline in prose that uses one starts with `. ~/.daily-dev/target-codex.sh;`:
 
@@ -240,6 +243,7 @@ Set `repoMode` in `~/.daily-dev/config.json`, and the `codex` values in `$cfg`:
 - `codex.linkSkills` to `true` if the user chose to link the skills
 - `codex.ref` to the commit the install is at: the full hash of `<pin>` from [The Release to Install](#the-release-to-install), or for a link-mode install the clone's HEAD, `git -C ~/.daily-dev/repo rev-parse HEAD`
 - `codex.configVersion` to the highest version number in `~/.daily-dev/repo/codex/MIGRATION.md`
+- When `CODEX_HOME` is set and not empty, `codex.configHome` to the absolute folder it names (the folder `$toml` is in for User scope); leave it out otherwise. The CLI refuses to update, repair, or uninstall the install while the variable names another folder.
 - In Repository scope, also `codex.root` to `<root>` and `codex.skillsTracked` to the answer from Install Target. Step 6 adds `codex.instructions`.
 
 Preserve any existing config values (`repoMode`, `oracle`, `claude` if the Claude edition is also installed).

@@ -66,7 +66,12 @@ def _finish(ctx: Context) -> None:
 
     def prune() -> None:
         for folder in dict.fromkeys(folders):
-            stop = t.home / ".daily-dev" if folder.is_relative_to(t.home / ".daily-dev") else t.base
+            if folder.is_relative_to(t.home / ".daily-dev"):
+                stop = t.home / ".daily-dev"
+            elif t.root is None and folder.is_relative_to(t.config_home):
+                stop = t.config_home  # the harness's own folder stays, wherever it is; only its empty subfolders go
+            else:
+                stop = t.base
             hooks.prune(folder, stop)
 
     ctx.ws.act(prune)
@@ -271,6 +276,7 @@ def at_ref(ctx: Context) -> Context:
     link-mode install, and one without either, keep the clone's working tree, which may be missing too. The record
     is checked first, so a record uninstall refuses never extracts a tree; a tree folder that is a link refuses.
     """
+    ctx.target.check_config_home()
     installed.check(ctx)
     if missing.linked(ctx):
         return ctx
@@ -289,6 +295,7 @@ def at_ref(ctx: Context) -> Context:
 
 
 def _plain(ws: Workspace, t: InstallTarget, answers: dict[str, Answer], qid_prefix: str | None) -> Context:
+    t.check_config_home()  # its files are in the config home it recorded, which the harness no longer reads
     return Context(ws, t, clone.path(t.home), answers, _repo_mode(ws, t.home), qid_prefix)
 
 

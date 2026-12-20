@@ -62,7 +62,7 @@ Some discovery commands list only the dependencies the manifest names, not trans
 
 ## Step 3: Report Findings
 
-If the discovery tool is not installed, suggest the installation command (see Step 2 notes column). If no tool exists for the ecosystem, fall back to manual version checking via WebSearch.
+If the discovery tool is not installed, suggest the installation command (see Step 2 notes column). If no tool exists for the ecosystem, fall back to manual version checking via WebSearch. A query to an outside service carries only public, subject-level terms: never put source fragments, private identifiers, internal hostnames, customer names, file paths, credentials, or secrets from the project into it, because the query leaves the machine and the provider logs it. A private or internal package name counts as a private identifier, so look up only publicly published packages. When the lookup is unavailable, continue from the local evidence, say the check did not run, and never invent a source.
 
 If no updates are available, report that dependencies are up to date. Otherwise present the findings in the output format below.
 

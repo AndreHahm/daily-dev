@@ -38,7 +38,7 @@ def plan(ctx: Context, *, trust_step: bool = True) -> None:
     if not trust_step:
         return
     if ctx.repository and ctx.answer("trust") == "add":
-        trust(ctx, ctx.home / ".codex" / "config.toml")
+        trust(ctx, ctx.target.user_settings("toml"))
     elif ctx.repository:
         ws.warnings.append(
             f"Codex reads {ctx.target.root}/.codex only once the project is trusted; accept Codex's trust prompt "
@@ -100,7 +100,7 @@ def remove(ctx: Context) -> None:
         if changed:
             ws.save_toml(toml, doc, root=ctx.root_for(toml))
     if ctx.repository and ctx.answer("removeTrust") == "remove":
-        user_toml = ctx.home / ".codex" / "config.toml"
+        user_toml = ctx.target.user_settings("toml")
         doc = ws.read_toml(user_toml)
         if tomlfile.remove_key(doc, trust_entry(ctx)):
             ws.change(user_toml, f'projects."{ctx.target.root}".trust_level', Action.removed)

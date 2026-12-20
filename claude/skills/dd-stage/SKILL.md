@@ -11,7 +11,7 @@ Durable files this skill reads or writes live in the artifact root. Read it firs
 
 ## Step 1: Identify Changes
 
-Run `git status` to see all modified, added, and deleted files.
+Run `git status` to see all modified, added, and deleted files. Before staging anything, also run `git diff --cached --name-only`: the paths it prints were staged before this run.
 
 ## Step 2: Stage Files
 
@@ -23,11 +23,11 @@ git add <file1> <file2> ...
 
 - Do not use `git add -A` or `git add .`
 - Never stage files under `<artifacts>/`. Daily-Dev's durable files stay out of work commits; when git shows them as changes, say so in one line and leave them for the user to commit separately
-- If a file contains both relevant and unrelated changes, use `git add -p <file>` to stage only the relevant hunks
+- Never drive interactive staging (`git add -p`, `git add -i`). Without a terminal, `git add -p` prints its first prompt, exits 0, and stages nothing (git 2.56.1, checked 2026-12-20), and piping answers into it does not make it reliable. If a file contains both relevant and unrelated changes, use Edit to remove the unrelated hunks, run `git add <file>`, then restore those hunks exactly with Edit; or stage a patch of only the relevant hunks with `git apply --cached`; or stage the whole file and say so
 - Never stage files containing secrets (`.env`, credentials, API keys). Warn if detected.
 
 ## Step 3: Verify
 
-Run `git status` and `git diff --cached` to verify the staging area contains exactly the intended changes.
+Run `git status` and `git diff --cached` to verify the staging area contains exactly the intended changes. Leave the entries staged before this run (Step 1) that are not part of this task staged and untouched, and name them in the summary apart from this task's paths: the paths this run staged plus any earlier entries that belong to the task. A commit that follows holds this task's paths and keeps the others out.
 
 Then use the TaskList tool and proceed to any remaining task.

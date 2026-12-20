@@ -27,14 +27,14 @@ LEGACY_KEYS = TOP_LEVEL_KEYS
 
 
 def _npx_install(step: Step) -> bool:
-    link = step.ctx.home / ".claude" / "skills" / "finalize"
+    link = step.ctx.target.skills / "finalize"
     agents = step.ctx.home / ".agents" / "skills"
     return link.is_symlink() and link.resolve().is_relative_to(agents.resolve())
 
 
 def _report_npx(step: Step) -> None:
     msg = (
-        f"{step.ctx.home / '.claude/skills/finalize'} links into ~/.agents/skills, an install by npx skills; "
+        f"{step.ctx.target.skills / 'finalize'} links into ~/.agents/skills, an install by npx skills; "
         "follow Version 1 of claude/MIGRATION.md by hand, or remove those skills and run daily-dev install"
     )
     raise Blocked(msg)

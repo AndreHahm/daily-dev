@@ -7,6 +7,7 @@ from typing import Any
 from daily_dev.core import gitops, records
 from daily_dev.core.records import REMOVE, TOP_LEVEL_KEYS, top_level_legacy
 from daily_dev.core.result import Action
+from daily_dev.core.target import config_override
 from daily_dev.core.validate import SKILL_NAME
 from daily_dev.ops import instructions
 from daily_dev.ops.base import Context, _differs
@@ -16,8 +17,15 @@ CONTRIBUTE = "dd-contribute-daily-dev"
 
 
 def start(ctx: Context) -> None:
-    """The choices later steps read: excluded skills, and in Repository scope the root, tracking, and file."""
+    """The choices later steps read: excluded skills, and in Repository scope the root, tracking, and file.
+
+    It also records the config home the install writes to when the variable named one (``configHome``), so a later
+    run with another value refuses instead of writing where the harness does not read.
+    """
     edits = [ctx.edit(("excludeSkills",), excluded(ctx))]
+    if ctx.target.uses_config_home:
+        override = config_override(ctx.edition)
+        edits.append(ctx.edit(("configHome",), str(override) if override is not None else REMOVE))
     auto = ctx.answer("autoMode")
     if isinstance(auto, str):
         edits.append(ctx.edit(("autoMode",), auto))
