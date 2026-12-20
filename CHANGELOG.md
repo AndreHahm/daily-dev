@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.9](https://github.com/AndreHahm/daily-dev/compare/v0.2.8...v0.2.9) (2026-12-20)
+
+
+### Bug Fixes
+
+* harden PR watch ownership and fork handling, and carry unapplied findings into PRs ([#126](https://github.com/AndreHahm/daily-dev/issues/126)) ([aebe6f3](https://github.com/AndreHahm/daily-dev/commit/aebe6f3e4e71fd88a0ac558d1426a950b0921f6e))
+
 ## [0.2.8](https://github.com/AndreHahm/daily-dev/compare/v0.2.7...v0.2.8) (2026-12-20)
 
 
