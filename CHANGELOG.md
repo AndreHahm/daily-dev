@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.11](https://github.com/AndreHahm/daily-dev/compare/v0.2.10...v0.2.11) (2026-12-20)
+
+
+### Bug Fixes
+
+* tighten authoring guidance, knowledge capture, retro, optimize, and test skills ([#130](https://github.com/AndreHahm/daily-dev/issues/130)) ([680c52b](https://github.com/AndreHahm/daily-dev/commit/680c52bb32acd6c904fb89dcc625a72cbb334cb1))
+
 ## [0.2.10](https://github.com/AndreHahm/daily-dev/compare/v0.2.9...v0.2.10) (2026-12-20)
 
 
