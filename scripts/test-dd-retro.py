@@ -258,6 +258,48 @@ class CurrentSession(Base):
         self.assertTrue(out["sessions"][0]["file"].endswith(".jsonl"))
         self.assertEqual((out["compressed_skipped"], out["unreadable"]), (0, 0))
 
+    def resumed_claude_session(self, folder, sid):
+        # A resumed session opens with history recorded in another directory, then runs in the repo.
+        path = os.path.join(self.claude_home, "projects", folder, f"{sid}.jsonl")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            for cwd in (os.path.join(self.dir, "elsewhere"), self.repo):
+                f.write(json.dumps({"type": "user", "cwd": cwd, "timestamp": "2026-12-20T10:00:00Z",
+                                    "entrypoint": "cli", "message": {"content": "hi"}}) + "\n")
+
+    def test_claude_resumed_session_in_repo_folder_is_listed(self):
+        folder = "".join(c if c.isalnum() else "-" for c in os.path.realpath(self.repo))
+        self.resumed_claude_session(folder, "resumed")
+        self.resumed_claude_session("other", "elsewhere")
+        out = self.sessions(self_flag=False)
+        self.assertEqual([s["id"] for s in out["sessions"]], ["resumed"])
+        self.assertEqual(out["sessions"][0]["cwd"], self.repo)
+
+    def test_codex_duplicate_keeps_longest_copy(self):
+        # Which copy the store lists first depends on the filesystem, so try the longer copy in each place.
+        for rid, longer_day in (("dup1", "19"), ("dup2", "20")):
+            with self.subTest(longer_in=longer_day):
+                self.rollout(rid)
+                name = f"rollout-2026-12-20T10-00-00-{rid}.jsonl"
+                plain = os.path.join(self.codex_home, "sessions", "2026", "12", "20", name)
+                other = os.path.join(self.codex_home, "sessions", "2026", "12", "19", name)
+                os.makedirs(os.path.dirname(other), exist_ok=True)
+                shutil.copy(plain, other)
+                longer = os.path.join(self.codex_home, "sessions", "2026", "12", longer_day, name)
+                with open(longer, "a") as f:
+                    f.write(json.dumps({"type": "event_msg", "timestamp": "2026-12-20T11:00:00Z", "payload": {}}) + "\n")
+                out = self.sessions("codex", self_flag=False)
+                self.assertIn((rid, longer, "2026-12-20T11:00:00Z"),
+                              [(s["id"], s["file"], s["end"]) for s in out["sessions"]])
+                self.assertEqual([s["id"] for s in out["sessions"]].count(rid), 1)
+
+    def test_file_removed_while_reading_is_unreadable(self):
+        retro = load(SCRIPT)
+        with self.assertRaises(retro.Unreadable):
+            list(retro.read_jsonl(os.path.join(self.dir, "gone.jsonl")))
+        with self.assertRaises(retro.Unreadable):
+            retro.session_entry(retro.Path(self.dir, "gone.jsonl"), "x", None, None, None, None, "interactive")
+
     def test_codex_session_id(self):
         self.rollout("root1")
         out = self.sessions("codex", env={"CODEX_THREAD_ID": "root1", "CLAUDE_CODE_SESSION_ID": "root1"})
