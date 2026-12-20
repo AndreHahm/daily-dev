@@ -31,6 +31,11 @@ Flag an issue only when ALL of these hold:
 
 - Style-only differences unless they indicate a genuine pattern inconsistency
 - Intentional variation documented in project guidelines
+- Code under an explicit lint-disable comment for the rule about to be flagged (`eslint-disable-next-line ...`, `# rubocop:disable ...`, `# noqa: E501`), unless a project standard forbids disabling that lint for that code; a change that adds or widens the suppression itself is still a finding
+- Issues the project's linter, formatter, type checker, or test suite already catches
+- General quality complaints with no written rule behind them, in these criteria or a review doc ("this file is getting long", "too many parameters")
+- Speculative future concerns with no current signal
+- Suggestions that restate what the code already does, such as asking for a guard that exists a line above
 
 **Extra metadata:** `**File:** <path 1>, <path 2> (and others)` and `**Category:** <duplication | inconsistency | abstraction | convention-drift>`
 

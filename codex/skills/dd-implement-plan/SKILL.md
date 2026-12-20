@@ -57,5 +57,6 @@ Then update or check the active plan and proceed to any remaining task.
 
 - The plan file is read-only from Step 3 on. Revise it only through `$dd-refine-plan` or `$dd-draft-plan`: before Step 3 as Step 2 describes, otherwise separately.
 - Never skip Step 2.
+- A plan run ends only when every Implementation Step is done. Do not estimate human hours, propose a multi-day or multi-session breakdown, or ask the user to pick a subset of steps for this session; context pressure is not a reason to stop or split the run. If a plan genuinely carries more independent work than one plan should, say so plainly, suggest returning to `$dd-planning` to cut scope into a spec and shells, call `update_plan` with a step list that omits the remaining steps, then update or check the active plan and proceed to any remaining task. A finished intake or a progress update is not a stopping point; stop earlier only for a named blocker.
 - Never enumerate or execute the plan's Implementation Steps inline. The work runs through `$dd-implement`. Restating steps as a turn-level narration counts as inline execution and bypasses the delegation.
 - If the plan's Implementation Steps or Verification include `git commit`, `git push`, or PR creation, halt before Step 3 and ask the user to remove them via `$dd-refine-plan`.

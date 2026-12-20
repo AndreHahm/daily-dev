@@ -20,6 +20,10 @@ For code with a lifecycle (a UI component, a controller, a connection, a long-ru
 
 When the change touches state that more than one writer updates (a status field, a claim or lease, a timestamp, a counter), find every writer, including SQL statements, triggers, and background workers, not only the code in the change. Check each one against a duplicate delivery of the same event, a late writer acting on a stale read, and a concurrent change by another writer. Flag a write whose condition checks less than the decision behind it read, such as an update decided from status and owner that filters only by id, because another writer can change the unchecked part in between. Every early return after taking a claim must finish the work or release the claim; otherwise the item stays claimed and nothing picks it up. A claim that expires on its own (a lease or visibility timeout) is exempt, though the item still waits out that timeout, so flag the return when that delay matters. Two named code paths that write the same state with nothing serializing them (a lock, a transaction, a conditional write) are a real race, not speculation.
 
+When the change touches a product's agent tool surface (MCP tools, tool or function definitions, the construction of a system prompt), or adds a user-facing capability to a product that has one, check that the agent still reaches what the user does. Flag a user action no tool reaches; a tool that now does less than the UI or API; new state or vocabulary missing from tool output or the system prompt; a tool description that no longer matches its behavior; a tool that reports success, an empty result, or a status that did not happen; a tool that makes a decision instead of returning the data the agent should decide from; and agent and user reading or writing different places. Do not flag the absence of agent integration, a flow that is intentionally human-only, or a prose-only edit to a skill or agent file.
+
+When the changed files are shell or setup scripts, CI, agent configuration, generated shims, or provisioner tests, check how the environment reaches what runs: `PATH` and other exported variables, what child and background processes inherit, whether paired local and cloud fallbacks stay consistent, quoting and interpolation in generated scripts, and whether docs or config lists match the executable source of truth. Flag drift only when it can make a different command, configuration, fallback, or generated script run than intended; a duplicate `PATH` export is not a finding unless it changes which executable resolves or shadows one.
+
 ## Determination Criteria
 
 Flag an issue only when ALL of these hold:
@@ -42,5 +46,10 @@ Flag an issue only when ALL of these hold:
 ## What to Ignore
 
 - Trivial style unless it obscures meaning or violates documented standards
+- Code under an explicit lint-disable comment for the rule about to be flagged (`eslint-disable-next-line ...`, `# rubocop:disable ...`, `# noqa: E501`), unless a project standard forbids disabling that lint for that code; a change that adds or widens the suppression itself is still a finding as described above
+- Issues the project's linter, formatter, type checker, or test suite already catches
+- General quality complaints with no written rule behind them, in these criteria or a review doc ("this file is getting long", "too many parameters")
+- Speculative future concerns with no current signal
+- Suggestions that restate what the code already does, such as asking for a guard that exists a line above
 
 **Verdict label:** `Correctness: <correct | incorrect>`

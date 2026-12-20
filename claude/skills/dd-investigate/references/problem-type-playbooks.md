@@ -49,3 +49,13 @@ Type-specific investigation strategies. Load the playbook matching the classifie
 **Common root causes**: Wrong conditional logic (off-by-one, inverted check), stale cache or memoization, event handler on wrong element, config override silently changing behavior, feature flag in unexpected state.
 
 **Tool sequence**: Read (the code path from input to output) → Bash (add logging at decision points, reproduce) → Grep (the config key or feature flag name) → Bash (`git log --all -S '<suspicious-value>' -- <file>` to find when the behavior changed)
+
+## Intermittent or Timeout
+
+Read this alongside the type's playbook when a failure comes and goes or ends at a timeout.
+
+**First moves**: Before blaming load for timeouts that move between files and pass in isolation, check host configuration that changes how a tool behaves, and rerun with a minimal config (for git, point `GIT_CONFIG_GLOBAL` at a minimal file: a global `core.fsmonitor=true` starts one watcher daemon per throwaway repository; git 2.56.1, checked 2026-12-20). A rerun that turns red to green can hide a different cause, so check what each such failure was.
+
+**Reading a timeout**: A failure at exactly the timeout with empty child output means the caller never saw the child finish; raising the timeout or retrying in the same process gives the same failure at the new limit. A timeout wrapper cannot tell a slow child from a lost exit, so time the child's own body in-process: a fast body means a lost notification, and a stalled body has its own bug. A background process that outlives its parent while holding the output pipe makes a synchronous caller wait for it (bash 5.2.21, checked 2026-12-20: `bash -c 'sleep 3 &' | cat` takes 3 seconds), so poll loops use `sleep N & wait $!` with a TERM trap that kills the sleep.
+
+**Tool sequence**: Bash (rerun with a minimal tool config) → Bash (run the body many times at once in a CPU-limited container, such as 32 parallel runs on 4 CPUs, and compare timings only under similar load, checked with `uptime`) → Read (a parallel runner's output: the last file printed is the last to finish, not the stuck one; find the stuck file by comparing each file's printed result count with the tests it defines)

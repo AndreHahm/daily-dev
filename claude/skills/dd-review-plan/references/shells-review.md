@@ -23,6 +23,8 @@ Flag an issue only when it would cause implementation problems, incorrect wiring
 - **P2** — Moderate issue: duplicated requirement, unclear shell boundary, or ordering improvement
 - **P3** — Minor improvement
 
+A P0 or P1 finding names a concrete consequence someone will hit if the shells are expanded as written. A critique of how strong the argument is ("motivation is thin") is P2 or P3. Grade by that consequence, not by how confident you are.
+
 ## What to Ignore
 
 - Stylistic preferences that don't affect wiring or coverage

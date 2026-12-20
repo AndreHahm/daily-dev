@@ -29,7 +29,7 @@ Run the project's formatter first, then the linter. Fix any lint errors or warni
 
 Scan the lines this change adds (`git diff --cached`) for leftover debug artifacts that linters often miss: debug prints (`console.log`, `console.debug`, `print(`, `pprint(`, `dbg!`, `var_dump(`), debugger statements (`debugger;`, `breakpoint()`, `pdb.set_trace()`, `binding.pry`, `byebug`), and focused or newly skipped tests (`.only(`, `fit(`, `fdescribe(`, `.skip(`, `xit(`, `@pytest.mark.skip`). Confirm each match is what it looks like (a `.skip(` call, for example, must actually skip a test), then remove the ones that are clearly temporary. Keep output that belongs to the program, such as CLI output or calls to the project's logger, and mention any artifact whose purpose is unclear to the user instead of removing it.
 
-Run the project's test suite to confirm nothing is broken. If tests fail, run the `$dd-investigate` skill to diagnose the root cause, apply the suggested fix, and re-run tests. If investigation cannot identify a root cause, stop and report with investigation findings.
+Run the project's test suite to confirm nothing is broken. If tests fail, run the `$dd-investigate` skill to diagnose the root cause, apply the suggested fix, and re-run tests. Make one change per hypothesis. When a fix fails, go back to diagnosis with the evidence that ruled the hypothesis out instead of trying a variant of it; after two failed fixes for the same failure, question the assumption both relied on, and after three, stop fixing and escalate as dd-investigate's Escalation section says. If investigation cannot identify a root cause, stop and report with investigation findings.
 
 Stage all changes made in this step before continuing.
 
