@@ -6,10 +6,10 @@ Usage:
   python3 scripts/find_transcript.py --file <path>[:<line>]
   python3 scripts/find_transcript.py --file <path>:<line> --window-days 14
 
-Resolves a commit SHA (directly or via `git blame`), locates the Claude Code project
-transcript directory (~/.claude/projects/<encoded-cwd>/), ranks candidate transcripts
-by time overlap and file/tool-use references, and extracts relevant user prompts and
-assistant text messages from the top candidate.
+Resolves a commit SHA (directly or via `git blame`), collects the Claude Code session
+transcripts under ${CLAUDE_CONFIG_DIR:-~/.claude}/projects whose recorded cwd lies in the
+repository or one of its worktrees, ranks them by time overlap and file/tool-use references,
+and extracts relevant user prompts and assistant text messages from the top candidate.
 
 Output: JSON on stdout with commit metadata, candidate list, and excerpts.
 Exit codes: 0 on success (even if no transcripts found), 1 on usage errors, 2 on git failures.
@@ -18,7 +18,6 @@ Exit codes: 0 on success (even if no transcripts found), 1 on usage errors, 2 on
 import argparse
 import json
 import os
-import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -82,23 +81,40 @@ def get_commit_meta(sha, repo_root):
     }
 
 
-def project_transcript_dir(repo_root):
-    """Derive ~/.claude/projects/<encoded>/ from an absolute project path.
+def projects_store():
+    """Return the folder that holds Claude Code's per-project transcript folders."""
+    base = os.environ.get('CLAUDE_CONFIG_DIR') or str(Path.home() / '.claude')
+    return Path(base).expanduser() / 'projects'
 
-    Claude Code encodes the cwd by replacing both '/' and '.' with '-'.
+
+def worktree_roots(repo_root):
+    """Return the repository root and every worktree git lists for it."""
+    listing = run_git(['worktree', 'list', '--porcelain'], cwd=repo_root) or ''
+    roots = [Path(line[9:]).resolve() for line in listing.splitlines() if line.startswith('worktree ')]
+    return roots or [Path(repo_root).resolve()]
+
+
+def under(path, roots):
+    if not path:
+        return False
+    for p in {Path(path), Path(path).resolve()}:
+        if any(p == r or r in p.parents for r in roots):
+            return True
+    return False
+
+
+def iter_transcripts(store):
+    """Return every top-level session transcript in the store, newest first.
+
+    Folder names are not decoded: Claude Code replaces every character other than a letter or digit
+    with '-', so different paths can share a folder name or prefix. The cwd the session's records
+    carry decides whether it belongs to the repository.
     """
-    encoded = re.sub(r'[/.]', '-', str(repo_root))
-    return Path.home() / '.claude' / 'projects' / encoded
-
-
-def iter_transcripts(project_dir):
-    if not project_dir.is_dir():
+    if not store.is_dir():
         return []
-    return sorted(
-        project_dir.glob('*.jsonl'),
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )
+    files = [f for folder in store.iterdir() if folder.is_dir() for f in folder.glob('*.jsonl')]
+    files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    return files
 
 
 def parse_timestamp(value):
@@ -345,25 +361,28 @@ def main():
         return 0
 
     commit_ts = parse_timestamp(meta['timestamp'])
-    project_dir = project_transcript_dir(repo_root)
+    store = projects_store()
+    roots = worktree_roots(repo_root)
 
     result = {
         'status': 'ok',
         'commit': meta,
-        'project_dir': str(project_dir),
+        'projects_dir': str(store),
+        'roots': [str(r) for r in roots],
         'candidates': [],
     }
 
-    if not project_dir.is_dir():
+    if not store.is_dir():
         result['status'] = 'no-transcripts'
-        result['error'] = f'no Claude Code transcript dir for {repo_root}'
+        result['error'] = f'no Claude Code projects folder at {store}'
         print(json.dumps(result, indent=2))
         return 0
 
     touched = meta['files']
     window = timedelta(days=args.window_days)
     scored = []
-    for path in iter_transcripts(project_dir):
+    sessions_seen = 0
+    for path in iter_transcripts(store):
         # Coarse pre-filter: skip files whose mtime is far from the commit to avoid
         # loading and parsing every historical transcript. score_transcript() uses
         # the precise in-file timestamps for the final time-overlap check.
@@ -371,8 +390,11 @@ def main():
         if commit_ts is not None and abs(mtime - commit_ts) > window:
             continue
         records = load_transcript_records(path)
-        if not records:
+        # A resumed or forked session can start with another directory's history, so any record
+        # whose cwd lies in the repository or a worktree makes the session count.
+        if not any(under(r.get('cwd'), roots) for r in records if isinstance(r, dict)):
             continue
+        sessions_seen += 1
         score, reasons, rel_idx = score_transcript(records, commit_ts, touched)
         if score <= 0:
             continue
@@ -390,7 +412,10 @@ def main():
     scored.sort(key=lambda c: c['score'], reverse=True)
     result['candidates'] = scored[: args.limit]
 
-    if not result['candidates']:
+    if not result['candidates'] and not sessions_seen:
+        result['status'] = 'no-transcripts'
+        result['error'] = f'no Claude Code session in the window ran in {repo_root} or its worktrees'
+    elif not result['candidates']:
         result['status'] = 'no-match'
         result['error'] = 'no transcript in the window matched the touched files'
 

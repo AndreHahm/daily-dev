@@ -67,6 +67,8 @@ Quick reference for the Codex CLI harness. The prescriptive rules above derive f
 
 **Session logs:** each session is recorded as `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-<timestamp>-<id>.jsonl` (`~/.codex` by default), opening with a `session_meta` entry whose `payload.cwd` is the session's working directory (the same runs, checked 2026-12-19). A sub-agent spawned with `spawn_agent` records its parent in `session_meta.payload.source.subagent.thread_spawn.parent_thread_id`; other children, such as guardian reviews (`source.subagent.other`), carry no parent id, so the root is the rollout whose `source` is not a `subagent`. Under multi-agents v2, `spawn_agent`'s `message` is an encrypted field and `fork_turns` defaults to `"all"` (the child gets the parent's context); in v1, `message` is plain and the fork switch is `fork_context` (codex-cli 0.173.0 source at rust-v0.173.0 and local rollout tool schemas, checked 2026-12-20). No local rollout held a real spawn, so deduping spawns by `call_id` is unverified.
 
+**Headless runs:** `codex exec` reads its instructions from stdin when no prompt is given or the prompt is `-`, and appends piped stdin to a given prompt as a `<stdin>` block (`codex exec --help`). A run with a prompt and stdin from `/dev/null` answered in one turn and exited 0 (codex-cli 0.173.0, executed check on Linux, checked 2026-12-20). How it treats background work still running at the end of the turn is unverified.
+
 **AGENTS.md hierarchy:**
 
 - Global: `~/.codex/AGENTS.md` (with optional `AGENTS.override.md` to replace).
@@ -74,6 +76,8 @@ Quick reference for the Codex CLI harness. The prescriptive rules above derive f
 - Combined cap: `project_doc_max_bytes` = 32 KiB by default.
 
 **Config:** `~/.codex/config.toml` (user) and `.codex/config.toml` (project). A project's `.codex/config.toml` loads only when the project is trusted, and a repository cannot trust itself: trust is `trust_level = "trusted"` under `[projects."<path>"]` in the user `config.toml`, or Codex's trust prompt. Linked worktrees inherit the main checkout's trust. Daily-Dev's keys (`[features]`, `[agents] max_threads`, `[tools.update_plan]`, `[hooks]`) are not on the project-config denylist (openai/codex source at `rust-v0.173.0`, checked 2026-12-15).
+
+**Codex home:** `CODEX_HOME`, when set and not empty, names the folder Codex reads `config.toml`, `hooks.json`, `AGENTS.md`, and the project trust entries from, instead of `~/.codex`. codex-cli 0.173.0 resolves a relative value from the working directory, refuses to start when the folder does not exist, and still reads `~/.agents/skills` from the home folder (checked with `strace` on 2026-12-20). A run that must not read the evaluator's own state therefore points `HOME` at a new empty folder and sets its own `CODEX_HOME` on the `codex` process itself, and proves the seal with a one-call smoke run (see "Seal per-user state" in best-practices).
 
 **Hook system:**
 

@@ -19,7 +19,7 @@ If only a file is given, `git blame` resolves the commit that last touched the l
 
 ## Step 1: Resolve the Commit and Run the Script
 
-Call `scripts/find_transcript.py` with either `--commit <sha>` or `--file <path>[:<line>]`. Pass `--cwd /path/to/repo` when searching a different repo than the current working directory.
+Call `<skill-dir>/scripts/find_transcript.py` with either `--commit <sha>` or `--file <path>[:<line>]`. Pass `--cwd /path/to/repo` when searching a different repo than the current working directory.
 
 ```bash
 python3 <skill-dir>/scripts/find_transcript.py --file <path>:<line>
@@ -29,18 +29,18 @@ python3 <skill-dir>/scripts/find_transcript.py --commit <sha>
 The script:
 
 1. Resolves the commit via `git rev-parse` or `git blame`
-2. Looks up `~/.claude/projects/<encoded-cwd>/` (slashes and dots become dashes)
-3. Ranks candidate transcripts whose mtime is within `--window-days` of the commit (default 14)
+2. Takes the session transcripts in `${CLAUDE_CONFIG_DIR:-~/.claude}/projects/` whose mtime is within `--window-days` of the commit (default 14)
+3. Of those, keeps the sessions with a record whose `cwd` is the repository root, one of its worktrees (`git worktree list`), or a path under them. It never decodes folder names, because Claude Code replaces every character other than a letter or digit with `-`, so different paths can share a folder name
 4. Scores candidates by mentions of touched files and tool-use edits on them
 5. Extracts cleaned user prompts and substantive assistant text from the top candidates
 
-The JSON output has `status`, `commit`, `project_dir`, and `candidates` with `session_id`, `score`, `match_reasons`, and `excerpts`.
+The JSON output has `status`, `commit`, `projects_dir`, `roots` (the repository root and worktrees it matched against), and `candidates` with `session_id`, `score`, `match_reasons`, and `excerpts`.
 
 Status values:
 
 - `ok` — candidates returned
 - `no-commit` — couldn't resolve a commit
-- `no-transcripts` — no Claude Code transcript dir for this repo
+- `no-transcripts` — no projects folder, or no session in the window ran in the repository or a current worktree. A session from a worktree that has since been removed and lay outside the repository root is not found
 - `no-match` — transcripts exist but none match the touched files in the window
 
 ## Step 2: Read and Synthesize

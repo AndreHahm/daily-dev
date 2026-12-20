@@ -35,11 +35,13 @@ git show -- <path>
 
 ## Step 2: Search Codex Session History
 
-If Codex session files are available, search them for the commit SHA, touched file paths, branch name, and distinctive user request text:
+Codex keeps its session files (`rollout-*.jsonl`, sometimes compressed as `rollout-*.jsonl.zst`) under `${CODEX_HOME:-~/.codex}/sessions`, in date folders. Search them for the commit SHA, touched file paths, branch name, and distinctive user request text:
 
 ```bash
-rg "<sha>|<file>|<branch>|<distinctive text>" ~/.codex/sessions
+rg -z "<sha>|<file>|<branch>|<distinctive text>" "${CODEX_HOME:-$HOME/.codex}/sessions"
 ```
+
+A match counts only when the session ran in this repository: the first record of each session file is a `session_meta` record whose `payload.cwd` must be the repository root, one of its worktrees (`git worktree list --porcelain`), or a path under them. Sessions from other projects can mention the same file names, so check the `cwd` before reading an excerpt (`head -n 1 <file>`, or `zstd -dc <file> | head -n 1` for a `.zst` file). The `-z` flag makes `rg` search the compressed files too, through the `zstd` command, which must be installed (ripgrep 14.1.0, checked 2026-12-20).
 
 Read only the smallest relevant transcript excerpts. Prefer sessions close to the commit time and sessions that mention both the file and the task.
 

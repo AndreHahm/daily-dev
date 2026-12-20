@@ -659,7 +659,7 @@ If verification fails, return to Step 2.
 
 Clear steps prevent the agent from skipping critical validation. The checklist helps both the agent and you track progress through multi-step workflows.
 
-In a long-running workflow, issue every independent tool call in one batch. Describing what a step would do is not doing it, and the turn does not end while in-scope work is undone or only described.
+In a long-running workflow, issue every independent tool call in one batch. Describing what a step would do is not doing it, and the turn does not end while in-scope work is undone or only described. State the intended outcome at kickoff, then findings and blockers as they appear, and give one closing recap when the whole workflow ends; do not announce routine transitions between steps.
 
 ### Implement Feedback Loops
 

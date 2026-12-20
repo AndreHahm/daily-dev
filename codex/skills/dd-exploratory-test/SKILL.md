@@ -112,5 +112,5 @@ Update `<artifacts>/test-plan.md` by checking off passed tests and annotating ea
 - Always clean up: close browser sessions, stop dev servers started by this skill, and delete the data it seeded.
 - Never modify application code. This skill is read-only verification. Report failures without attempting to fix them.
 - If the dev server fails to start, report the error and stop.
-- Tail app logs in a background shell for errors or warnings while running tests, so backend failures surface alongside test observations.
+- Poll the app's shell sessions for errors or warnings in their logs while running tests, so backend failures surface alongside test observations.
 - To diagnose failures, run the `$dd-investigate` skill on the test report.

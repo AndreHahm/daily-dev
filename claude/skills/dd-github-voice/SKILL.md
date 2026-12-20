@@ -18,6 +18,10 @@ Run the `/dd-plain-prose` skill in author mode first. Its sentence tests and pat
 
 Before posting any GitHub text (a PR title or body, a PR comment or reply, an issue), check it for paths that expose this machine or its user (an expanded home directory that names the user, such as `/Users/<name>` or `/home/<name>`, a username, or a concrete temp path from a run, such as one under `/var/folders/` or `/tmp/`), environment output, tokens, keys, and credentials. Replace such a path with its repository-relative form, or with the generic form its documentation uses, or drop it, and remove the rest. A documented convention path written generically, such as `~/.config/<tool>` or a `${TMPDIR:-/tmp}/<name>.XXXXXX` template, exposes nothing and can stay. Pasted test or command output needs this check most, because it routinely carries the user's home path and username. Never paste an environment listing or the contents of a credentials file.
 
+## Check Mentions and References
+
+Before posting any GitHub text (a PR title or body, a PR comment or reply, an issue), check every `@name`, `#N`, `owner/repo#N`, `GH-N`, and issue, PR, or commit URL in it. GitHub notifies anyone the text `@`-mentions and adds a backlink to every issue or PR it references, including issues and PRs in other repositories. Write `@name` only for a real login you mean to notify, and put code-like tokens that start with `@`, such as a scoped package like `@types/node`, a decorator, or a placeholder, in backticks. Reference another issue or PR only when the reader needs the link. Mentions that come from the project's own PR template stay.
+
 ## Voice by Author Association
 
 Before composing GitHub output, detect the author's relationship to the repo. For PRs, check `author_association` on the PR object:

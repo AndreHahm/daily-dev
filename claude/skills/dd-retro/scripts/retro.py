@@ -149,7 +149,11 @@ def codex_rollouts():
     if not base.is_dir():
         return [], 0
     files = list(base.rglob("rollout-*.jsonl"))
-    compressed = list(base.rglob("rollout-*.jsonl.zst"))
+    # Codex publishes a compressed or decompressed copy before removing the other, so one session can
+    # briefly sit in both forms, or stay so when the removal fails; like Codex, read the plain file then
+    # (codex-cli 0.173.0, codex-rs/rollout/src/compression.rs at rust-v0.173.0, checked 2026-12-20).
+    plain = {str(file) for file in files}
+    compressed = [file for file in base.rglob("rollout-*.jsonl.zst") if str(file)[:-4] not in plain]
     if zstd is None:
         return files, len(compressed)
     return files + compressed, 0
@@ -170,7 +174,7 @@ def codex_meta(file):
 
 
 def codex_sessions(roots):
-    found, unreadable = [], 0
+    found, unreadable, seen = [], 0, set()
     files, compressed = codex_rollouts()
     for file in files:
         meta, last = None, None
@@ -186,6 +190,11 @@ def codex_sessions(roots):
             unreadable += 1
             continue
         if meta and under(meta.get("cwd"), roots) and not codex_parent(meta):
+            # List each session id once, even when two rollout files record it.
+            if meta.get("id") in seen:
+                continue
+            if meta.get("id"):
+                seen.add(meta["id"])
             # `codex exec` runs, often started by another agent, record source "exec"; a subagent
             # the harness started on its own (no parent thread) records a "subagent" source object.
             source = meta.get("source")
