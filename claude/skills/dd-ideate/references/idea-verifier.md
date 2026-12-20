@@ -6,7 +6,7 @@ For each candidate:
 
 1. Check its basis:
    - **A quoted line with `path:line`**: read the file and confirm the line is there and says what the candidate claims.
-   - **Named prior art or an outside source**: confirm it exists and does what the candidate says, using web search or documentation tools when available.
+   - **Named prior art or an outside source**: confirm it exists and does what the candidate says, using web search or documentation tools when available. A query to an outside service carries only public, subject-level terms: never put source fragments, private identifiers, internal hostnames, customer names, file paths, credentials, or secrets from the project into it, because the query leaves the machine and the provider logs it. Without such tools, list the basis as one you could not check, and never invent a source.
    - **A written-out argument**: check that each step follows and that nothing in the grounding contradicts it.
    - **A cited finding or issue**: confirm it is in the grounding (or, for an issue, read it with `gh issue view "<N>" --repo "<owner/repo>"`, where `<owner/repo>` is resolved once from the repository root, for example with `gh repo view --json nameWithOwner --jq .nameWithOwner` run there) and that it says what the candidate claims. Accept `<N>` only when it is all digits; otherwise the issue basis cannot be checked.
 2. Check that the candidate follows from its basis: the basis must support this candidate, not only a nearby idea.

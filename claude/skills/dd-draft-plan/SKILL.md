@@ -67,6 +67,8 @@ Ground library and framework choices in current reality before escalating decisi
 3. **Look up library docs.** For libraries or frameworks the task clearly depends on, query documentation MCP tools (or WebSearch as a fallback) when the decision hinges on current library state such as whether a feature exists, which versions support it, or whether an API has been deprecated.
 4. **Run requested external research.** When the user asks for prior art, competitors, alternatives, or best practices, that research is required and runs here with the web search or fetch tools, even when local patterns look sufficient. Without such tools, say so and state in the plan's Context that the research did not run and which conclusions rest on assumption, rather than answering from memory as if researched. Put each finding where it changed a decision, such as a Key Decision's reason, not in a separate summary.
 
+A query to an outside service carries only public, subject-level terms: never put source fragments, private identifiers, internal hostnames, customer names, file paths, credentials, or secrets from the project into it, because the query leaves the machine and the provider logs it. When a documentation lookup is unavailable, continue from the local evidence, say the check did not run, and never invent a source.
+
 Keep findings at the decision level: what a library can do, which approach is idiomatic, which version to target. Do not embed specific API signatures or code snippets into the plan. Those belong at execution time, where the same skills are re-loaded.
 
 ## Step 4: Escalate Product Decisions

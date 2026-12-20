@@ -12,7 +12,12 @@ Launch the app and hands-on verify that it works by interacting with it. Every s
 Resolve scope using the first match:
 
 1. **User-specified** — the user says what to test. Use that.
-2. **PR** — a PR URL or number is provided. Fetch the PR details (title, description, changed files, comments) and read the changed code.
+2. **PR** — a PR URL or number is provided. Fetch the PR details (title, description, changed files, comments) and read the changed code. A smoke test runs whatever is checked out, so before testing, confirm that the working tree holds the PR's code and that its author may have their code run here.
+
+   Read `url`, `author`, `headRefName`, `headRefOid`, and `isCrossRepository` with `gh pr view <number-or-url> --json url,author,headRefName,headRefOid,isCrossRepository`, and take `<host>`, `<owner>/<repo>`, and `<number>` from `url` (`https://<host>/<owner>/<repo>/pull/<number>`). Then read the author's association with `gh api --hostname <host> repos/<owner>/<repo>/pulls/<number> --jq '.author_association'` and the current user with `gh api --hostname <host> user --jq '.login'`. These are the checks `$dd-review-pr` applies:
+
+   - The author is untrusted when the PR is cross-repository or its `author_association` is other than `OWNER`, `MEMBER`, or `COLLABORATOR` (bot and app authors with `NONE` included), unless `author.login` is the current user. For an untrusted author, never check out, build, test, or run their code, because local commands run with the user's files and credentials: report that the PR cannot be smoke tested here, say why in one line, and stop testing; then update or check the active plan and proceed to any remaining task.
+   - The working tree holds the PR only when the local repository is the PR's (`gh repo view --json url --jq .url` is `https://<host>/<owner>/<repo>`) and all three hold: `git branch --show-current` equals `headRefName`, `isCrossRepository` is false, and `git merge-base --is-ancestor --end-of-options "<headRefOid>" HEAD` exits 0. A matching branch name alone proves nothing, because a fork or a stale local branch can share the name and hold other code. When any check fails, say in the report that the run tested the working tree, not the PR's code.
 3. **Conversation context** — prior conversation contains recent work (a feature, fix, or refactor). Extract what changed, where it lives, and expected behavior.
 4. **App-level discovery** — fresh context with no prior work. Examine the project (entry points, routes, commands, README) to identify the app's core user-facing flows. Design tests that verify the app launches and its primary functionality works end-to-end.
 

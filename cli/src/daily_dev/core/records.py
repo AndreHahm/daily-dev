@@ -105,6 +105,7 @@ class EditionRecord(Model):
     ref: str | None = None  # the commit the install is at, set once it completed
     installed: Installed | None = None
     configVersion: int | None = None
+    configHome: str | None = None  # the CLAUDE_CONFIG_DIR or CODEX_HOME folder the install used; absent: the default
     root: str | None = None
     skillsTracked: bool | None = None
     instructions: str | None = None
@@ -117,6 +118,14 @@ class EditionRecord(Model):
     permissionPresets: PermissionPresets | None = None
     mcpServers: McpServers | None = None
     pendingMerges: dict[str, Any] | None = None  # skill to its merge folder and the head it merges to
+
+    @field_validator("configHome")
+    @classmethod
+    def _absolute(cls, value: str | None) -> str | None:
+        if value is not None and not Path(value).is_absolute():
+            msg = f"{value!r} is not an absolute path"
+            raise ValueError(msg)
+        return value
 
     @field_validator("ref")
     @classmethod

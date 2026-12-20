@@ -77,6 +77,27 @@ def test_the_companion_skill_folder_is_excluded_as_one_line(home, clone, install
     assert ".claude/skills/agent-browser" not in git(root, "status", "--porcelain", "--untracked-files=all")
 
 
+def test_the_companion_gets_the_absolute_config_home(home, clone, install, tmp_path, monkeypatch):
+    """skills add writes a global Claude Code skill to $CLAUDE_CONFIG_DIR/skills, relative to its own working
+    directory (the home folder), so it gets the folder install resolved from this run's working directory."""
+    npx = tmp_path / "tool-bin" / "npx"
+    npx.write_text(
+        '#!/bin/sh\nprintf %s "$CLAUDE_CONFIG_DIR" > "$HOME/npx-env"\n'
+        'mkdir -p "$CLAUDE_CONFIG_DIR/skills/agent-browser"\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "work").mkdir()
+    monkeypatch.chdir(tmp_path / "work")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "cc")
+    answers = {"claude.agentBrowser": "install", "claude.excludeSkills": []}
+    code, out = install("--edition", "claude", "--scope", "user", "--yes", answers=answers)
+    assert code == 0, out["problems"]
+    assert (home / "npx-env").read_text(encoding="utf-8") == str(tmp_path / "work" / "cc")
+    assert (tmp_path / "work" / "cc" / "skills" / "agent-browser").is_dir()
+    code, out = install("--edition", "claude", "--scope", "user", "--yes", answers=answers)
+    assert code == 0 and out["changes"] == [], "the companion counts as present in the config home"
+
+
 def test_both_editions_share_one_mcp_answer(home, clone, install):
     root = make_repo(home / "team")
     answers = {

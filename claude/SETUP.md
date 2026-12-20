@@ -98,14 +98,14 @@ A copy-mode install lands on the latest release, as `daily-dev install` does, ne
 
 Use `AskUserQuestion` to ask where Daily-Dev's skills should load, explaining that the choice holds for this machine and, for Repository, for one repository:
 
-- **User** (Recommended): in every repository. Skills go to `~/.claude/skills`.
+- **User** (Recommended): in every repository. Skills go to `~/.claude/skills`, or to `$CLAUDE_CONFIG_DIR/skills` when that variable is set: in User scope, `~/.claude` stands for Claude Code's config folder throughout this file (see [Install Target](#install-target)).
 - **Repository**: in one repository only. This suits a user who keeps another skill collection at user level and wants Daily-Dev's skills, settings, and hooks to stay inside one repository. Setup runs once per repository.
 
 For **Repository**, ask which repository (default: the one holding the current directory) and set `<root>` to its top level, `git -C <dir> rev-parse --show-toplevel`. If that fails, stop and say that Repository scope needs a git repository (`git init` first), because the settings resolver and the git-based skills need one.
 
 **One scope per edition.** Claude Code runs a personal skill over a project skill of the same name, so a user-level install would shadow a repository install. Before installing, look for an install in the other scope:
 
-- For Repository scope, a user-level install exists when `~/.daily-dev/config.json` has `claude.ref` (or `claude.lastUpdateHead`, which an older Daily-Dev wrote), or when `~/.claude/skills/` holds a folder named like a skill in `~/.daily-dev/repo/claude/skills/`.
+- For Repository scope, a user-level install exists when `~/.daily-dev/config.json` has `claude.ref` (or `claude.lastUpdateHead`, which an older Daily-Dev wrote), or when `~/.claude/skills/` (or `$CLAUDE_CONFIG_DIR/skills/`) holds a folder named like a skill in `~/.daily-dev/repo/claude/skills/`.
 - For User scope, a repository install exists for each file in `~/.daily-dev/projects/` that has a `claude` object.
 
 If one exists, say which and why it conflicts, then use `AskUserQuestion` with **Uninstall it first** (Recommended), which follows [Uninstall](#uninstall) for that install and then continues, and **Stop**.
@@ -119,6 +119,7 @@ The scope decides where every later step writes. Write it once to `~/.daily-dev/
 ```bash
 scope=user; root=""   # Repository scope: scope=repository; root="/absolute/path/to/repo"
 t=~/.daily-dev/target-claude.sh; mkdir -p ~/.daily-dev/projects
+c=${CLAUDE_CONFIG_DIR:-$HOME/.claude}; case "$c" in /*) ;; *) c="$PWD/$c" ;; esac
 if [ "$scope" = repository ]; then
   root=$(git -C "$root" rev-parse --show-toplevel) || { echo "not a git repository: $root" >&2; exit 1; }
   cfg=~/.daily-dev/projects/$(printf %s "$root" | tr -c 'A-Za-z0-9' '-').json
@@ -130,14 +131,14 @@ if [ "$scope" = repository ]; then
     instr "$root/$instr" > "$t"
 else
   printf '%s=%q\n' scope user root "" cfg "$HOME/.daily-dev/config.json" ex "" \
-    skills "$HOME/.claude/skills" s "$HOME/.claude/settings.json" sl "$HOME/.claude/settings.json" \
+    skills "$c/skills" s "$c/settings.json" sl "$c/settings.json" \
     hooks "$HOME/.daily-dev/hooks/claude" hookcmd "$HOME/.daily-dev/hooks/claude" hooktail "" \
-    instr "$HOME/.claude/CLAUDE.md" > "$t"
+    instr "$c/CLAUDE.md" > "$t"
 fi
 cat "$t"
 ```
 
-The file sets these variables, which the later steps name:
+The file sets these variables, which the later steps name. In User scope, `~/.claude` here and in the later steps stands for Claude Code's config folder: the folder `CLAUDE_CONFIG_DIR` names when it is set and not empty, else `~/.claude`. Claude Code 2.1.325 reads `settings.json`, `skills/`, and `CLAUDE.md` from that folder, and `.claude.json` from it too, which otherwise sits beside `~/.claude` as `~/.claude.json`; a relative value counts from the working directory (checked with `strace` on 2026-12-20). So run setup, and later start Claude Code, with the same `CLAUDE_CONFIG_DIR`. Daily-Dev's own files in `~/.daily-dev/` stay where they are.
 
 | Variable | What it holds | User scope | Repository scope |
 |---|---|---|---|
@@ -235,6 +236,7 @@ Set `repoMode` in `~/.daily-dev/config.json`, and the `claude` values in `$cfg`:
 - `claude.linkSkills` to `true` if the user chose to link the skills
 - `claude.ref` to the commit the install is at: the full hash of `<pin>` from [The Release to Install](#the-release-to-install), or for a link-mode install the clone's HEAD, `git -C ~/.daily-dev/repo rev-parse HEAD`
 - `claude.configVersion` to the highest version number in `~/.daily-dev/repo/claude/MIGRATION.md`
+- In User scope, when `CLAUDE_CONFIG_DIR` is set and not empty, `claude.configHome` to the absolute folder it names (the folder `$skills` is in); leave it out otherwise. The CLI refuses to update, repair, or uninstall the install while the variable names another folder.
 - In Repository scope, also `claude.root` to `<root>` and `claude.skillsTracked` to the answer from Install Target. Step 5 adds `claude.instructions`.
 
 Preserve any existing config values (`repoMode`, `oracle`, `codex` if the Codex edition is also installed).

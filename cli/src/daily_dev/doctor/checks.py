@@ -56,6 +56,7 @@ MUST_IGNORE = (
     "handoff/",
     "retro-ledger.jsonl",
     "pr/",
+    "commit/",
     "rounds/",
     "watch-pr/",
     "screenshots/",
@@ -586,6 +587,18 @@ class Doctor:
 
     def _install(self, t: InstallTarget, mode: str) -> None:
         label = t.label
+        if (problem := t.config_home_problem()) is not None:
+            self.problem("install.configHome", problem, Fix.user, label)
+            return  # its files are not where this environment looks, so nothing else is checked
+        env = t.edition.config_env
+        if t.uses_config_home and not Path(os.environ.get(env) or "/").is_absolute():
+            self.note(
+                "install.configHomeRelative",
+                f"{env} is the relative path {os.environ[env]}, so the folder it names changes with the working "
+                f"directory (here {t.config_home}); set it to an absolute path",
+                Fix.user,
+                label,
+            )
         if not self._readable(t, label):
             return
         probe = self._context(Workspace(self.home, dry_run=True), t, mode)
@@ -666,7 +679,7 @@ class Doctor:
         ok = True
         paths = [t.settings(kind) for kind in t.edition.settings]
         if "toml" in t.edition.settings and t.root is not None:
-            paths.append(t.home / ".codex" / "config.toml")  # where Codex keeps the project's trust
+            paths.append(t.user_settings("toml"))  # where Codex keeps the project's trust
         for path in paths:
             try:
                 text = path.read_text(encoding="utf-8") if path.is_file() else None
@@ -828,7 +841,7 @@ class Doctor:
                 states.append(f"{name} is {'off' if value is None or value is False else 'on'}")
             self.note("settings.optional", "optional Codex settings: " + ", ".join(states), Fix.none, label)
             if t.root is not None:
-                user = ws.read_toml(t.home / ".codex" / "config.toml")
+                user = ws.read_toml(t.user_settings("toml"))
                 if tomlfile.plain_value(tomlfile.get(user, codex_settings.trust_entry(ctx))) != "trusted":
                     self.problem(
                         "codex.trust",

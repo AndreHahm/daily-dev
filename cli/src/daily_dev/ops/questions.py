@@ -15,7 +15,7 @@ from typing import Any
 from daily_dev.core import tomlfile
 from daily_dev.core.answers import Answer, Option, Question
 from daily_dev.core.editions import EDITIONS
-from daily_dev.core.target import InstallTarget
+from daily_dev.core.target import InstallTarget, shown
 from daily_dev.ops import clone, codex_settings, instructions, mcp, record, shared_settings, skills
 from daily_dev.ops.base import Context
 
@@ -160,7 +160,11 @@ def for_edition(ctx: Context, *, reconfigure: bool = False) -> list[Question]:
         if ctx.repository:
             opts = (
                 O("prompt", "Use Codex's trust prompt", "Accept it in the next Codex session in the repository"),
-                O("add", "Add the entry now", 'Writes trust_level = "trusted" to ~/.codex/config.toml'),
+                O(
+                    "add",
+                    "Add the entry now",
+                    f'Writes trust_level = "trusted" to {shown(ctx.target.user_settings("toml"), ctx.home)}',
+                ),
             )
             out.append(_q(ctx, "trust", "How should Codex trust this project?", opts, user_only=True, yes="prompt"))
     if ctx.repository:
@@ -176,7 +180,7 @@ def for_edition(ctx: Context, *, reconfigure: bool = False) -> list[Question]:
         )
     elif ed.user_instruction_targets:
         opts = (
-            O("user", "User-global", "~/.codex/AGENTS.md, for every project"),
+            O("user", "User-global", f"{shown(ctx.target.instructions, ctx.home)}, for every project"),
             O("project", "Project-local", "The current repository's AGENTS.md"),
             O("both", "Both"),
         )
@@ -386,7 +390,7 @@ def for_uninstall(ctx: Context) -> list[Question]:
         out.append(_q(ctx, "removeSections", text, opts, yes="keep" if edited else None))
     out.append(_remove_shared(ctx))
     if ctx.repository and "toml" in ed.settings:
-        user_toml = ctx.home / ".codex" / "config.toml"
+        user_toml = ctx.target.user_settings("toml")
         if user_toml.is_file() and tomlfile.get(tomlfile.load(user_toml), codex_settings.trust_entry(ctx)):
             opts = (O("keep", "Keep it"), O("remove", "Remove it"))
             text = f"Remove the project's trust_level from {user_toml}? You may want it for other reasons."

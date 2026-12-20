@@ -2,8 +2,9 @@
 # Fetch all review threads, reviews, issue comments, commits, and metadata for a
 # GitHub PR. Emits a single merged JSON document on stdout:
 #   {
+#     "viewer":        "<login>",   # the account gh is signed in as
 #     "meta":          { title, url, headRefName, baseRefName },
-#     "reviewThreads": [ ... ],
+#     "reviewThreads": [ ... ],   # each with lastIsOwnReply and lastOwnReplyUrl
 #     "reviews":       [ ... ],   # includes submittedAt
 #     "issueComments": [ ... ],   # PR conversation comments; author, body, createdAt, url
 #     "commits":       [ ... ]    # oid, abbreviatedOid, message, committedDate
@@ -12,6 +13,14 @@
 # Paginates reviewThreads, reviews, issue comments, and commits to avoid silent
 # drops on long PRs. For any thread whose inner comments exceed the initial page,
 # walks the remaining comments via node(id:) and merges them back into the thread.
+#
+# An own reply is a thread comment by the viewer whose body carries the hidden
+# <!-- dd-reply --> marker that Daily-Dev's thread replies end with, and that
+# is not PENDING: a reply still in the viewer's unsubmitted review is invisible
+# to reviewers, so it does not count as handled. Each thread
+# gets lastIsOwnReply (its last comment is an own reply) and lastOwnReplyUrl (the
+# URL of its latest own reply, or null), so a later run can tell the threads it
+# already answered from those with newer reviewer comments.
 #
 # Usage: fetch-pr-data.sh <owner> <repo> <pr_number>
 #
@@ -31,6 +40,7 @@ pr="$3"
 
 meta_query=$(cat <<'GRAPHQL'
 query($owner: String!, $repo: String!, $pr: Int!) {
+  viewer { login }
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $pr) { title url headRefName baseRefName }
   }
@@ -48,7 +58,7 @@ query($owner: String!, $repo: String!, $pr: Int!, $endCursor: String) {
           id isResolved isOutdated
           comments(first: 100) {
             pageInfo { hasNextPage endCursor }
-            nodes { author { login } body path line originalLine diffHunk }
+            nodes { author { login } body state path line originalLine diffHunk createdAt url }
           }
         }
       }
@@ -106,7 +116,7 @@ query($thread_id: ID!, $cursor: String!) {
     ... on PullRequestReviewThread {
       comments(first: 100, after: $cursor) {
         pageInfo { hasNextPage endCursor }
-        nodes { author { login } body path line originalLine diffHunk }
+        nodes { author { login } body state path line originalLine diffHunk createdAt url }
       }
     }
   }
@@ -114,10 +124,12 @@ query($thread_id: ID!, $cursor: String!) {
 GRAPHQL
 )
 
-meta=$(gh api graphql \
+meta_data=$(gh api graphql \
   -f query="$meta_query" \
   -f owner="$owner" -f repo="$repo" -F pr="$pr" \
-  --jq '.data.repository.pullRequest')
+  --jq '.data')
+viewer=$(jq -r '.viewer.login' <<<"$meta_data")
+meta=$(jq '.repository.pullRequest' <<<"$meta_data")
 
 threads=$(gh api graphql --paginate \
   -f query="$threads_query" \
@@ -173,9 +185,22 @@ commits=$(gh api graphql --paginate \
   | jq -s '.')
 
 jq -n \
+  --arg viewer "$viewer" \
   --argjson meta "$meta" \
   --argjson threads "$threads" \
   --argjson reviews "$reviews" \
   --argjson issueComments "$issue_comments" \
   --argjson commits "$commits" \
-  '{meta: $meta, reviewThreads: $threads, reviews: $reviews, issueComments: $issueComments, commits: $commits}'
+  '
+  def own_reply: (.author.login // "") == $viewer and ((.body // "") | contains("<!-- dd-reply -->")) and .state != "PENDING";
+  {
+    viewer: $viewer,
+    meta: $meta,
+    reviewThreads: [$threads[] | . + {
+      lastIsOwnReply: ((.comments.nodes | last) // {} | own_reply),
+      lastOwnReplyUrl: ([.comments.nodes[] | select(own_reply)] | last | .url?)
+    }],
+    reviews: $reviews,
+    issueComments: $issueComments,
+    commits: $commits
+  }'

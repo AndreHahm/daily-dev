@@ -29,7 +29,7 @@ class Hook:
 
 @dataclass(frozen=True)
 class SettingsFile:
-    """A settings file, relative to the home folder (User scope) or the repository root (Repository scope)."""
+    """A settings file, relative to the config home (User scope) or the repository root (Repository scope)."""
 
     user: str
     repository: str
@@ -40,13 +40,20 @@ class SettingsFile:
 class Edition:
     name: str
     title: str
-    skills: str
+    skills: str  # relative to the repository root, and to the home folder in User scope unless ``user_skills`` is set
+    # The harness's config home: the folder ``config_env`` names when set and not empty, else ``config_folder`` in
+    # the home folder. User-scope settings, instructions, and ``user_skills`` live there.
+    config_env: str
+    config_folder: str
     settings: dict[str, SettingsFile] = field(hash=False)
     repository_hooks: str
     repository_hook_command: str
-    user_instructions: str
+    user_instructions: str  # relative to the config home
     repository_instructions: str
     hooks: tuple[Hook, ...]
+    user_skills: str | None = None  # the User-scope skills folder, relative to the config home
+    # A Repository install reads the config home too (Codex: the project trust and the global AGENTS.md).
+    repository_config_home: bool = False
     presets: str | None = None
     config_version: int = 0  # the newest migration of the edition, which a new install starts at
     # Its keys once sat at the top level of config.json, which an old install still has until it migrates.
@@ -82,13 +89,15 @@ CLAUDE = Edition(
     name="claude",
     title="Claude Code",
     skills=".claude/skills",
+    config_env="CLAUDE_CONFIG_DIR",
+    config_folder=".claude",
     settings={
-        "s": SettingsFile(".claude/settings.json", ".claude/settings.json", "json"),
-        "sl": SettingsFile(".claude/settings.json", ".claude/settings.local.json", "json"),
+        "s": SettingsFile("settings.json", ".claude/settings.json", "json"),
+        "sl": SettingsFile("settings.json", ".claude/settings.local.json", "json"),
     },
     repository_hooks=".claude/hooks",
     repository_hook_command='f="$CLAUDE_PROJECT_DIR"/.claude/hooks',
-    user_instructions=".claude/CLAUDE.md",
+    user_instructions="CLAUDE.md",
     repository_instructions="CLAUDE.local.md",
     hooks=(
         Hook("secretProtection", "PreToolUse", "dd-secret-guard.sh", "Bash"),
@@ -96,6 +105,7 @@ CLAUDE = Edition(
         Hook("taskContinuation", "Stop", "dd-task-continuation.sh", None),
         Hook("taskContinuation", "SessionStart", "dd-compact-reminder.sh", "compact"),
     ),
+    user_skills="skills",
     presets="claude/presets",
     exclude_always=("/.claude/settings.local.json",),
     exclude_untracked=("/.claude/skills/dd-*/", "/.claude/hooks/dd-*.sh"),
@@ -113,14 +123,16 @@ CLAUDE = Edition(
 CODEX = Edition(
     name="codex",
     title="Codex",
-    skills=".agents/skills",
+    skills=".agents/skills",  # Codex reads ~/.agents/skills from the home folder, whatever CODEX_HOME says
+    config_env="CODEX_HOME",
+    config_folder=".codex",
     settings={
-        "toml": SettingsFile(".codex/config.toml", ".codex/config.toml", "toml"),
-        "h": SettingsFile(".codex/hooks.json", ".codex/hooks.json", "json"),
+        "toml": SettingsFile("config.toml", ".codex/config.toml", "toml"),
+        "h": SettingsFile("hooks.json", ".codex/hooks.json", "json"),
     },
     repository_hooks=".codex/hooks",
     repository_hook_command='f="$(git rev-parse --show-toplevel 2>/dev/null)"/.codex/hooks',
-    user_instructions=".codex/AGENTS.md",
+    user_instructions="AGENTS.md",
     repository_instructions="AGENTS.md",
     hooks=(
         Hook("secretProtection", "PreToolUse", "dd-secret-guard.sh", "^Bash$"),
@@ -135,6 +147,7 @@ CODEX = Edition(
         ("~/.codex/AGENTS.md", "The global ~/.codex/AGENTS.md, which reaches every project on this machine"),
     ),
     user_instruction_targets=True,
+    repository_config_home=True,
     positional_hook_trust=True,
     peer=("claude", "curl -fsSL https://claude.ai/install.sh | bash"),
     config_version=8,

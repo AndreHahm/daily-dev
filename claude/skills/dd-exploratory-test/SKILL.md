@@ -16,6 +16,13 @@ Check if `<artifacts>/test-plan.md` exists.
 - **If it exists** — read the test plan and continue to Step 2. If the user specifies a narrower scope, filter the plan to relevant scenarios rather than executing all of them.
 - **If it does not exist** — run the `/dd-create-test-plan` skill first, then continue.
 
+When the plan's Context names a PR, check its author and the working tree again before running anything, because the checkout may have changed since the plan was written.
+
+Read `url`, `author`, `headRefName`, `headRefOid`, and `isCrossRepository` with `gh pr view <number-or-url> --json url,author,headRefName,headRefOid,isCrossRepository`, and take `<host>`, `<owner>/<repo>`, and `<number>` from `url` (`https://<host>/<owner>/<repo>/pull/<number>`). Then read the author's association with `gh api --hostname <host> repos/<owner>/<repo>/pulls/<number> --jq '.author_association'` and the current user with `gh api --hostname <host> user --jq '.login'`. These are the checks `/dd-review-pr` applies:
+
+- The author is untrusted when the PR is cross-repository or its `author_association` is other than `OWNER`, `MEMBER`, or `COLLABORATOR` (bot and app authors with `NONE` included), unless `author.login` is the current user. For an untrusted author, never check out, build, test, or run their code, because local commands run with the user's files and credentials: report that the PR cannot be tested here, say why in one line, and stop.
+- The working tree holds the PR only when the local repository is the PR's (`gh repo view --json url --jq .url` is `https://<host>/<owner>/<repo>`) and all three hold: `git branch --show-current` equals `headRefName`, `isCrossRepository` is false, and `git merge-base --is-ancestor --end-of-options "<headRefOid>" HEAD` exits 0. A matching branch name alone proves nothing, because a fork or a stale local branch can share the name and hold other code. When any check fails, say in the report that the run tested the working tree, not the PR's code.
+
 ## Step 2: Determine Testing Approach
 
 Use the approach specified in the test plan. If the plan does not specify one, determine it using the same logic as `/dd-create-test-plan` Step 3.

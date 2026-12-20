@@ -11,7 +11,7 @@ from daily_dev.core.result import Refused
 from tests.fixtures import REPO, git, make_repo
 
 
-def shell_target(edition: str, home, root=None) -> dict[str, str]:
+def shell_target(edition: str, home, root=None, env=None) -> dict[str, str]:
     """Run the Install Target block from the edition's SETUP.md as shipped and read the file it writes."""
     text = (REPO / edition / "SETUP.md").read_text(encoding="utf-8")
     section = text[text.index("### Install Target") :]
@@ -22,7 +22,10 @@ def shell_target(edition: str, home, root=None) -> dict[str, str]:
         first = script.splitlines()[0]
         script = script.replace(first, f"scope=repository; root={shlex.quote(str(root))}", 1)
     subprocess.run(
-        ["bash", "-c", script], env={"HOME": str(home), "PATH": "/usr/bin:/bin"}, check=True, capture_output=True
+        ["bash", "-c", script],
+        env={"HOME": str(home), "PATH": "/usr/bin:/bin", **(env or {})},
+        check=True,
+        capture_output=True,
     )
     out = subprocess.run(
         [
@@ -103,6 +106,81 @@ def test_recorded_instructions_match_the_shell_block(home, tmp_path, edition, in
     resolved = target.resolve(editions.EDITIONS[edition], Scope.repository, root, home=home)
     assert str(resolved.instructions) == expected.format(root=root, home=home)
     assert python_target(resolved) == shell_target(edition, home, root)
+
+
+CONFIG_HOMES = [
+    # (edition, variable, the user-scope paths that follow it, the ones that stay in the home folder)
+    (
+        "claude",
+        "CLAUDE_CONFIG_DIR",
+        {"skills": "skills", "s": "settings.json", "sl": "settings.json", "instr": "CLAUDE.md"},
+        {},
+    ),
+    (
+        "codex",
+        "CODEX_HOME",
+        {"toml": "config.toml", "h": "hooks.json", "instr": "AGENTS.md"},
+        {"skills": ".agents/skills"},
+    ),
+]
+
+
+@pytest.mark.parametrize(("edition", "var", "moved", "kept"), CONFIG_HOMES)
+def test_user_scope_follows_the_config_home_variable(home, tmp_path, monkeypatch, edition, var, moved, kept):
+    folder = tmp_path / "elsewhere"
+    monkeypatch.setenv(var, str(folder))
+    resolved = target.resolve(editions.EDITIONS[edition], Scope.user, home=home)
+    got = python_target(resolved)
+    assert {k: got[k] for k in moved} == {k: str(folder / v) for k, v in moved.items()}
+    assert {k: got[k] for k in kept} == {k: str(home / v) for k, v in kept.items()}
+    # Daily-Dev's own files stay in ~/.daily-dev, so the hooks registered by absolute path stay valid.
+    assert got["cfg"] == str(home / ".daily-dev" / "config.json")
+    assert got["hooks"] == got["hookcmd"] == str(home / ".daily-dev" / "hooks" / edition)
+    assert got == shell_target(edition, home, env={var: str(folder)})
+
+
+@pytest.mark.parametrize(("edition", "var", "moved", "kept"), CONFIG_HOMES)
+def test_an_empty_config_home_variable_counts_as_unset(home, monkeypatch, edition, var, moved, kept):
+    monkeypatch.setenv(var, "")
+    resolved = target.resolve(editions.EDITIONS[edition], Scope.user, home=home)
+    folder = home / editions.EDITIONS[edition].config_folder
+    assert {k: python_target(resolved)[k] for k in moved} == {k: str(folder / v) for k, v in moved.items()}
+    assert python_target(resolved) == shell_target(edition, home, env={var: ""})
+
+
+@pytest.mark.parametrize(("edition", "var", "moved", "kept"), CONFIG_HOMES)
+def test_a_relative_config_home_counts_from_the_working_directory(
+    home, tmp_path, monkeypatch, edition, var, moved, kept
+):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(var, "rel")
+    resolved = target.resolve(editions.EDITIONS[edition], Scope.user, home=home)
+    assert resolved.config_home == tmp_path / "rel"
+    assert python_target(resolved) == shell_target(edition, home, env={var: "rel"})
+
+
+@pytest.mark.parametrize(("edition", "var", "moved", "kept"), CONFIG_HOMES)
+def test_repository_scope_ignores_the_config_home_variable(home, tmp_path, monkeypatch, edition, var, moved, kept):
+    root = make_repo(tmp_path / "repo")
+    before = python_target(target.resolve(editions.EDITIONS[edition], Scope.repository, root, home=home))
+    monkeypatch.setenv(var, str(tmp_path / "elsewhere"))
+    after = target.resolve(editions.EDITIONS[edition], Scope.repository, root, home=home)
+    assert python_target(after) == before
+    assert before == shell_target(edition, home, root, env={var: str(tmp_path / "elsewhere")})
+
+
+def test_the_global_agents_md_follows_codex_home(home, tmp_path, monkeypatch):
+    root = make_repo(tmp_path / "repo")
+    record = home / ".daily-dev" / "projects" / f"{target.record_id(str(root))}.json"
+    record.parent.mkdir(parents=True)
+    record.write_text(
+        json.dumps({"codex": {"root": str(root), "instructions": "~/.codex/AGENTS.md"}}), encoding="utf-8"
+    )
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "ch"))
+    resolved = target.resolve(editions.CODEX, Scope.repository, root, home=home)
+    assert resolved.instructions == tmp_path / "ch" / "AGENTS.md"
+    assert resolved.user_settings("toml") == tmp_path / "ch" / "config.toml"  # where Codex keeps the trust
+    assert python_target(resolved) == shell_target("codex", home, root, env={"CODEX_HOME": str(tmp_path / "ch")})
 
 
 def test_record_id_replaces_every_other_byte():
@@ -223,3 +301,28 @@ def test_record_ids_work_on_bytes_that_are_not_utf8():
 def test_editions_and_targets_can_be_hashed(home):
     assert len({editions.CLAUDE, editions.CODEX, editions.CLAUDE}) == 2
     assert hash(target.resolve(editions.CODEX, Scope.user, home=home))
+
+
+def test_shown_names_a_path_from_the_home_folder(home, tmp_path):
+    assert target.shown(home / ".codex" / "config.toml", home) == "~/.codex/config.toml"
+    assert target.shown(tmp_path / "ch" / "config.toml", home) == str(tmp_path / "ch" / "config.toml")
+
+
+def test_the_trust_and_global_instructions_options_name_the_config_home(home, tmp_path, monkeypatch):
+    from daily_dev.ops import questions
+    from daily_dev.ops.base import Context, Workspace
+    from tests.fixtures import make_full_clone
+
+    make_full_clone(home)
+
+    def described(t):
+        ctx = Context(Workspace(home, dry_run=True), t, home / ".daily-dev" / "repo", {}, "clone")
+        return json.dumps([[o.description for o in q.options] for q in questions.for_edition(ctx)])
+
+    root = make_repo(tmp_path / "repo")
+    repo = target.resolve(editions.CODEX, Scope.repository, root, home=home)
+    user = target.resolve(editions.CODEX, Scope.user, home=home)
+    assert "~/.codex/config.toml" in described(repo) and "~/.codex/AGENTS.md, for every project" in described(user)
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "ch"))
+    assert f"{tmp_path}/ch/config.toml" in described(repo)
+    assert f"{tmp_path}/ch/AGENTS.md, for every project" in described(user)

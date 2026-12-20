@@ -6,7 +6,7 @@ Weigh sources by date: discount claims about pricing, maturity, or capability ol
 
 ## Precondition
 
-You need web fetch, and web search helps. Use whatever the session has, and load deferred web tools before concluding they are missing. Search snippets are not fetched text. If no page can be fetched, reply "external research unavailable" and stop; never present evidence you could not fetch.
+You need web fetch, and web search helps. Use whatever the session has, and load deferred web tools before concluding they are missing. Search snippets are not fetched text. If no page can be fetched, reply "external research unavailable" and stop; never present evidence you could not fetch. A query to an outside service carries only public, subject-level terms: never put source fragments, private identifiers, internal hostnames, customer names, file paths, credentials, or secrets from the project into it, because the query leaves the machine and the provider logs it.
 
 ## What to gather
 

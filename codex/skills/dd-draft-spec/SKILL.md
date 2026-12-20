@@ -57,6 +57,8 @@ Ground architecture and tech-stack choices in current reality before the deep-di
 3. **Use what the user named.** A CLI, MCP server, URL, file, or artifact the user named is a required input, not a hint: use it, not a source that is easier to reach. When one fails or cannot be reached, say which and why, and do not put anything in its place without telling the user.
 4. **Run requested research.** When the user asks for prior art, competitors, or best practices, run that research instead of answering from memory. Without web tools, say so and record what the spec relies on as a stated assumption, in the Overview or in the Design element it bears on. Put each finding in the spec where it changed a decision, in the requirement or Design element it shaped.
 
+A query to an outside service carries only public, subject-level terms: never put source fragments, private identifiers, internal hostnames, customer names, file paths, credentials, or secrets from the project into it, because the query leaves the machine and the provider logs it. When a documentation lookup is unavailable, continue from the local evidence, say the check did not run, and never invent a source.
+
 Keep findings at the decision level: what tools can do, which approaches are idiomatic, which versions to target. Do not embed specific API signatures or code snippets into the spec. Those belong in implementation-time skill loads.
 
 ## Step 3: Deep-Dive Discussion

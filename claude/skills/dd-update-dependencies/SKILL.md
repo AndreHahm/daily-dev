@@ -71,6 +71,8 @@ WebSearch: "[package-name] v[X] breaking changes"
 
 Common sources: GitHub releases page, official docs, changelog files.
 
+A query to an outside service carries only public, subject-level terms: never put source fragments, private identifiers, internal hostnames, customer names, file paths, credentials, or secrets from the project into it, because the query leaves the machine and the provider logs it. A private or internal package name counts as a private identifier, so look up only publicly published packages.
+
 ### Step 3: Extract Key Breaking Changes
 
 Identify: API changes (renamed/removed functions), configuration changes, peer/transitive dependency requirements, behavioral changes, deprecated features now removed.

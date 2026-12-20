@@ -36,15 +36,22 @@ Output shape:
 
 ```jsonc
 {
+  "viewer":        "<login>",
   "meta":          { "title", "url", "headRefName", "baseRefName" },
-  "reviewThreads": [ { "id", "isResolved", "isOutdated", "comments": { "nodes": [ { "author", "body", "path", "line", "originalLine", "diffHunk" } ] } } ],
+  "reviewThreads": [ { "id", "isResolved", "isOutdated", "lastIsOwnReply", "lastOwnReplyUrl", "comments": { "nodes": [ { "author", "body", "state", "path", "line", "originalLine", "diffHunk", "createdAt", "url" } ] } } ],
   "reviews":       [ { "author", "body", "state", "submittedAt" } ],
   "issueComments": [ { "author", "body", "createdAt", "url" } ],
   "commits":       [ { "commit": { "oid", "abbreviatedOid", "message", "committedDate" } } ]
 }
 ```
 
-Filter review threads to unresolved only. Filter reviews to those with a non-empty body, excluding `PENDING` state (unsubmitted drafts). Filter issue comments to those with a non-empty body.
+Filter review threads to unresolved only. Then, before judging any of them, sort the unresolved threads by their latest substantive response. This workflow never resolves a thread it answered, so every thread an earlier run answered is still unresolved, and judging it again can apply its fix twice or post a second reply. An own reply is a thread comment by `viewer` whose body carries the `<!-- dd-reply -->` marker and whose `state` is not `PENDING`: a reply still in the user's unsubmitted review is invisible to reviewers, so it does not count as an answer; tell the user which threads hold one, so they can submit or discard that review. The script sets `lastIsOwnReply` when a thread's last comment is one and gives the latest one's link as `lastOwnReplyUrl`. A reply that an earlier run posted before it hit an error is still a reply: adopt it, and never post a duplicate.
+
+- **Handled**: the last comment is an own reply that completed the thread, such as a fix, a decline, an answer, or a question back to the reviewer. Do not judge it again, fix it again, or reply to it again; only count it for the Step 12 summary.
+- **Pending decision**: the last comment is an own reply that explicitly defers a human choice, such as "need to align on this" or options without a decision. Keep it open, do not process it again, and list it in the Step 12 summary under "Still pending from a previous run" with a link to that reply.
+- **New**: the thread has no own reply, or a reviewer commented after the latest one (`lastIsOwnReply` is false). Only new threads go on to Step 3. When a new thread has an own reply, the comments after it are the feedback to act on, and the earlier ones are context.
+
+Filter reviews to those with a non-empty body, excluding `PENDING` state (unsubmitted drafts). Filter issue comments to those with a non-empty body.
 
 Findings passed in with the request that are not comments, such as a review bot's findings taken from a check's output, join the reviews as review bodies, with the check's name as author and its completion time as `submittedAt`. Like a review body, a check has nothing to reply to, so their outcome lands in the Step 12 summary.
 
@@ -65,7 +72,7 @@ Review-body and issue-comment findings have no `diffHunk`, file path, or line re
 ## Step 3: Run `/dd-interpret-feedback` Skill
 
 Run the `/dd-interpret-feedback` skill on the union of:
-- Unresolved inline threads
+- New inline threads from Step 1
 - Unaddressed review-body findings from Step 2
 - Unaddressed issue-comment findings from Step 2
 
@@ -174,10 +181,13 @@ After processing all items, present a summary grouped by source.
 
 **Inline threads:**
 - Total unresolved threads found
+- Handled by an earlier run (not processed again)
 - Fixed (change requests with accepted verdicts)
 - Skipped (false positives or disproportionate changes)
 - Questions answered (split into: answered from recalled transcript, answered from current code)
 - Clarification questions posted
+
+**Still pending from a previous run:** each inline thread whose last reply defers a human choice, with its file and line, the open choice in one line, and the link to that reply. Leave this section out when there are none.
 
 **Review-body findings:**
 - Already addressed by commits (list author, state, one-line summary, addressing commit SHA)

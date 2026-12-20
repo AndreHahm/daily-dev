@@ -29,6 +29,13 @@ def no_cli_version(monkeypatch):
     monkeypatch.setattr(self_install, "installed_version", lambda: None)
 
 
+@pytest.fixture(autouse=True)
+def no_config_homes(monkeypatch):
+    """Keep CLAUDE_CONFIG_DIR and CODEX_HOME from the shell out, so user-scope paths stay in the test's home."""
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    monkeypatch.delenv("CODEX_HOME", raising=False)
+
+
 @pytest.fixture
 def invoke():
     """Run a typer app in-process with a fixed terminal width."""

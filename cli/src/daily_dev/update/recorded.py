@@ -52,7 +52,7 @@ def answers(ctx: Context) -> dict[str, Answer]:
         out[f"{p}.userInput"] = "enable" if feature else "skip"
         out[f"{p}.maxThreads"] = "raise" if "agents.max_threads" in added else "skip"
         if ctx.repository:
-            doc = ctx.ws.read_toml(ctx.home / ".codex" / "config.toml")
+            doc = ctx.ws.read_toml(ctx.target.user_settings("toml"))
             out[f"{p}.trust"] = "add" if tomlfile.get(doc, codex_settings.trust_entry(ctx)) else "prompt"
     asked = dataclasses.replace(ctx, answers=dict(out))
     for question in [questions.auto_mode(asked)] if "sl" in ctx.edition.settings else []:

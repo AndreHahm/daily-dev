@@ -6,7 +6,6 @@ every teammate shares, and the user layer in User scope. Daily-Dev records the s
 """
 
 import json
-import os
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -14,6 +13,7 @@ from typing import Any
 from daily_dev.core import tomlfile
 from daily_dev.core.resolver import Resolver, ResolverError, ResolverMissing
 from daily_dev.core.result import Action
+from daily_dev.core.target import config_override
 from daily_dev.ops.base import Context, StepFailed, Workspace
 
 SERENA_CONTEXT = ("claude-code", "codex")
@@ -149,7 +149,8 @@ def _claude_project(ctx: Context, src: dict[str, Any], on: list[str], off: list[
 
 
 def _claude_config(ctx: Context) -> Path:
-    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or ctx.home) / ".claude.json"
+    # Claude Code keeps it in the config home when CLAUDE_CONFIG_DIR is set, and beside ~/.claude otherwise.
+    return (config_override(ctx.edition) or ctx.home) / ".claude.json"
 
 
 def _configured(path: Path) -> dict[str, Any]:

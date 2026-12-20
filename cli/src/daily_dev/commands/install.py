@@ -241,6 +241,7 @@ def _plan(
     old_sources: dict[str, Path | None] = {}
     known: dict[str, Answer] = {}
     for i, ctx in enumerate(contexts):
+        ctx.target.check_config_home()  # an install this run would add to was made for another config home
         if not _existing(ctx):
             continue
         at = missing.at_ref(ctx)

@@ -17,8 +17,31 @@ class NotARepository(Refused):
     code = "not-a-repository"
 
 
+class ConfigHomeMismatch(Refused):
+    code = "config-home-mismatch"
+
+
 def daily_dev_home(home: Path) -> Path:
     return home / ".daily-dev"
+
+
+def config_override(edition: Edition) -> Path | None:
+    """The config home the edition's variable names (``CLAUDE_CONFIG_DIR``, ``CODEX_HOME``), or None when unset.
+
+    An empty value counts as unset, and a relative one is taken from the working directory, as both harnesses do.
+    """
+    value = os.environ.get(edition.config_env)
+    return Path.cwd() / value if value else None
+
+
+def config_home(edition: Edition, home: Path) -> Path:
+    """The folder the harness reads its user settings from: the variable's value, else ``~/.claude`` or ``~/.codex``."""
+    return config_override(edition) or home / edition.config_folder
+
+
+def shown(path: Path, home: Path) -> str:
+    """``path`` for a message: from ``~/`` when it is inside the home folder."""
+    return f"~/{path.relative_to(home)}" if path.is_relative_to(home) and path != home else str(path)
 
 
 def record_id(root: str) -> str:
@@ -77,12 +100,57 @@ class InstallTarget:
         return self.root if self.root is not None else self.home
 
     @property
+    def config_home(self) -> Path:
+        """The harness's config home, which User-scope settings, instructions, and Claude Code's skills follow."""
+        return config_home(self.edition, self.home)
+
+    @property
+    def uses_config_home(self) -> bool:
+        """Whether the install reads or writes files in the config home, and so records the one it used."""
+        return self.scope is Scope.user or self.edition.repository_config_home
+
+    @property
+    def recorded_config_home(self) -> Path:
+        """The config home the install recorded (``configHome``); a record without one used the default."""
+        obj = _safe_read(self.record).get(self.edition.name)
+        value = obj.get("configHome") if isinstance(obj, dict) else None
+        return Path(value) if isinstance(value, str) and value else self.home / self.edition.config_folder
+
+    def config_home_problem(self) -> str | None:
+        """Why the install's files are not where the current environment would look for them, or None."""
+        obj = _safe_read(self.record).get(self.edition.name)
+        if not self.uses_config_home or not isinstance(obj, dict) or not obj:
+            return None
+        recorded, current = self.recorded_config_home, self.config_home
+        if os.path.realpath(recorded) == os.path.realpath(current):
+            return None
+        env = self.edition.config_env
+        now = f"{env} is {'unset' if config_override(self.edition) is None else 'set'}, which makes it {current}"
+        fix = f"unset {env}" if recorded == self.home / self.edition.config_folder else f"set {env}={recorded}"
+        return (
+            f"the {self.label} install was made for the config folder {recorded}, but {now}; {fix} and run "
+            "daily-dev again (to move the install, uninstall it that way, then install it with the new value)"
+        )
+
+    def check_config_home(self) -> None:
+        """Refuse before any write while the install's recorded config home is not the current one."""
+        if (problem := self.config_home_problem()) is not None:
+            raise ConfigHomeMismatch(problem)
+
+    @property
     def skills(self) -> Path:
+        if self.scope is Scope.user and self.edition.user_skills is not None:
+            return self.config_home / self.edition.user_skills
         return self.base / self.edition.skills
 
     def settings(self, kind: str) -> Path:
-        file = self.edition.settings[kind]
-        return self.base / (file.repository if self.scope is Scope.repository else file.user)
+        if self.scope is Scope.user:
+            return self.user_settings(kind)
+        return self.base / self.edition.settings[kind].repository
+
+    def user_settings(self, kind: str) -> Path:
+        """The User-scope file of ``kind``, in either scope: Codex keeps a project's trust in its user config.toml."""
+        return self.config_home / self.edition.settings[kind].user
 
     @property
     def hooks(self) -> Path:
@@ -104,8 +172,10 @@ class InstallTarget:
     @property
     def instructions(self) -> Path:
         if self.scope is Scope.user:
-            return self.home / self.edition.user_instructions
+            return self.config_home / self.edition.user_instructions
         name = self.instructions_name or self.edition.repository_instructions
+        if name == f"~/{self.edition.config_folder}/{self.edition.user_instructions}":
+            return self.config_home / self.edition.user_instructions  # the user-global file, wherever it lives
         if name.startswith("~/"):
             return self.home / name[2:]
         return Path(name) if name.startswith("/") else self.base / name
@@ -224,7 +294,7 @@ def scope_conflicts(edition: Edition, scope: Scope, skill_names: set[str], *, ho
         shared = _safe_read(daily_dev_home(home) / "config.json")
         if completed_ref(shared.get(edition.name)) or unmigrated(shared, edition.name):
             return [f"a User-scope {edition.title} install is recorded in ~/.daily-dev/config.json"]
-        folder = home / edition.skills
+        folder = resolve(edition, Scope.user, home=home).skills
         found = sorted(n for n in skill_names if (folder / n).is_dir())
         if found:
             return [f"{folder} holds Daily-Dev skills ({', '.join(found[:3])}{', ...' if len(found) > 3 else ''})"]

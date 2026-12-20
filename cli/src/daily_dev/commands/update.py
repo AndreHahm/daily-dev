@@ -338,6 +338,8 @@ def update_report(opts: Options, home: Path) -> Report:
     if not found.live and not found.gone:
         msg = "no Daily-Dev install is recorded; run daily-dev install first"
         raise Refused(msg)
+    for t in found.live:
+        t.check_config_home()  # before the fetch and every write
     saved = _saved(home, opts, repo)
     info: dict[str, Any] = {}
     if saved is not None:
@@ -684,7 +686,10 @@ def finish_report(home: Path, *, dry_run: bool = False) -> Report:
     report = Report(changes=ws.changes, warnings=ws.warnings, dry_run=dry_run)
     mode = str((ws.read_json(config) or {}).get("repoMode") or "clone")
     work, found_problems = [], []
-    for t in plan.targets(home).live:
+    live = plan.targets(home).live
+    for t in live:
+        t.check_config_home()
+    for t in live:
         ctx = Context(ws, t, repo, {}, mode, plan.prefix(t))
         pending = plan.recorded(ctx, "pendingMerges")
         for name, entry in (pending if isinstance(pending, dict) else {}).items():
