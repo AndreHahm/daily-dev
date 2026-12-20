@@ -117,30 +117,48 @@ def read_jsonl(path, objects_only=True):
                     yield record
     except DECODE_ERRORS as err:
         raise Unreadable(f"could not decode: {err}") from None
+    except FileNotFoundError:
+        # The harness can remove a session file between listing and reading, as Codex does when it
+        # replaces a rollout with its compressed copy.
+        raise Unreadable("removed while it was being read") from None
+
+
+def claude_folder(path):
+    """The project folder name Claude Code uses for a working directory."""
+    return re.sub(r"[^A-Za-z0-9]", "-", str(path))
 
 
 def claude_sessions(roots):
     # Match on each session's recorded cwd: the folder name replaces every character other than a
-    # letter or digit with "-", so different paths can share a folder name or prefix.
+    # letter or digit with "-", so different paths can share a folder name or prefix. A resumed or
+    # forked session can open with history recorded in another directory, and Claude Code stores it
+    # in the folder of the directory it now runs in, so a file in a root's own folder is read until a
+    # record's cwd matches; elsewhere the first recorded cwd decides.
     base = STORES["claude"]
-    found = []
+    own = {claude_folder(root) for root in roots}
+    found, unreadable = [], 0
     for folder in base.iterdir() if base.is_dir() else []:
         for file in folder.glob("*.jsonl"):
-            cwd, branch, first, last, entry = None, None, None, None, None
-            for record in read_jsonl(file):
-                stamp = record.get("timestamp")
-                if stamp:
-                    first = first or stamp
-                    last = stamp
-                if record.get("type") in ("user", "assistant") and not cwd:
-                    cwd, branch, entry = record.get("cwd"), record.get("gitBranch"), record.get("entrypoint")
-                    if not under(cwd, roots):
-                        break
-            if under(cwd, roots) and first:
-                # `claude -p` and SDK runs record an "sdk-…" entrypoint.
-                source = "noninteractive" if str(entry or "").startswith("sdk") else "interactive"
-                found.append(session_entry(file, file.stem, cwd, branch, first, last, source))
-    return found, {"compressed_skipped": 0, "unreadable": 0}
+            cwd, branch, first, last, entry, seen_cwd = None, None, None, None, None, False
+            try:
+                for record in read_jsonl(file):
+                    stamp = record.get("timestamp")
+                    if stamp:
+                        first = first or stamp
+                        last = stamp
+                    if record.get("type") in ("user", "assistant") and not cwd:
+                        if under(record.get("cwd"), roots):
+                            cwd, branch, entry = record.get("cwd"), record.get("gitBranch"), record.get("entrypoint")
+                        elif not seen_cwd and folder.name not in own:
+                            break
+                        seen_cwd = True
+                if cwd and first:
+                    # `claude -p` and SDK runs record an "sdk-…" entrypoint.
+                    source = "noninteractive" if str(entry or "").startswith("sdk") else "interactive"
+                    found.append(session_entry(file, file.stem, cwd, branch, first, last, source))
+            except Unreadable:
+                unreadable += 1
+    return found, {"compressed_skipped": 0, "unreadable": unreadable}
 
 
 def codex_rollouts():
@@ -173,39 +191,61 @@ def codex_meta(file):
     return {}
 
 
+def codex_scan(file, roots):
+    """(session_meta payload, last timestamp) of a rollout, stopping early when it ran elsewhere."""
+    meta, last = None, None
+    for record in read_jsonl(file):
+        if meta is None:
+            # The first record names the working directory; skip other projects' sessions there.
+            meta = (record.get("payload") or {}) if record.get("type") == "session_meta" else {}
+            if not under(meta.get("cwd"), roots):
+                break
+        last = record.get("timestamp") or last
+    return meta, last
+
+
 def codex_sessions(roots):
-    found, unreadable, seen = [], 0, set()
+    found, unreadable, by_id = [], 0, {}
     files, compressed = codex_rollouts()
     for file in files:
-        meta, last = None, None
         try:
-            for record in read_jsonl(file):
-                if meta is None:
-                    # The first record names the working directory; skip other projects' sessions there.
-                    meta = (record.get("payload") or {}) if record.get("type") == "session_meta" else {}
-                    if not under(meta.get("cwd"), roots):
-                        break
-                last = record.get("timestamp") or last
-        except Unreadable:
-            unreadable += 1
-            continue
-        if meta and under(meta.get("cwd"), roots) and not codex_parent(meta):
-            # List each session id once, even when two rollout files record it.
-            if meta.get("id") in seen:
+            try:
+                meta, last = codex_scan(file, roots)
+            except Unreadable:
+                # A plain rollout removed mid-scan was usually replaced by its compressed copy.
+                sibling = Path(f"{file}.zst")
+                if str(file).endswith(".zst") or zstd is None or not sibling.exists():
+                    raise
+                file = sibling
+                meta, last = codex_scan(file, roots)
+            if not (meta and under(meta.get("cwd"), roots) and not codex_parent(meta)):
                 continue
-            if meta.get("id"):
-                seen.add(meta["id"])
             # `codex exec` runs, often started by another agent, record source "exec"; a subagent
             # the harness started on its own (no parent thread) records a "subagent" source object.
             source = meta.get("source")
             source = "noninteractive" if source == "exec" or isinstance(source, dict) else "interactive"
-            found.append(session_entry(file, meta.get("id"), meta.get("cwd"), (meta.get("git") or {}).get("branch"),
-                                       meta.get("timestamp"), last, source))
+            entry = session_entry(file, meta.get("id"), meta.get("cwd"), (meta.get("git") or {}).get("branch"),
+                                  meta.get("timestamp"), last, source)
+        except Unreadable:
+            unreadable += 1
+            continue
+        # List each session id once, even when two rollout files record it: keep the copy that ran
+        # longest, then the larger one, so a stale or partial copy never wins.
+        known = by_id.get(meta.get("id")) if meta.get("id") else None
+        if known is None:
+            if meta.get("id"):
+                by_id[meta["id"]] = len(found)
+            found.append(entry)
+        elif (entry["end"] or "", entry["bytes"]) > (found[known]["end"] or "", found[known]["bytes"]):
+            found[known] = entry
     return found, {"compressed_skipped": compressed, "unreadable": unreadable}
 
 
 def session_entry(file, session_id, cwd, branch, start, end, source):
-    info = file.stat()
+    try:
+        info = file.stat()
+    except FileNotFoundError:
+        raise Unreadable("removed while it was being read") from None
     return {"id": session_id, "file": str(file), "cwd": cwd, "branch": branch, "start": start, "end": end,
             "bytes": info.st_size, "source": source, "active": time.time() - info.st_mtime < ACTIVE_SECONDS}
 
