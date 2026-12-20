@@ -245,6 +245,19 @@ class CurrentSession(Base):
         self.assertEqual(len(out["sessions"]), 3)
         self.assertEqual(self.marked(out), [])
 
+    def test_codex_plain_and_compressed_pair_lists_one_session(self):
+        # Codex publishes one form before removing the other, so both can sit side by side.
+        self.rollout("pair1")
+        plain = os.path.join(self.codex_home, "sessions", "2026", "12", "20", "rollout-2026-12-20T10-00-00-pair1.jsonl")
+        shutil.copy(plain, plain + ".zst")  # never decoded: the plain sibling is read instead
+        copy = os.path.join(self.codex_home, "sessions", "2026", "12", "19")
+        os.makedirs(copy)
+        shutil.copy(plain, copy)
+        out = self.sessions("codex")
+        self.assertEqual([s["id"] for s in out["sessions"]], ["pair1"])
+        self.assertTrue(out["sessions"][0]["file"].endswith(".jsonl"))
+        self.assertEqual((out["compressed_skipped"], out["unreadable"]), (0, 0))
+
     def test_codex_session_id(self):
         self.rollout("root1")
         out = self.sessions("codex", env={"CODEX_THREAD_ID": "root1", "CLAUDE_CODE_SESSION_ID": "root1"})

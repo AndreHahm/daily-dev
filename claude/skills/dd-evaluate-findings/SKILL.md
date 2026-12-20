@@ -98,6 +98,8 @@ The subagent picks research tools based on claim type:
 
 Use whatever documentation tools are available. The specific tools vary by project setup.
 
+Tell the subagent that a query to an outside service carries only public, subject-level terms: never put source fragments, private identifiers, internal hostnames, customer names, file paths, credentials, or secrets from the project into it, because the query leaves the machine and the provider logs it. When external research is unavailable, it continues from the local evidence, says the check did not run, and never invents a source.
+
 **Budget:** max 2 research actions per finding. If the first action is conclusive, skip the second.
 
 ### Subagent Verdicts

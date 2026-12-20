@@ -33,7 +33,7 @@ Before starting any server, find the port each one will bind (for the server the
 
 Start backend services and frontend together — a frontend-only change still needs the backend running to be exercised. Build first if the project requires a build step.
 
-Start long-running processes in a background shell and wait until each reports ready. Tail their logs in a background shell so backend errors and warnings surface while the user is trying the app.
+Start each long-running process in the foreground of its own shell call; while it still runs when the call returns, it continues as a session to poll, so poll it until it reports ready. Never detach it with `nohup`, `&`, or `setsid`, because the sandbox can kill what a command leaves behind when the command exits. Keep polling those sessions for log output so backend errors and warnings surface while the user is trying the app.
 
 If a required service cannot be stood up in this session (missing auth provider, external dependency, seed data), or a process fails to start or never reports ready, use `request_user_input` to surface the blocker and let the user choose how to proceed.
 

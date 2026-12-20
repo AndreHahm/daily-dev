@@ -122,7 +122,7 @@ Core verification loop per test:
 
 ### Integration Test Path
 
-Fallback when Step 3 routed here because nothing was interactive. Run the discovered target. Tail output in a background shell for long-running suites so failures surface as they happen.
+Fallback when Step 3 routed here because nothing was interactive. Run the discovered target. Keep a long-running suite in the foreground of its shell call and poll the session it continues as, so failures surface as they happen.
 
 Core verification loop per run:
 
@@ -169,6 +169,6 @@ Then update or check the active plan and proceed to any remaining task.
 - Never modify code. This skill is read-only verification. If a test fails, report the failure — do not attempt to fix it.
 - If the dev server fails to start, report the error and stop.
 - Keep tests focused on the determined scope.
-- Tail app logs in a background shell for errors or warnings while verifying, so backend failures surface alongside UI checks.
-- After the last UI interaction, perform one additional log read or status check before reporting. Background-shell output that lands after the agent emits final text is not surfaced, so the extra action gives it time to appear in a polled read. Matters most when this skill runs inside a sub-agent.
+- Poll the app's shell sessions for errors or warnings in their logs while verifying, so backend failures surface alongside UI checks.
+- After the last UI interaction, perform one additional log read or status check before reporting. Session output that lands after the agent emits final text is not surfaced, so the extra action gives it time to appear in a polled read. Matters most when this skill runs inside a sub-agent.
 - To diagnose failures, run the `$dd-investigate` skill on the smoke test report.

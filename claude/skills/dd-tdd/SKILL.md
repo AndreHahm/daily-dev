@@ -54,7 +54,7 @@ Then use `AskUserQuestion` to get approval: **Approve** (Recommended) first, the
 Take the first behavior through one full cycle:
 
 1. **Red** — write one test for that behavior through the public interface. Run it and confirm it fails for the expected reason (missing behavior, not a typo, import error, or broken setup).
-2. **Green** — write the minimal code that makes it pass. Run the test, then the full suite (or only the affected tests when the full suite is slow; see Step 4).
+2. **Green** — write the minimal code that makes it pass. Run the test, then the full suite (or only the affected tests when the full suite is slow; see Step 4). A red or green run counts only when the test command's own exit status reached the result: run it as given or inside an `&&` chain, with no `|| true`, `;`, or trailing `exit` or `cd` after it and no pipe into another command (such as `tee`, `tail`, `head`, or `grep`) without `set -o pipefail`. To shorten the output, write it to a temporary file outside the repository, read that instead, and judge by the recorded exit code. The same holds for every run in Steps 4 to 6.
 
 This proves the path from test to code works before more behaviors build on it. See [references/tests.md](references/tests.md) for what separates a good test from a brittle one.
 
