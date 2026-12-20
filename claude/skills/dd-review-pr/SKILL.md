@@ -27,8 +27,10 @@ Run the `/dd-fetch-pr-comments` skill to get the review comments, asking it to i
 Read the PR's metadata (pass the PR number or URL when one was given; otherwise `gh pr view` uses the current branch's PR):
 
 ```bash
-gh pr view --json number,url,author,baseRefName,baseRefOid,headRefName,headRefOid,isCrossRepository
+gh pr view --json number,url,state,author,baseRefName,baseRefOid,headRefName,headRefOid,isCrossRepository
 ```
+
+When `state` is `CLOSED` or `MERGED` rather than `OPEN` (gh 2.106.1, checked 2026-12-20), say so, then use `AskUserQuestion` to ask whether to run a report-only review, with **Report-only review** (Recommended) and **Stop** as options. As a subagent, which lacks that tool, run the report-only review and say that it was chosen by default. A report-only review runs Steps 3 to 5 and reports the accepted findings without fixing them, because a merged PR's code has already landed and a closed PR's branch is abandoned, so fixes there change nothing that ships. In checkout mode, a report-only review uses `<baseRefOid>` wherever Steps 3 and 4 name `origin/<base-branch>`: after a merge commit or a fast-forward merge the PR head is an ancestor of the base branch, so a diff from that branch is empty and would read as clean code, while `baseRefOid` stays the base commit the PR was merged onto (checked on a squash-merged PR and a local merge commit, gh 2.106.1, 2026-12-20). When `git cat-file -e "<baseRefOid>^{commit}"` fails, the commit is not local, so use diff-only mode. On **Stop**, mark the remaining tasks deleted with `TaskUpdate` and end with the TaskList line at the end of Step 6. A draft PR is open and is reviewed normally.
 
 Take `<host>` and `<owner>/<repo>` from `url` (`https://<host>/<owner>/<repo>/pull/<number>`), because a URL can name a PR in another repository than the local one. Every later `gh` call targets that repository: `gh api --hostname <host> repos/<owner>/<repo>/...`, and `gh pr diff` or `gh pr view` with `<number> -R <host>/<owner>/<repo>`. Never use `{owner}/{repo}`, which `gh` fills from the local repository. Then read the author's association and the current user:
 
@@ -68,9 +70,13 @@ Run the `/dd-evaluate-findings` skill on the combined results from Step 4. Inclu
 
 If zero actionable findings survive evaluation, report that the code looks clean and stop.
 
+In a report-only review of a closed or merged PR, do not run `/dd-resolve-findings`: report the accepted findings, say that the PR is closed or merged and that a fix belongs in a new branch or PR, and end with the TaskList line below.
+
 In diff-only mode, do not run `/dd-resolve-findings`: fixes made here would land on code that is not the PR. Report the accepted findings, note that fixing them needs the PR's branch checked out, which must not happen for an untrusted author, and stop.
 
 Otherwise, run the `/dd-resolve-findings` skill on the accepted findings from Step 5.
+
+Then use the TaskList tool and proceed to any remaining task.
 
 ## Rules
 

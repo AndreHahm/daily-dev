@@ -22,6 +22,8 @@ At the start, use `TaskCreate` to create a task for each step:
 
 A split plan must exist in the conversation. The plan specifies an ordered list of groups, each with a name, file list, and branch topology (stacked or independent).
 
+When the invocation passes a list of unapplied review findings, or the conversation holds one, keep it for Step 3. Each entry has severity, file:line, title, suggested fix if any, why it was deferred, and which review raised it. Recording a finding grants no permission to act on it, so this skill never fixes one. Assign each finding to the group whose file list holds its file. A finding whose file is in no group, or that spans several groups, goes to the first group's PR, which is the base of the stack when the groups are stacked; say so in that finding's entry and in the Step 4 summary.
+
 ## Step 1: Check the Plan
 
 One PR is the default, because each extra PR costs another round of CI, review, and rebasing; a separate group needs a reason, such as a project rule that a part ships alone, a stated limit on how much one reviewer must read, a part that must ship before the rest is ready, or a part that cannot merge until an earlier one is deployed. Different risk, merge order, or separate revertability alone are not reasons. The grouping must also hold:
@@ -67,6 +69,8 @@ For each group:
    - Staying on existing branch with a PR: run the `/dd-update-pr` skill
    - New branch: run the `/dd-create-pr` skill targeting the appropriate base (default branch for independent groups, previous group's branch for stacked groups)
 
+   Either way, pass it the unapplied findings assigned to this group, or none.
+
 ## Step 4: Clean Up and Summarize
 
 1. Drop the stash
@@ -77,6 +81,7 @@ Then use the TaskList tool and proceed to any remaining task.
 
 ## Rules
 
+- When the list of unapplied findings is not empty and some of its findings reach no PR, because the PR for their group was never created or updated or the skill stops early, report those findings in full in the final summary and say that they are recorded nowhere else.
 - Run the `/dd-commit-rules` skill before every commit; do not commit without loading it first.
 - Never lose uncommitted work. If any step fails (commit hook, push, PR creation), stop and report the failure, which groups have been shipped, and that the stash still contains all changes for recovery.
 - Stacked PRs target the previous group's branch. Independent PRs target the default branch.

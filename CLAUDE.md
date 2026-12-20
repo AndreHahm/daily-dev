@@ -24,7 +24,7 @@ codex/                    # Codex edition (parallel tree)
 assets/                   # Pipeline diagrams used by the README
 cli/                      # The daily-dev command-line tool (Python, uv), shared by both editions
 config/                   # Settings resolver (dd-config) and schema, shared by both editions
-scripts/                  # Repo-maintenance scripts: test-dd-hooks.sh, test-dd-setup-blocks.py, test-dd-config.py, check-dd-repo.py
+scripts/                  # Repo-maintenance scripts: test-dd-hooks.sh, test-dd-setup-blocks.py, test-dd-config.py, test-dd-pr-watch.py, check-dd-repo.py
 .github/workflows/        # CI running the scripts on pull requests
 README.md, CONTRIBUTING.md, SETUP.md, UPDATE.md, MIGRATION.md, SKILL-CONVENTIONS.md  # Root docs; the last four route to the editions
 ```

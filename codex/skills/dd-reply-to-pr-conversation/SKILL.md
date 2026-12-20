@@ -51,11 +51,13 @@ Then use `request_user_input` to ask whether to post. Offer:
 
 ## Step 4: Post the Comment
 
-Auto-detect owner, repo, and PR number from the current branch if not provided. Write the drafted body, followed by a final line `<!-- dd-reply -->`, to `.daily-dev/pr/comment.md` with `apply_patch`, then post via the issue-comments REST endpoint:
+Use the PR passed in: a PR URL (`https://<host>/<owner>/<repo>/pull/<N>`), `<host>/<owner>/<repo>#<N>`, `<owner>/<repo>#<N>` for a PR on `github.com`, or a bare number, which `gh pr view <N> --json url --jq .url` turns into a URL. Otherwise take the open PR for the current branch: `gh pr list --head "$(git branch --show-current)" --state open --json url,headRepositoryOwner`, keeping only a PR whose `headRepositoryOwner.login` owns the remote the branch pushes to (the owner in `git remote get-url --push "$(git config "branch.$(git branch --show-current).remote")"`; a branch without that remote has no PR), because `--head` matches the branch name in every fork. An empty result means none; any non-zero exit, or more than one PR left, means unknown. Take `<host>`, `<owner>`, and `<repo>` from the PR's URL, which names the base repository even in a fork checkout, never from the checkout: `gh api` asks `github.com` whatever host the remote names unless the call carries `--hostname` (gh 2.106.1, checked 2026-12-20). When no PR is found or it is unknown, ask the user for the PR URL; when no answer is possible, post nothing, leave the drafted body in the output, then update or check the active plan and proceed to any remaining task.
+
+Write the drafted body, followed by a final line `<!-- dd-reply -->`, to `.daily-dev/pr/comment.md` with `apply_patch`, then post via the issue-comments REST endpoint:
 
 ```bash
-gh api -X POST \
-  "/repos/<owner>/<repo>/issues/<pr_number>/comments" \
+gh api --hostname "<host>" -X POST \
+  "/repos/<owner>/<repo>/issues/<N>/comments" \
   -F body=@.daily-dev/pr/comment.md
 ```
 

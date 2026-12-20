@@ -21,6 +21,8 @@ jobs:
         run: scripts/test-dd-setup-blocks.py
       - name: Settings resolver tests
         run: scripts/test-dd-config.py
+      - name: PR watch script tests
+        run: scripts/test-dd-pr-watch.py
       - name: Shellcheck
         run: shellcheck claude/hooks/*.sh codex/hooks/*.sh scripts/*.sh claude/skills/*/scripts/*.sh codex/skills/*/scripts/*.sh
 
