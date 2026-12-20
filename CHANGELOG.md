@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.10](https://github.com/AndreHahm/daily-dev/compare/v0.2.9...v0.2.10) (2026-12-20)
+
+
+### Bug Fixes
+
+* sharpen plan and code review, keep settled decisions, and bound fixes and risky routes ([#128](https://github.com/AndreHahm/daily-dev/issues/128)) ([bca77ca](https://github.com/AndreHahm/daily-dev/commit/bca77ca110258bcb765366401dccd09ebfda6d72))
+
 ## [0.2.9](https://github.com/AndreHahm/daily-dev/compare/v0.2.8...v0.2.9) (2026-12-20)
 
 
