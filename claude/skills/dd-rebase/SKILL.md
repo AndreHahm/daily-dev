@@ -32,6 +32,7 @@ At the start, use `TaskCreate` to create a task for each step:
    ```
 
    Keep the printed commit hash, the branch tip from before the rebase, for the range-diff in Step 4 and the report; `git reset --hard <hash>` restores the branch if the user wants to undo the rebase. When continuing a rebase that was already in progress, HEAD is partly rebased, so read the tip from the rebase state instead: `cat "$(git rev-parse --git-path rebase-merge)/orig-head"`, or `rebase-apply` in place of `rebase-merge` when that directory exists.
+5. **Check for stacked PRs.** Run `gh pr list --base <branch> --state open --json number,url,headRefName`, where `<branch>` is the current branch, or, when item 1 continued a rebase in progress (HEAD is detached), the branch being rebased: `git rev-parse --abbrev-ref "$(cat "$(git rev-parse --git-path rebase-merge/head-name)")"` (`rebase-apply` in place of `rebase-merge` when that directory exists). Each PR it lists uses this branch as its base, so rewriting this branch's history, and the force-push that publishes it, leaves those PRs to be rebased onto the new history. When it lists any, name them, warn that the rebase will leave them to be rebased, and use `AskUserQuestion` to ask whether to stop (Recommended) or rebase anyway; when no answer is possible, stop. If the user stops, mark the remaining tasks deleted and skip to the TaskList line at the end of Step 5; stopping after a continued rebase leaves that rebase in progress, so say so. When the list cannot be read, say so in the report.
 
 ## Step 2: Rebase
 
@@ -83,12 +84,14 @@ Summarize:
 - The test result
 - The starting commit hash and the undo command: `git reset --hard <hash>`
 - That the branch is not pushed; if it was pushed before, publishing the rebase needs `git push --force-with-lease`
+- The stacked PRs Step 1 found, if any: each needs a rebase onto the new history once the rewrite is pushed
 
 Then use the TaskList tool and proceed to any remaining task.
 
 ## Rules
 
 - Never push, and never force-push.
+- Never rebase, restack, or push the branch of a PR stacked on this one.
 - Outside resolve mode, never edit, stage, or check out a conflicted file.
 - Never resolve conflicts wholesale with `-X ours`, `-X theirs`, or `git checkout --ours/--theirs`; resolve each conflict from both intents.
 - Never discard the user's uncommitted changes; use `--autostash` only when the user chose it.

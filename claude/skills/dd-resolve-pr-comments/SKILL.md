@@ -26,10 +26,12 @@ At the start, use `TaskCreate` to create a task for each step:
 
 ## Step 1: Fetch Comments
 
-Auto-detect owner, repo, and PR number from current branch if not provided. Then run `scripts/fetch-pr-data.sh`, which handles full pagination (reviews, review threads, inner comment pages for long threads, issue comments, commits) and emits a single merged JSON document:
+Find the PR first. Take it from the request when one is given: a PR URL (`https://<host>/<owner>/<repo>/pull/<N>`), `<host>/<owner>/<repo>#<N>`, `<owner>/<repo>#<N>` for a PR on `github.com`, or a bare number, which `gh pr view <N> --json url --jq .url` turns into a URL. Otherwise take the open PR for the current branch: `gh pr list --head "$(git branch --show-current)" --state open --json url,headRepositoryOwner`, keeping only a PR whose `headRepositoryOwner.login` owns the remote the branch pushes to (the owner in `git remote get-url --push "$(git config "branch.$(git branch --show-current).remote")"`; a branch without that remote has no PR), because `--head` matches the branch name in every fork. An empty result means none; any non-zero exit, or more than one PR left, means unknown. Take `<host>`, `<owner>`, and `<repo>` from the PR's URL, which names the base repository even when the branch lives in a fork, and never from the checkout. Without `--hostname` or `GH_HOST`, `gh api` asks `github.com` whatever host the checkout's remote names, and `gh` fills `{owner}/{repo}` and looks up a bare number or a branch in the repository of the first remote among `upstream`, `github`, and `origin` (then the rest), so a fork checkout whose base is not `upstream` reads the fork (gh 2.106.1, checked 2026-12-20). When no PR is found or it is unknown, ask the user for the PR URL; when no answer is possible, say so, mark the remaining tasks deleted via `TaskUpdate`, and then use the TaskList tool and proceed to any remaining task. Every later `gh` call targets this PR: `gh api --hostname <host>`, `gh pr ... -R <host>/<owner>/<repo>`, and the host as the script's fourth argument. Shell state does not persist between calls, so give each call its own flag rather than setting `GH_HOST` once.
+
+Then run `scripts/fetch-pr-data.sh`, which handles full pagination (reviews, review threads, inner comment pages for long threads, issue comments, commits) and emits a single merged JSON document:
 
 ```bash
-bash <skill-dir>/scripts/fetch-pr-data.sh <owner> <repo> <pr_number>
+bash <skill-dir>/scripts/fetch-pr-data.sh "<owner>" "<repo>" "<N>" "<host>"
 ```
 
 Output shape:
@@ -121,7 +123,7 @@ If there are no accepted findings to implement, skip to Step 9.
 
 Count the earlier fix rounds first, from the round record `.daily-dev/pr/rounds/<host>/<owner>/<repo>/<N>.json` (`<host>` is the PR URL's host, such as `github.com`; a missing file means no earlier rounds). Each entry is one fix run on this PR, by this skill or by `/dd-watch-pr`. The record is a file because it outlives this invocation and a context compaction, and it holds one entry per run however many commits the run made, including fixes that got no reply. A theme an earlier entry fixed coming back, a review bot (in `from`) raising fresh nits after every push, or fixes that each expose another symptom of the same design are a loop; findings on new ground are progress. On a loop, or once the record holds two rounds, another round only feeds the loop, so the approach is the user's call: output the rounds and what keeps coming back, then use `AskUserQuestion` with **Stop fixing** (Recommended), which reports the accepted findings as pending in Step 12 together with the approach question and skips to Step 9, and **Smallest fix**, which fixes only the findings that are defects and skips the rest with the loop as the reason. When no answer is possible, take **Stop fixing**.
 
-Right before running the skill, run `gh pr view <N> -R <owner>/<repo> --json state --jq .state`, because a fix pushed after the PR was merged or closed lands on a branch nobody reviews. On `MERGED` or `CLOSED`, do not run it: say so, report the accepted findings as pending, mark Steps 8 to 11 deleted via `TaskUpdate`, and go to Step 12.
+Right before running the skill, run `gh pr view <N> -R <host>/<owner>/<repo> --json state --jq .state`, because a fix pushed after the PR was merged or closed lands on a branch nobody reviews. On `MERGED` or `CLOSED`, do not run it: say so, report the accepted findings as pending, mark Steps 8 to 11 deleted via `TaskUpdate`, and go to Step 12.
 
 Run the `/dd-resolve-findings` skill on the accepted findings from Step 5, including any items reclassified in Step 6. Steps 10 and 11 reference the commit SHA of each fix, so confirm the fix commits are pushed before replying. Findings not fixed by a commit in this session (for example, deferred to a plan) get no fix reply; report them as pending in Step 12.
 
@@ -158,7 +160,7 @@ Assemble the processed-thread list from inline-thread items only:
 
 Issue-comment findings go to Step 11; review-body findings have no destination to post to and surface only in Step 12.
 
-Run the `/dd-reply-to-pr-threads` skill with the assembled list.
+Run the `/dd-reply-to-pr-threads` skill with the assembled list and the PR as `<host>/<owner>/<repo>#<N>`.
 
 ## Step 11: Run `/dd-reply-to-pr-conversation` Skill
 
@@ -173,7 +175,7 @@ Review-body findings have no destination to post to. Exclude them from this list
 
 If there are no issue-comment items to reply to, skip the skill invocation.
 
-Run the `/dd-reply-to-pr-conversation` skill with the assembled list.
+Run the `/dd-reply-to-pr-conversation` skill with the assembled list and the PR as `<host>/<owner>/<repo>#<N>`.
 
 ## Step 12: Summary
 

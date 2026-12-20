@@ -35,13 +35,31 @@ For each finding, note its summary, evidence (file paths, symbols, observations)
 
 ## Step 2: Check for Existing Issues
 
-Confirm the repository with `gh repo view --json nameWithOwner,visibility`. For each finding, search open and closed issues with a few distinctive keywords:
+Confirm the repository with `gh repo view --json nameWithOwner,visibility`. For each finding, search open and closed issues with at least two phrasings: the finding's own distinctive keywords, and the words a reporter who ran into the problem would use, such as the symptom they saw rather than its cause. One phrasing misses an issue that describes the same problem in other words.
 
 ```bash
-gh issue list --state all --search "<keywords>" --json number,title,state,url --limit 5
+gh issue list --state all --search "<phrasing>" --json number,title,state,stateReason,url --limit 5
 ```
 
-Classify each finding as **new**, **duplicate** (an open issue already covers it), **resolved** (a closed issue covers it and the evidence shows it is still fixed), or **related** (an issue touches it without covering it; link it in the draft).
+Read each hit (`gh issue view <number> --json title,body,state,stateReason,url`) before classing the finding by it, because a title alone does not show what an issue covers. For a closed issue, `stateReason` is `COMPLETED`, `NOT_PLANNED`, or `DUPLICATE` (gh 2.106.1, checked 2026-12-20); treat a closed issue without one as completed, and class a `DUPLICATE` hit by the issue it duplicates. `gh issue view --json` has no field for that issue, so read it through GraphQL, with `<owner>/<repo>` from the `nameWithOwner` above:
+
+```bash
+gh api graphql -f owner='<owner>' -f repo='<repo>' -F n=<number> -f query='
+query($owner: String!, $repo: String!, $n: Int!) {
+  repository(owner: $owner, name: $repo) {
+    issue(number: $n) { duplicateOf { number url state stateReason } }
+  }
+}' --jq '.data.repository.issue.duplicateOf'
+```
+
+When it prints `null`, read the closing comments for the issue they name (gh 2.106.1, checked 2026-12-20). Classify each finding as:
+
+- **New:** no issue covers it.
+- **Duplicate:** an open issue already covers it.
+- **Declined:** an issue closed as `NOT_PLANNED` covers it, whatever its wording, when filing the finding would ask for the same change. The maintainers already refused it, and that refusal stands for this run and later ones, so it is not filed again.
+- **Regression:** an issue closed as completed covers it and the evidence shows the problem is back. It is filed as a new issue that links the old one.
+- **Resolved:** an issue closed as completed covers it and the evidence shows it is still fixed.
+- **Related:** an issue touches it without covering it; link it in the draft.
 
 ## Step 3: Run `/dd-github-voice` Skill
 
@@ -49,17 +67,17 @@ Run the `/dd-github-voice` skill to load the writing style for GitHub text.
 
 ## Step 4: Draft Issues
 
-For each new finding, draft:
+For each new finding and each regression, draft:
 
 - **Title:** the problem or the change, in a short imperative or descriptive phrase
-- **Body:** what is wrong or missing and why it matters, the evidence with repository-relative file paths, a suggested direction, and links to related issues
+- **Body:** what is wrong or missing and why it matters, the evidence with repository-relative file paths, a suggested direction, and links to related issues; for a regression, a link to the earlier issue and a note that it was fixed and the problem is back
 - **Labels:** only labels that already exist in the repository (`gh label list --json name --limit 100`); leave them out when none fit
 
 Leave out local working-file paths under `.daily-dev/` or `<artifacts>/` and anything that identifies the user's other projects. Write each body to `<artifacts>/issues/<slug>.md` with the Write tool.
 
 ## Step 5: Confirm
 
-Output the drafts as text, followed by the duplicates and resolved findings with their issue links. Mention whether the repository is public. Then use `AskUserQuestion` to ask what to create, with **Create all new issues** (Recommended), **Choose per issue**, and **Create none** as options. For **Choose per issue**, ask about each draft in turn, offering create, edit, and skip. If the user creates none, mark the remaining tasks deleted and skip to the TaskList line at the end of Step 7.
+Output the drafts as text, followed by the duplicate, declined, and resolved findings with their issue links. Mention whether the repository is public. Then use `AskUserQuestion` to ask what to create, with **Create all new issues** (Recommended), **Choose per issue**, and **Create none** as options. For **Choose per issue**, ask about each draft in turn, offering create, edit, and skip. If the user creates none, mark the remaining tasks deleted and skip to the TaskList line at the end of Step 7.
 
 ## Step 6: Create Issues
 
@@ -73,7 +91,7 @@ If a finding came from an entry in `<artifacts>/improvements.md`, add the issue 
 
 ## Step 7: Report
 
-List the created issues with their URLs, the findings skipped as duplicates or resolved with their existing issues, the drafts the user declined, and the unfixed vulnerabilities Step 1 set aside, each with its next step.
+List the created issues with their URLs, the findings skipped as duplicates or resolved with their existing issues, the findings skipped as declined with the earlier issue and that its maintainers closed it as not planned, the drafts the user declined, and the unfixed vulnerabilities Step 1 set aside, each with its next step.
 
 Then use the TaskList tool and proceed to any remaining task.
 

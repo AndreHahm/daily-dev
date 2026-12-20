@@ -9,10 +9,12 @@ Fetch unresolved review comments, top-level review body comments, and PR convers
 
 ## Step 1: Fetch Comments
 
-Auto-detect owner, repo, and PR number from current branch if not provided. Then run `scripts/fetch-pr-data.sh`, which handles full pagination (review threads, inner comment pages for long threads, reviews, issue comments, commits) and emits a single merged JSON document:
+Find the PR first. Take it from the request when one is given: a PR URL (`https://<host>/<owner>/<repo>/pull/<N>`), `<host>/<owner>/<repo>#<N>`, `<owner>/<repo>#<N>` for a PR on `github.com`, or a bare number, which `gh pr view <N> --json url --jq .url` turns into a URL. Otherwise take the open PR for the current branch: `gh pr list --head "$(git branch --show-current)" --state open --json url,headRepositoryOwner`, keeping only a PR whose `headRepositoryOwner.login` owns the remote the branch pushes to (the owner in `git remote get-url --push "$(git config "branch.$(git branch --show-current).remote")"`; a branch without that remote has no PR), because `--head` matches the branch name in every fork. An empty result means none; any non-zero exit, or more than one PR left, means unknown. Take `<host>`, `<owner>`, and `<repo>` from the PR's URL, which names the base repository even in a fork checkout, and never from the checkout: without `--hostname` or `GH_HOST`, `gh api` asks `github.com` whatever host the remote names, and `gh` resolves `{owner}/{repo}` from the checkout's remotes, which in a fork checkout whose base is not the `upstream` remote is the fork (gh 2.106.1, checked 2026-12-20). When no PR is found or it is unknown, ask the user for the PR URL; when no answer is possible, say so, then use the TaskList tool and proceed to any remaining task.
+
+Then run `scripts/fetch-pr-data.sh` with the host as its fourth argument. It handles full pagination (review threads, inner comment pages for long threads, reviews, issue comments, commits) and emits a single merged JSON document:
 
 ```bash
-bash <skill-dir>/scripts/fetch-pr-data.sh <owner> <repo> <pr_number>
+bash <skill-dir>/scripts/fetch-pr-data.sh "<owner>" "<repo>" "<N>" "<host>"
 ```
 
 Output shape:

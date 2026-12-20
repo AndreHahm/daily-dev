@@ -9,13 +9,13 @@ Draft a title and description for a PR that explain what the diff cannot show: w
 
 ## Step 1: Analyze Changes
 
-If git is in a feature branch, examine all commit messages and the full diff against the base to understand the overall changes. The base is the branch the user named, or else the default branch (`gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`). Resolve its remote once: the remote in `git remote -v` whose URL points at the repository `gh` resolves (`gh repo view --json nameWithOwner --jq .nameWithOwner`), or else the remote of the branch's upstream (`git config "branch.$(git branch --show-current).remote"`). Fetch it with `git fetch "<remote>" "<base>"`; the base ref is `<remote>/<base>`, and every later step uses that ref. Diff with `git diff "<base-ref>...HEAD"`. Analyze the diff for diagram opportunities (see Diagrams section below).
+If git is in a feature branch, examine all commit messages and the full diff against the base to understand the overall changes. First resolve the target repository, the one `gh` resolves: `gh repo view --json url,isFork,parent`, where `url` gives `https://<host>/<owner>/<repo>`. In a fork checkout whose base is not the `upstream` remote, that is the fork itself (gh 2.106.1, checked 2026-12-20), so when `isFork` is true and `parent` is set, use `request_user_input` to ask whether to open the PR against the parent, `<parent.owner.login>/<parent.name>` (Recommended), or against the fork; when no answer is possible, open no PR and report that the target repository needs the user's choice, since a PR in either repository is public. With the parent, `<owner>/<repo>` is the parent's on the same host, and the head is `<fork-owner>:<branch>`, where `<fork-owner>` owns the fork; otherwise the head is the branch name. The base is the branch the user named, or else the target's default branch (`gh repo view "<host>/<owner>/<repo>" --json defaultBranchRef --jq .defaultBranchRef.name`). Resolve its remote once: the remote in `git remote -v` whose URL points at the target repository, or else the remote of the branch's upstream (`git config "branch.$(git branch --show-current).remote"`). Fetch it with `git fetch "<remote>" "<base>"`; the base ref is `<remote>/<base>`, and every later step uses that ref. Diff with `git diff "<base-ref>...HEAD"`. Analyze the diff for diagram opportunities (see Diagrams section below).
 
 Look for a PR template: `pull_request_template.md` or `.txt` in `.github/`, `docs/`, or the repository root (GitHub matches the name in any case), a `PULL_REQUEST_TEMPLATE/` folder in those places, and any contribution guide that the project instructions or the template point to. A folder can hold several templates; pick the one that fits the change and name it alongside the draft.
 
 Collect issue references from the branch name, the commit messages, and the conversation (see Issue References below).
 
-Collect the other contributors: the authors of the commits in `<base-ref>..HEAD` (`git log --format='%an <%ae>' "<base-ref>..HEAD"`) and the people their trailers name (`git log --format='%(trailers:key=Co-authored-by,valueonly)' "<base-ref>..HEAD"`), leaving out bot accounts and the person shipping. One person can commit under several emails, so match the person shipping by name or email (`git config user.name` and `user.email`) or by GitHub login (`gh api user --jq .login`, which a noreply email such as `<id>+<login>@users.noreply.github.com` carries). When there are any, read the repository's squash settings: `gh api 'repos/{owner}/{repo}' --jq '[.allow_squash_merge, .squash_merge_commit_message]'`. A `null` field counts as unreadable, since the field can be missing for an account without push access.
+Collect the other contributors: the authors of the commits in `<base-ref>..HEAD` (`git log --format='%an <%ae>' "<base-ref>..HEAD"`) and the people their trailers name (`git log --format='%(trailers:key=Co-authored-by,valueonly)' "<base-ref>..HEAD"`), leaving out bot accounts and the person shipping. One person can commit under several emails, so match the person shipping by name or email (`git config user.name` and `user.email`) or by GitHub login (`gh api --hostname "<host>" user --jq .login`, which a noreply email such as `<id>+<login>@users.noreply.github.com` carries). When there are any, read the repository's squash settings: `gh api --hostname "<host>" 'repos/<owner>/<repo>' --jq '[.allow_squash_merge, .squash_merge_commit_message]'`. A `null` field counts as unreadable, since the field can be missing for an account without push access. Give every `gh api` call `--hostname "<host>"` and write `<owner>/<repo>` out: without it, `gh api` asks `github.com` whatever host the remote names (gh 2.106.1, checked 2026-12-20), and shell state does not persist between calls.
 
 Collect screenshots to offer: image or video files the user names, and the files in the newest run folder under `.daily-dev/screenshots/<branch>/` (the current branch name with `/` replaced by `-`; run folders are named by their UTC start time).
 
@@ -29,10 +29,10 @@ Draft a title and description by the Description Writing rules below, embedding 
 
 Before pushing, check the branch against the vulnerability rule under Rules. When it would publish a vulnerability it does not fix, or the fault is in an upstream project, push nothing and create no PR: tell the user as that rule says, drop the remaining steps from the plan with `update_plan`, and then update or check the active plan and proceed to any remaining task.
 
-Use `request_user_input` for confirmation and the attachment choice only. Write the drafted body to `.daily-dev/pr/body.md` with `apply_patch`, then make sure the branch is on the remote (if it has no upstream, run `git push -u origin HEAD`; if it has unpushed commits, run `git push`) and create the PR against the base Step 1 resolved with `gh pr create --base --body-file`:
+In this step, use `request_user_input` for confirmation and the attachment choice only. Write the drafted body to `.daily-dev/pr/body.md` with `apply_patch`, then make sure the branch is on the remote (if it has no upstream, run `git push -u origin HEAD`; if it has unpushed commits, run `git push`) and create the PR in the target repository and against the base Step 1 resolved. `--head` keeps `gh` from forking or pushing on its own:
 
 ```bash
-gh pr create --base "<base>" --title "<TITLE>" --body-file .daily-dev/pr/body.md
+gh pr create -R "<host>/<owner>/<repo>" --base "<base>" --head "<head>" --title "<TITLE>" --body-file .daily-dev/pr/body.md
 ```
 
 When Step 1 found screenshots, ask which to attach in the same `request_user_input` call, as a question whose options are "Attach none" first and "Attach all listed", with no option marked as recommended; the user names a subset in the free-form answer. Attaching uploads a file to GitHub, where anyone who can see the PR can open it, so attach only the files the user picked; when you cannot ask, attach only files the user already asked to attach. Pass each picked file as `--attach '<path>#<alt text>'`, with alt text that says what the view shows; gh appends the attachments to the body. If the command exits non-zero but prints the PR URL, some uploads failed: the PR exists, so do not run `gh pr create` again, and name the files that failed.
@@ -58,12 +58,35 @@ Include evidence only when it changes confidence in a claim, and state a result 
 
 **New concepts.** When the change introduces a pattern, technique, library, or domain idea that a reader of this repository plausibly would not know, add a `## New concepts` section for at most two of them: what it is in plain words, why it fits here over the obvious alternative, one example from this PR, and when not to use it. A concept counts only when it is absent at the base: check each candidate with `git grep -ilF -e "<term>" --end-of-options "<base-ref>" | head -5`, never against the working tree, which already holds this PR's own code. Most PRs have none; when in doubt, leave the section out. Established patterns, ordinary refactors, renames, and dependency bumps are never new concepts.
 
+**Open review findings.** The request can pass in a list of unapplied findings, review findings that were justified but not applied, each with its severity, its `file:line` when it has one, a title, the suggested fix when there is one, why it was deferred, and which review raised it. Add them in an `## Open review findings` section, one checkbox each, so the reviewer can tick off each one they close:
+
+```markdown
+## Open review findings
+
+- [ ] <severity> · `<file:line>` · <title>
+  Suggested fix: <fix>
+  Deferred because <reason>; raised by <review>.
+```
+
+Leave out the location or the `Suggested fix` line when the finding has none, and the section when none were passed in. Listing a finding grants no permission to act on it.
+
+**Deploy and rollback.** When the change includes a migration, a backfill, a background job, a limit change, or a rollout-sensitive path, add a `## Deploy and rollback` section, so whoever deploys knows what proves success and what triggers a rollback. It covers each item that applies:
+
+- The data invariants that must hold before and after the deploy.
+- Read-only baseline queries to run before deploying, with the expected values; any deviation means stop.
+- Each destructive step, with its batching, locks, and rollback.
+- Verification queries to run after deploying, compared with the baseline.
+- Whether rollback is possible (dual write, backup, partial, or none, and why that is acceptable).
+- What to watch in the first 24 hours: the behavior changes that are expected, the ones that would be regressions, and the signal that triggers a rollback.
+
+Each item names the command or observable signal that proves it. Write the queries and signals from the change's own code and schema, never invent an expected value, and leave out schema-drift findings the review already made. When the template must be used exactly, put this section's content, and the open review findings, inside the closest template section.
+
 **Audit before showing the draft:**
 
 - The title and the opening state the outcome, what is now different for someone using this, not the mechanism that produced it. "Evidence capture now handles CLI tools as well as web pages" states an outcome; "Adds `evidence.ts` and calls it from the capture step" restates the diff. A mechanism stays when it is the outcome itself, such as an atomicity or API guarantee.
 - When the change delivers several peer outcomes, the opening names them all at parity rather than leading with the one the work started from.
 - A reviewer who reads only the opening can say what the PR changes and why it takes this shape.
-- Cut every sentence, list, or table the diff already shows, such as a list of changed files, and every section that answers no remaining reviewer question. Keep what the template or the project requires.
+- Cut every sentence, list, or table the diff already shows, such as a list of changed files, and every section that answers no remaining reviewer question. Keep what the template or the project requires, the open review findings, and the deploy and rollback section.
 
 ## Issue References
 
@@ -119,5 +142,6 @@ stateDiagram-v2
 
 ## Rules
 
+- When review findings were passed in and no PR is created, output them in full and say they are recorded nowhere else.
 - Don't reference Daily-Dev's working files, in `.daily-dev/` or the artifact root (filenames, requirement IDs, shell references, headings), in the title or body. Gitignored files are missing for anyone reading without local copies, and a tracked artifact root holds working notes that move or get deleted, so these references would not stay meaningful.
 - Never write an unfixed vulnerability into the title, body, or a branch you push: the PR and the branch can be read by everyone with access to the repository. Describe a security fix by the behavior it changes, not by how the flaw could be exploited. When the branch would publish a vulnerability it does not fix, or the fault is in an upstream project, do not push or create the PR; tell the user, and for an upstream fault name that project's private reporting channel (its security policy or private vulnerability reporting).

@@ -34,6 +34,10 @@ Sample the prevailing workflow from recent default-branch history (`git log --fi
 
 Read the settings first: run `.daily-dev/bin/dd-config get ship.defaultAction ship.versionBump branches.pattern branches.confirmName` from the repository root, using `ship.defaultAction` (default `ask`), `ship.versionBump` (default `ask`), `branches.pattern` (default unset), and `branches.confirmName` (default `true`). Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the defaults; if it exits 1, use the defaults and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When `ship.defaultAction` is `pr`, `push`, or `commit`, take that option instead of asking the first question below, and say in one line that settings chose it; the confirmation for a protected or PR-based default branch still applies. When `ship.versionBump` is `never`, leave out the version question; when only the version question remains, ask it on its own. Step 2 uses the branch settings.
 
+Check whether the project defines its own shipping process. When the project's active instructions (`AGENTS.md` files) name a process that handles committing, pushing, and opening the PR, such as a named skill or command, a stacking tool, or documented steps, and say to use it, use it instead of the default path below. Conventions the default path already follows, such as the commit message format, the PR title style, or the PR template, are not a process, and a skill, script, or tool that merely exists in the repository is not a directive: the instructions have to say to use it. The user's stated preference for this run comes first, then the project's process, then the default path. A `ship.defaultAction` of `commit` or `push` limits the project's process to that action: run the process only when it can stop there, and otherwise take the default path and say why. Before running the process, confirm that it commits only the staged changes; a process that stages on its own or cannot keep out the files the user left unstaged is not run, so say why and take the default path. When the process pushes, the checks Step 7 requires before a push must have a valid passing result before you start it; otherwise do not start it, and report what is missing or failing. Give the process the context the default path would carry: the summary of the change, testing notes, evidence, the review result, and the list of unapplied findings described below; when it cannot take the list of unapplied findings, report the list as the Rules say, and when it cannot take another of these, name it in the final summary. After the process finishes, report what it did, drop the remaining steps from the plan with `update_plan`, and then update or check the active plan and proceed to any remaining task.
+
+When the invocation passes a list of unapplied review findings, or the conversation holds one, keep it for Step 8. Each entry has severity, file:line, title, suggested fix if any, why it was deferred, and which review raised it. Recording a finding grants no permission to act on it, so this skill never fixes one.
+
 Output a one-line summary of the detected state as text. Then, unless settings chose the option, use `request_user_input` to choose how to proceed, offering these options:
 
 - **Commit, push, and create/update the PR** — say "create a PR" when no PR exists for the current branch, "update the PR" when one does, and "create or update the PR" when the lookup failed; on the default branch, Step 2 creates a feature branch first
@@ -93,14 +97,15 @@ Then check the upstream again, since Step 2 may have created the branch:
 
 Look up the open PR for the current branch again, as in Step 1, because the branch or the remote may have changed since then:
 
-- **No PR** (exit 0 with `[]`) — run the `$dd-create-pr` skill
-- **Open PR** — run the `$dd-update-pr` skill
+- **No PR** (exit 0 with `[]`) — run the `$dd-create-pr` skill, passing it the list of unapplied findings
+- **Open PR** — run the `$dd-update-pr` skill, passing it the list of unapplied findings
 - **Lookup failed** (non-zero exit) — create nothing. Tell the user the commit is pushed and the PR state is unknown, with the error output.
 
 Then update or check the active plan and proceed to any remaining task.
 
 ## Rules
 
+- When the list of unapplied findings is not empty and no PR will carry it, because the chosen option opens or updates no PR, the project's process cannot take the list, the PR lookup failed, or the skill stops early, report the findings in full in the final summary and say that they are recorded nowhere else.
 - Run the `$dd-commit-rules` skill before every commit; do not commit without loading it first.
 - Never stage or commit files containing secrets (`.env`, credentials, API keys). Warn if detected.
 - Don't reference Daily-Dev's working files, in `.daily-dev/` or the artifact root (filenames, requirement IDs, shell references, headings), in branch names. Gitignored files are missing for anyone reading without local copies, and a tracked artifact root holds working notes that move or get deleted, so these references would not stay meaningful.

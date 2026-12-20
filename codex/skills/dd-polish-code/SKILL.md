@@ -76,6 +76,8 @@ The iteration number below refers to the `$dd-polish-code` run currently executi
 
 **Iteration M+1 or later, if Steps 5-6 of this run made changes**, the hard cap is reached. This replaces the classification gate above for iteration M+1 and every iteration after it. Output a summary of what is still changing and whether it is structural or in-place. Then use `request_user_input` to offer these options: continue for another iteration, stop here and accept the current state, or, unless `oracleEscalation` is `off`, escalate to `$dd-consult-oracle` for a different perspective on the remaining issues.
 
+When the user stops here and accepts the current state, close with the findings this loop leaves open, written as a list of unapplied findings: each with severity, file:line, title, suggested fix if any, why it was deferred (stopped at the iteration cap, or left as it is by the user), and which review raised it. It holds the remaining issues the summary named and the Escalate findings the user left as they are in any run of this loop. Findings `$dd-evaluate-findings` rejected are closed and stay off the list. Say "No unapplied findings" when the list is empty.
+
 The re-invocation is a full, fresh run of this skill. Every step (1-7) executes with its own task tracking and skill invocations. "Scoped to modified files" only affects the diff command passed to `$dd-review-code`. It does not affect which steps run or whether skills are invoked.
 
 Then update or check the active plan and proceed to any remaining task.

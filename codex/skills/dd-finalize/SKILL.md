@@ -35,7 +35,13 @@ Run the `$dd-self-improve` skill for the current session. Always run this phase 
 
 ## Phase 5: Ship It
 
-### Step 1: Analyze Split
+### Step 1: Gather Unapplied Findings
+
+Compare the justified findings from this session's reviews with the fixes actually applied. Findings the evaluation rejected are closed, not leftovers. Gather the justified findings that remain unapplied, including the list `$dd-polish-code` closed with when it stopped at its iteration cap and the Escalate findings the user left as they are. A remaining finding that blocks the outcome the user asked for is not a leftover: resolve it within the permission you already have, or stop before shipping and report the missing evidence or decision, its consequence, and your recommendation; then drop the remaining steps from the plan with `update_plan`, and then update or check the active plan and proceed to any remaining task.
+
+Write every other finding as an entry in a list of unapplied findings: severity, file:line, title, suggested fix if any, why it was deferred, and which review raised it. Recording a finding grants no permission to act on it.
+
+### Step 2: Analyze Split
 
 Examine the staged changes and evaluate whether they form a single reviewable unit or several independently reviewable units. This step decides only whether to split; the chosen ship skill owns all repository-state detection and the commit, push, branch, and PR intent.
 
@@ -47,19 +53,21 @@ Run `git diff --cached --stat` and `git diff --cached` to understand the scope. 
 
 Keep the changes together by default. A split is warranted only when the staged changes contain multiple reviewable units and a listed reason calls for separate PRs: a project rule, a review-size limit the project states, a part that must ship early, or a deploy dependency. Each unit should be independently understandable, testable, and revertable; that alone, a different risk level, or a preferred merge order is no reason to split. When deciding group boundaries, consider whether a reviewer could evaluate each group without needing context from the others.
 
-### Step 2: Present Analysis and Choose Path
+### Step 3: Present Analysis and Choose Path
 
 Output the split analysis as text.
 
+Whichever skill ships the changes, pass it the list of unapplied findings from Step 1, or say that there are none. When no PR ends up carrying the list, report the findings in full in your closing message and say that they are recorded nowhere else. When the project's active instructions name a process that handles committing, pushing, and opening the PR, `$dd-ship` uses it and `$dd-split-and-ship` does not, so recommend **Ship together** in that case unless the user asked to split, and say that a split bypasses the project's process.
+
 If changes form a single cohesive unit, note this and run the `$dd-ship` skill.
 
-If Step 1 found a split warranted, propose an ordered list of groups. For each group, specify:
+If Step 2 found a split warranted, propose an ordered list of groups. For each group, specify:
 
 - Name and one-line description
 - File list (flag files with mixed-concern hunks)
 - Branch topology: stacked on the previous group (when this group depends on it) or independent (when it can stand alone)
 
-Use `request_user_input` to let the user choose whether to keep the changes together or split them. Put the recommended option first: **Ship together** is recommended unless a listed reason from Step 1 applies, and then **Split** is.
+Use `request_user_input` to let the user choose whether to keep the changes together or split them. Put the recommended option first: **Ship together** is recommended unless a listed reason from Step 2 applies, and then **Split** is.
 
 - **Ship together** (Recommended unless a listed reason applies) — run the `$dd-ship` skill
 - **Split** (Recommended when a listed reason applies) — run the `$dd-split-and-ship` skill

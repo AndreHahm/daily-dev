@@ -22,21 +22,37 @@
 # URL of its latest own reply, or null), so a later run can tell the threads it
 # already answered from those with newer reviewer comments.
 #
-# Usage: fetch-pr-data.sh <owner> <repo> <pr_number>
+# Usage: fetch-pr-data.sh <owner> <repo> <pr_number> [<host>]
+#
+# <owner>/<repo> is the PR's base repository, taken from the PR URL. <host> is
+# the PR URL's host, such as github.com or a GitHub Enterprise host. Without it,
+# gh api asks GH_HOST or else github.com, whatever host the checkout's remote
+# names, so pass it whenever the PR is not on github.com.
 #
 # An identical copy ships with the dd-fetch-pr-comments and dd-resolve-pr-comments skills
 # (each skill installs on its own). Change both copies together.
 
 set -euo pipefail
 
-if [ "$#" -ne 3 ]; then
-  echo "Usage: $0 <owner> <repo> <pr_number>" >&2
+if [ "$#" -lt 3 ] || [ "$#" -gt 4 ]; then
+  echo "Usage: $0 <owner> <repo> <pr_number> [<host>]" >&2
   exit 2
 fi
 
 owner="$1"
 repo="$2"
 pr="$3"
+
+# Every gh call below inherits GH_HOST, so one export covers them all.
+if [ "$#" -eq 4 ]; then
+  case "$4" in
+    '' | -* | */* | *[[:space:]]*)
+      echo "Invalid host: $4" >&2
+      exit 2
+      ;;
+  esac
+  export GH_HOST="$4"
+fi
 
 meta_query=$(cat <<'GRAPHQL'
 query($owner: String!, $repo: String!, $pr: Int!) {
