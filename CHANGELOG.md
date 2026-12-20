@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.8](https://github.com/AndreHahm/daily-dev/compare/v0.2.7...v0.2.8) (2026-12-20)
+
+
+### Bug Fixes
+
+* close commit, staging, PR-thread, and review safety gaps and follow harness config homes ([#124](https://github.com/AndreHahm/daily-dev/issues/124)) ([eea4ec5](https://github.com/AndreHahm/daily-dev/commit/eea4ec579a1d9ac090e45073da8b8291a5a7dc6a))
+
 ## [0.2.7](https://github.com/AndreHahm/daily-dev/compare/v0.2.6...v0.2.7) (2026-12-20)
 
 
