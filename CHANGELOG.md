@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.14](https://github.com/AndreHahm/daily-dev/compare/v0.2.13...v0.2.14) (2026-12-20)
+
+
+### Bug Fixes
+
+* **dd-retro:** list resumed sessions, keep the newest duplicate, and survive removed files ([#136](https://github.com/AndreHahm/daily-dev/issues/136)) ([92e2dba](https://github.com/AndreHahm/daily-dev/commit/92e2dbad846ae63f4db8575d8c3d839b5f2ac212))
+
 ## [0.2.13](https://github.com/AndreHahm/daily-dev/compare/v0.2.12...v0.2.13) (2026-12-20)
 
 
