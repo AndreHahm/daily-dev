@@ -54,7 +54,9 @@ testpaths = ["tests"]
 [tool.coverage.run]
 branch = true
 source = ["daily_dev"]
-patch = ["subprocess"]
+# Coverage is not started in subprocesses: doing so doubled the suite's time for the few lines only
+# `python -m daily_dev` reaches, so `__main__.py` is left out (its tests still run).
+omit = ["*/daily_dev/__main__.py"]
 
 [tool.coverage.report]
 fail_under = 85
