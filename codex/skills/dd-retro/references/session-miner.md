@@ -10,6 +10,8 @@ Read each file with its own call. A read counts only when the whole file came ba
 
 Leave out a session that is a skill evaluation or a synthetic run, such as one whose first user turn points the agent at a skill file to test, and a session that only read other sessions' transcripts, such as an earlier retro's. In a session that ran a retro partway through, leave out everything from the turn that started it. That work shows no friction a user hit. List each session you left out with the reason.
 
+Report technical content only: leave out credentials, tokens, and other secrets, remarks about people, and the agent's thinking or reasoning, even paraphrased.
+
 Report two kinds of evidence.
 
 **Effort.** For each session, note what the agent had to work out before it could do the task, and what that cost: finding a file or fact, understanding how something works, setting something up, finding out how to verify a change. Name the specific thing the agent was after, such as "where invoices are rendered". Report these even when each is small: small costs matter when the same thing is sought session after session, and only the person combining batches can see that. Leave out effort that plainly belongs to one task, such as reading the files that task changes.

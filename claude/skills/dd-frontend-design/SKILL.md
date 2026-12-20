@@ -128,6 +128,18 @@ On dashboards, admin tools, and operational workspaces, default to utility copy 
 - If a sentence could appear in a homepage hero or ad, rewrite it until it sounds like product UI.
 - If a section does not help someone operate, monitor, or decide, remove it.
 
+## Report Pages
+
+A report written as an HTML page (an audit, a codebase map, an analysis) is read rather than marketed, so the landing-page defaults above do not apply to it. Hold these instead:
+
+- Keep running prose within roughly 65-80 characters per line at any window width. At phone width, a wide table, diagram, or code block scrolls inside its own container instead of widening the page.
+- Check each text color against the fill it sits on, not only the page background: muted text tuned for the page washes out on a tinted card.
+- Tell chips, pills, and cards apart by a full tint plus a colored label, never by a colored stripe on one edge.
+- Start repeating cards with secondary content collapsed (`<details>` without `open`), and give a section with 6 or more cards its own sub-navigation.
+- Route no diagram arrow or connector across a text label, and state every relationship a diagram shows in the prose as well; the prose governs when the two disagree.
+- Link only to a destination that exists. Never invent a URL: a guessed link is worse than plain `<code>` text.
+- Leave no template placeholders.
+
 ## Imagery
 
 Imagery must do narrative work.

@@ -124,6 +124,10 @@ python scripts/migrate.py --verify --backup
 Do not modify the command or add additional flags.
 ````
 
+Pin a known-good command when a capable model reading live `--help` would still get it wrong, as with interacting flags or a brittle order. A pinned command is the default and its fallback is an ordered failure path, not a peer option: run the pinned command first, and only on a named mismatch (a non-zero exit or the wrong output shape) inspect it, read live `--help`, or take the named fallback. "Use this command, or compose one from `--help`" lets a literal model skip the pin. Two recipes that share one command skeleton are one recipe with a parameter.
+
+Do not conclude that a capability is missing from one absent binary, environment variable, or MCP server; check the harness's own interfaces first, then degrade explicitly and say so. A fallback keeps the semantic floor: a shell loop is no substitute when each pass needs agent judgment. Let host rules decide how to wait, and ban a host tool only where it would replace the skill's work, not where it only wakes the agent.
+
 ### Test with All Models You Plan to Use
 
 Skills act as additions to models, so effectiveness depends on the underlying model. Test your Skill with each model you plan to use — terser models may need more explicit guidance, and stronger models may not need explanations that smaller ones do.
@@ -207,6 +211,8 @@ description: Extract text and tables from PDF files, fill forms, merge documents
 Avoid vague descriptions like `Helps with documents`, `Processes data`, or `Does stuff with files`.
 
 Describe only behavior the body permits. The description stays loaded and is the most prominent text about the skill, so a description that advertises a reflex the body forbids ("reacts to routine changes" over a body that says to leave routine changes alone) primes the agent toward that reflex.
+
+Open with what the skill does, not with identity boilerplate ("A powerful assistant for…") or a category ("A review skill") that hides its distinctive mechanism, and describe every mode of a multi-mode skill.
 
 ### Progressive Disclosure Patterns
 
@@ -477,6 +483,8 @@ If a step has a clear condition for when to execute and when to skip, state both
 
 Keep a scope word ("for each", "exactly N", "only files under") in the sentence with the action it governs. A scope stated in an earlier sentence, a heading, or an intro drops out when the agent acts on the action sentence, so the action runs unscoped.
 
+Accept a mode both as its shorthand token and in plain language ("make this a webpage" selects the HTML mode). When a request names a format or flag as its subject matter ("add an HTML export feature"), that is the work, not a mode switch.
+
 ### Let the Condition Decide
 
 When a rule exists to protect a property, state that property as the condition, not a placement or a keyword. Three shapes stand in for a condition and fail on the cases the condition would decide differently:
@@ -491,6 +499,10 @@ When restating a list of cases as a condition, keep the condition as the decider
 ### Remove Prose That Asks for More Before Asking for Less
 
 When a skill's output is consistently larger or more defensive than the request needs, look first for existing prose the model reads as a demand for more work: a category list it treats as a checklist, a "what is missing" question it answers by adding, an instruction to pair every risk with a mitigation. Delete or rewrite that prose before adding a "keep it minimal" line, which only leaves both pulls in place. Then check the skills that consume the output for steps that add the removed work back.
+
+### Ask for Observable Behavior, Not Effort
+
+Replace an effort slogan with the behavior it stands for: "be thorough" becomes "check every changed execution path and report any you could not verify". Control length by naming what a short report must keep, not with "be concise" or a word cap. Give a skill one done bar, with local done checks only at seams that are fragile. An ask-first gate earns its place only by marking a different external, destructive, scope, or user-only boundary. Ask for decisions, evidence, and next actions, never for hidden reasoning.
 
 ### Prefer Qualitative Descriptions for Judgment Calls
 
@@ -508,7 +520,7 @@ When a skill or reference file tells a reviewer what to look for, give each chec
 - ✗ **Avoid**: "Flag repeated switches."
 - ✓ **Good**: "**Repeated Switches**: the change adds another branch over a discriminator (an enum, a type tag, a status string) that code elsewhere already branches on, so the next variant needs an edit in every copy."
 
-Name frameworks, never people: an instruction to review as a well-known engineer does not improve findings. Leave out checks that need reasoning across many files to detect, such as Refused Bequest and Shotgun Surgery, because models detect them poorly and they mostly produce wrong findings. Keep study names and scores out of the skill; the check carries only its name and condition.
+When a review lens adopts a named framework, walk every principle it lists and classify each one the change does not address as justified or an omission. Name frameworks, never people: an instruction to review as a well-known engineer does not improve findings. Leave out checks that need reasoning across many files to detect, such as Refused Bequest and Shotgun Surgery, because models detect them poorly and they mostly produce wrong findings. Keep study names and scores out of the skill; the check carries only its name and condition.
 
 ### Avoid Time-Sensitive Information
 
@@ -533,6 +545,8 @@ After cutting or moving skill text, reread every block the change touched, and t
 - a description that no longer matches the body.
 
 Keep machine-read strings (a line a script greps for, an output field another step parses), security guards, and gotchas whose wrong behavior looks like success, even when they read as redundant: nothing visible fails when they go. For each mandate removed, name what now decides that case, such as a rule elsewhere, a script, or the agent's judgment. A mandate removed with nothing named in its place leaves the case undecided.
+
+A script that applies many exact replacements asserts that each anchor matches exactly once in its file, and writes nothing to a file whose anchor matches zero times (an earlier pass already changed it) or more than once (the edit would land in the wrong place). When one rewrite spans files whose strings refer to each other, one author first writes the mapping (old string, new string, reason, files), and parallel agents apply it verbatim and report any occurrence it does not cover instead of improvising; gathering the inventory can run in parallel, deciding the rewrite cannot. Byte-identical copies of a file go to one agent, which updates every copy; find them by hashing files and grouping by basename, where one basename with several hashes is drift that already happened.
 
 ### Provide a Default Rather Than Too Many Options
 
@@ -645,6 +659,8 @@ If verification fails, return to Step 2.
 
 Clear steps prevent the agent from skipping critical validation. The checklist helps both the agent and you track progress through multi-step workflows.
 
+In a long-running workflow, issue every independent tool call in one batch. Describing what a step would do is not doing it, and the turn does not end while in-scope work is undone or only described.
+
 ### Implement Feedback Loops
 
 **Common pattern**: Run validator → fix errors → repeat. The validator can be a script, a reference document, or a checklist — what matters is the loop.
@@ -709,6 +725,8 @@ Do not remove stops wholesale. Keep a stop when the user is the one deciding, wh
 Every route a skill can take, failure and nothing-to-do paths included, ends in a result, a next action, a question only the user can answer, or a stated blocker. A route that can run without a user, such as a run inside another skill's workflow or a headless run, ends without a blocking question and reports success only on positive evidence, such as a command's exit status or a file it produced; the absence of an error is not success.
 
 A gate that accepts an artifact, a file, or a recorded phrase as proof that a required step ran needs that proof to come from outside the run it gates. A run that can write its own receipt can approve itself, so anything this run wrote or edited does not open the gate.
+
+A pattern match may add a refusal, because other checks still stand behind what it misses. A rule that lifts a refusal, letting something through without a person, needs a fact the script fetches or computes itself from git, the forge, or the filesystem, never a pattern read from the change's own text. When a second review round finds another way past the same allowing rule, drop that class of exception instead of extending the pattern.
 
 ### Treat Git Steps as State Transitions
 
@@ -808,6 +826,7 @@ When two or more skills produce findings that feed a shared downstream pipeline 
 - **Match field names** — if one producer emits `**File:** <path> (lines <start>-<end>)`, the other's default should use the same label and slot, even if the line-range slot is optional for some inputs.
 - **Include source attribution** — when findings from multiple producers merge, each should carry a `**Reviewer:**` (or equivalent) line so the consumer can distinguish them.
 - **Share the priority scale** — use the same labels and semantics (e.g., P0–P3) across producers so the downstream can rank findings uniformly.
+- **Put exact values first** — a long persona rubric pushes the schema down in attention, so long prompts drift to `high/medium/low` instead of `P0`–`P3`, or to a string where an array belongs. Open the output contract with a short hard-constraints block that names the exact allowed values, forbids the usual deviations, and maps informal words ("critical", "important", "low-signal") onto the scale.
 - **Let callers override the default** — alignment applies to the producer's *default* format. Specific callers can still pass a tailored output format when they need extra fields.
 
 ## Cross-Skill Composition
@@ -868,6 +887,8 @@ When a skill spawns sub-agents, use `spawn_agent` to launch each branch and `wai
 
 `spawn_agent` issues each sub-agent in its own call; the calls in a batch run concurrently up to `agents.max_threads` (default 6). Sub-agents cannot themselves call `spawn_agent` under the default `agents.max_depth` of 1, so a sub-agent must complete its work without further fan-out.
 
+Under multi-agents v1, a finished sub-agent keeps its `agents.max_threads` slot until `close_agent` shuts it down, so close each one once its report is collected; a refill without closing fails with `collab spawn failed: agent thread limit reached`. Multi-agents v2 has no `close_agent`, and its `wait_agent` returns only a summary of which agents have updates; a report counts as collected once the agent's final answer has arrived as a message, never from that summary (openai/codex `multi_agents_spec.rs` and `spec_plan.rs` at rust-v0.173.0, checked 2026-12-20). `wait_agent` returns when any one target reaches a final status and returns an empty status on timeout, and the final message may come only in the completed status or a separate notification. Judge a dispatch by what it returned: a final status with its report, or a terminal error, means collected; an empty status means still running, so wait again up to an overall deadline and treat a branch still missing then as failed (codex-cli 0.173.0 source, checked 2026-12-20).
+
 - ✗ **Avoid**: "Launch all four agents concurrently."
 - ✗ **Avoid**: "Spawn a sub-agent to review the output."
 - ✓ **Good**: "Issue four `spawn_agent` calls (one per role described below), then join with `wait_agent`."
@@ -876,9 +897,19 @@ When a skill spawns sub-agents, use `spawn_agent` to launch each branch and `wai
 
 Spawn a sub-agent only when the work reads far more than it returns, when independent judgment is the product (review, verification), when substantial units can run in parallel without shared state, or when a different model is needed. Keep work in the main conversation when its input lives only there, such as decisions made earlier in the session.
 
-Synthesize only from the full set of results. A launch receipt or a partial set is not the set, and synthesizing from it silently drops the missing coverage. When a sub-agent fails, retry the same route once with the same model and scope; if it fails again, continue and state in the report which coverage is missing. Do not substitute another provider or widen the scope to get some result.
+Synthesize only from the full set of results. A launch receipt or a partial set is not the set, and synthesizing from it silently drops the missing coverage. Handle a failure by its class, and always state which coverage was lost:
+
+- **Route failure** (the job ran and returned nothing usable): drop that leg as designed, or retry it once with the same model and scope where the skill allows a retry.
+- **Infrastructure failure** (a script crashed or exited before any job started, or the skill path did not resolve): rerun once by hand with the same route, model, read scope, and independence rules. Never rebuild the dispatch in a way that bypasses what the script enforced, such as an allowlist, file exclusions, or a withheld position.
+- **Capacity refusal** (the host is at its thread or concurrency limit, such as `agents.max_threads`): A failed `spawn_agent` call reads `collab spawn failed: agent thread limit reached` (codex-cli 0.173.0 source, checked 2026-12-20). Keep that branch queued and spawn it as running sub-agents finish (and, in v1, are closed), without counting it as a failure, shrinking the roster, or asking the user. If capacity does not recover, stop as incomplete and name which branches ran, failed, or never ran.
+
+A retry on the same provider is not new egress. Do not substitute another provider or widen the scope to get some result.
 
 Pass a sub-agent the file paths and a one-line summary of each, and let it read what it needs. Paste contents only when they are short, fixed, and fully used on every run. Phrase discovery as "find all matching files, then filter to the ones in scope", not as a walk per item, which costs a tool call per item.
+
+Tell a sub-agent to read each file with its own call, never several files in one shell command or script, and that a read counts only when the whole file came back. One Codex tool output keeps a fixed token count and drops the middle, opening with `Warning: truncated output (original token count: N)` (codex-cli 0.173.0, checked 2026-12-14). When a read comes back in that shape, read the missing lines in smaller ranges before acting on that file.
+
+A query sent to an outside service (web search, documentation search, any external lookup) uses public, subject-level terms only. Never put repository-derived source fragments, private identifiers, internal hostnames, customer names, file paths, credentials, or secrets in it, because the query leaves the machine and the provider logs it. When external research is unavailable, continue from the local evidence, say the check did not run, and never invent a source. Put this rule in every research brief.
 
 When a sub-agent's output is long or a script will read it, have the sub-agent write the output to a file at a stated path and reply with that path only. The next step then reads or parses the file itself, not a copy retyped from the reply.
 
@@ -910,6 +941,10 @@ Mentioning `$skill-name` injects the skill's SKILL.md as a contextual fragment f
 - ✗ **Avoid**: Mentioning `$skill-A` and `$skill-B` in the same step expecting both to do work concurrently.
 - ✓ **Good**: Issuing two `spawn_agent` calls, each instructing its sub-agent to read and follow its respective skill.
 
+### Dispatching Shell Commands
+
+A shell call blocks at most 30 s on `exec_command` (`yield_time_ms` 250-30000) and 5 min per `write_stdin` poll (`background_terminal_max_timeout`); a command still running then continues as a session to poll, and every session ends with the Codex session. In the Linux sandbox each command runs in its own PID namespace, so anything it leaves behind (`nohup … &`, a `set -m` group, `setsid`) is killed when it exits. Keep a long job in the foreground of its call, and poll its session until it exits or an overall deadline passes (codex-cli 0.173.0, executed `codex sandbox` check and source at rust-v0.173.0, checked 2026-12-20; macOS not checked).
+
 ### Using request_user_input
 
 When a skill needs structured user input, reference the tool by name (`request_user_input`) instead of vague phrasing like "ask the user" or "wait for user confirmation." Naming the tool directly avoids ambiguity about how the question should be surfaced.
@@ -928,6 +963,8 @@ When a skill presents structured content (tables, plans, reports) before asking 
 #### Filter Confirmations by What Would Change the Outcome
 
 Before a write that needs approval, lead the summary with the problem as the agent understood it: who has it and what is true once it is solved. Include only decisions and assumptions that would change the artifact if they were wrong, name their effects rather than their mechanisms ("a rerun cannot charge twice", not "idempotency keys"), and leave out the user's own answers played back. Length caps do not shorten such summaries; a stricter rule for what to include does. Worked examples in the skill must follow the same rule, because agents copy examples.
+
+When the fact that decides a choice is visible only to the agent, such as its remaining context or which tools it has, the skill decides and states which mode ran and why, instead of asking.
 
 #### Prefer request_user_input Gates over Anti-Skip Prose Rules
 
@@ -1018,12 +1055,18 @@ An evaluation is worth only the failures it could have caught.
 - **Use real input.** Scenarios written so the skill can pass them tend to be easy. Run at least one real input, in the state the skill will meet it (for a review skill, material not yet reviewed), and read a perfect score as a sign that the scenarios are easy rather than as proof that the skill works. For a review skill, build ground truth by reverting real bug fixes, and score a finding that names the reverted defect (detected) apart from one that only asserts a problem near it (asserted).
 - **Test a called skill the way it is called.** For a skill that other skills invoke, give it exactly what a calling skill passes (its inputs, its scope, and the values the caller resolves first), not a user-style request, which invites extra work. Grade what it changed outside its scope as well as the intended result, and put existing material in the files it touches, so that "leave existing content alone" can fail.
 - **Test the layer and the phase that changed.** A harness that freezes a layer, by pinning, stubbing, or preloading it, cannot measure a change to that layer. A probe that hands the agent its own artifact, such as the plan it would have written, measures judging that artifact, not producing it. A defect seen after compaction needs a fixture holding only what survives compaction, not the full session.
-- **Compare old and new over several runs.** A skill that makes judgment calls gives different results on the same input from run to run. Run the old and the new text, each loaded from its file in a fresh session, on the same scenario with no hint of the expected answer, several times each. Grade something the behavior produces, such as the files it would change or the command it would run, not a pick from a menu that names the behavior under test. If both versions succeed, the change caused no regression but has not been shown to help: build a case the old text fails, or say so.
-- **Do not let the strongest model decide alone.** A line that seems to do nothing on the strongest model may be what a weaker or more literal model relies on, so a clean run there does not prove the line can go, and a rewording still needs a run on each model the skill ships to. When a change fixes one failure, such as too little output, also test the opposite failure, such as too much.
-- **Measure the noise before claiming a gain.** Run two identical copies of the old text the same way first; the spread between them is the floor, and a difference smaller than it is not a result. Identical copies that differ widely point at the harness or the scoring, so fix that before going on. Write down the bar the new text must clear before running it. Alternate the two versions run by run, and swap which one goes first from pair to pair, instead of running all of one and then all of the other. Read which version a run used from what the harness recorded, not from launch order, and score following the workflow separately from finishing the task. A variant picked as the best of several regresses toward the mean, so confirm it on fresh trials. Runs made alongside other work make timing unusable; compare durations only between runs made under the same load.
+- **Compare old and new over several runs.** A skill that makes judgment calls gives different results on the same input from run to run. Run the old and the new text, each loaded from its file in a fresh session, on the same scenario with no hint of the expected answer, as many times as the sample-size rule under "Measure the noise" asks. Grade something the behavior produces, such as the files it would change or the command it would run, not a pick from a menu that names the behavior under test. If both versions succeed, the change caused no regression but has not been shown to help: build a case the old text fails, or say so.
+- **Confirm which copy ran.** Record the loaded skill's resolved path and content hash. An installed user-level copy of the same name either shadows the edited source copy or makes a `$name` mention ambiguous, and editing the source does not change it unless the two are linked. Grep each transcript for reads outside the eval directory, especially of the installed copy. Before an A/A run, hash both arms and assert they match, and prove in one run that the build selector is honored, read from a durable field written after the run.
+- **Seal per-user state.** A skill that reads session stores or harness settings reads the evaluator's real copy unless every location it consults is redirected. Give each run an empty `HOME` and its own `CODEX_HOME`, set on the `codex` process itself, and prove the seal with a one-call smoke run that prints each redirected variable and lists every store the skill can reach.
+- **Keep the answer key out of the fixture.** Grep the stripped fixture for the vocabulary you grade on, since inline markers such as "(Seeded …)" leak the key, and keep answer keys in sibling files.
+- **Keep controls.** Include restraint negatives (a plain case without the trigger must not produce the new behavior) and a negative-control fixture that must not move under either version. Test activation apart from execution: prompts that should fire the skill, adjacent prompts that should fire a sibling, and an explicit invocation. For a new input to a conditional step, restate the step's gate as the condition it serves, and test with a fixture that has the new input and lacks the old trigger.
+- **Do not let the strongest model decide alone.** A line that seems to do nothing on the strongest model may be what a weaker or more literal model relies on, so a clean run there does not prove the line can go, and a rewording still needs a run on each model the skill ships to. When a change fixes one failure, such as too little output, also test the opposite failure, such as too much. After narrowing a step's edit scope, rerun every existing case on a strong and a weaker model, and when a rule moves to another owner, check that it arrived, not only that it left.
+- **Compare models on the real call.** Change only the model and tier on the real worker call. Report median tokens and latency, not the mean, compare `median_tokens × per-token price` using the price ratio recorded on the day, keep subscription and API cost apart, and meet the sample-size rule under "Measure the noise" before claiming non-inferiority.
+- **Measure the noise before claiming a gain.** Run two identical copies of the old text the same way first; the spread between them is the floor, and a difference smaller than it is not a result. Identical copies that differ widely point at the harness or the scoring, so fix that before going on. Write down the bar the new text must clear before running it. Plan about 12 runs per arm for rates, since below about 10 the noise estimate is itself noise, and 3 runs per cell as the floor for discrete outcome classes, with more on a cell whose runs disagree; report the spread ("4 trials, 3 distinct classes"). For rates at small n, report Wilson score intervals and the risk difference with its interval (an interval spanning zero is the finding), and use Fisher's exact test. Alternate the two versions run by run, and swap which one goes first from pair to pair, instead of running all of one and then all of the other. Read which version a run used from what the harness recorded, not from launch order, and score following the workflow separately from finishing the task. A variant picked as the best of several regresses toward the mean, so confirm it on fresh trials. Runs made alongside other work make timing unusable; compare durations only between runs made under the same load.
 - **Make the fixture agree with itself.** A skill that reads a repository or a session history treats every surface as evidence, including commit messages, commit order, whether the code does what its docs say, and whether a recorded file read matches the tree. Reach the starting state directly, not through history that tells a story, unless the history is under test. When a run fails, check the fixture first: report a fixture flaw as its own finding, fix the fixture, and rerun.
-- **Grade what ran, not what the model says ran.** Grade tool calls, sub-agent dispatches, and commands from the harness's own session log, not from the final message or a trailer the model writes. A fake executable placed first on `PATH` can be bypassed when the harness runs commands through a login shell whose startup resets `PATH`, so confirm from the log that the fake was called. A model's description of its own tools, or of which model served a run, is not evidence; only an executed call or a field in the response is.
-- **Report what the runs did not cover.** Put broken runs and harness faults in their own bucket, counted neither as passes nor as failures of the skill. List the phases no probe reached, because a pass says nothing about them.
+- **Grade what ran, not what the model says ran.** Grade tool calls, sub-agent dispatches, and commands from the harness's own session log, not from the final message or a trailer the model writes. A fake executable placed first on `PATH` can be bypassed when the harness runs commands through a login shell whose startup resets `PATH`, so confirm from the log that the fake was called. A model's description of its own tools, or of which model served a run, is not evidence; only an executed call or a field in the response is. A sub-agent's rollout records its parent in `session_meta.payload.source.subagent.thread_spawn.parent_thread_id`; other children, such as guardian reviews, carry no parent id, so the root is the rollout whose `source` is not a `subagent`. Under multi-agents v2 the `spawn_agent` `message` is encrypted and `fork_turns` defaults to `"all"`, so grade brief contents from a v1 run, which records `message` in plain text (codex-cli 0.173.0 source and local rollout tool schemas, checked 2026-12-20). Deduping spawns by `call_id` is unverified, since no local rollout held a real spawn. Blind the arms by replacing run-directory prefixes, and match findings by their `file` field.
+- **Test side effects in layers.** Grade a side-effecting skill first with its actions suppressed, then against fake boundaries or a mutation log, then on an ephemeral system, and on a live canary only when the remaining risk justifies it. Bound every watch a headless run arms, so that it cannot hold the run open.
+- **Report what the runs did not cover.** Classify broken runs first (empty transcript, error exit, implausibly low token count; tokens per minute separates a stalled run from a working one better than duration does), keep them and harness faults in their own bucket, counted neither as passes nor as failures of the skill, and report their count with every rate. List the phases no probe reached, because a pass says nothing about them. After each change, find the phase where the run failed: a failure that moved to a later phase is progress, one at the same site means the change missed.
 - **Read the edited text back.** Have fresh agents restate in their own words what the edited text tells them to do, and compare that with the intent. A restatement that misses or changes the rule is a defect before any scenario fails.
 - **Prove a check can fail.** Before relying on a parity test or a lint, break what it guards, for example by renaming one side, and confirm it fails.
 
@@ -1111,6 +1154,10 @@ When a script flags matches it cannot confirm, because legitimate content can sh
 In bundled scripts, `set -e` holds, but bash turns it off inside command substitution (`x=$(...)`), so a failing command in a loop there continues silently and the script still exits 0. Re-enable it inside the substitution (`x=$(set -e; ...)`, which reaches the assignment when `pipefail` is set) or check the status explicitly. `shopt -s inherit_errexit` is not an option for scripts that must run on macOS, whose bash 3.2 lacks it.
 
 A pipeline exits with the status of its last command, so `cmd | tail` exits 0 when `cmd` fails and hides the failure. Set `set -o pipefail`, check `${PIPESTATUS[0]}`, or run the command unpiped and let the tool capture its output.
+
+### Keep Secrets Out of Arguments and Output
+
+A bearer token never appears in a command's arguments, because `ps` and `/proc` show them to other processes. Write it once to a file only this user can read (mode 0600) and pass it from there (for example `curl -H @"$HEADERS"`), or pass it on stdin. Check that an environment variable is set without printing it: `sh -c 'test -n "$KEY" && echo present || echo missing'`. A shell that does not run as a login shell (Codex runs `$SHELL -lc` unless `allow_login_shell=false`) does not load the user's login profile, so then also check the login shell (`"${SHELL:-/bin/sh}" -ilc 'test -n "$KEY" && echo present || echo missing'`), and when only it has the key, start the process through that login shell. Never go looking for the key in the user's files or app config, and never ask for it in chat.
 
 ### Choose Python for Scripts That Handle Tool Failures
 

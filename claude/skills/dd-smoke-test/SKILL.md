@@ -26,6 +26,7 @@ Resolve scope using the first match:
 Always check for project-specific testing skills or MCP tools first. Use the fallbacks below when nothing project-specific is available:
 
 - **Web app** → `/agent-browser` skill if available, otherwise `claude-in-chrome` MCP
+  When neither is available, skip to Step 5 and report BLOCKED, naming the driver to set up. Never install or improvise Playwright, Puppeteer, or another driver mid-test, because that adds dependencies and network installs to the user's project. For a change to what the user sees, still review the layout code for overflow and responsive breakage, and say that the browser did not check it.
 - **UI/native app** → `computer-use` MCP
 - **CLI tool** → direct terminal execution
 - **Library with no entry point** → report that smoke testing is not applicable and stop
@@ -33,6 +34,8 @@ Always check for project-specific testing skills or MCP tools first. Use the fal
 ## Step 3: Plan Smoke Tests
 
 Read the project's commands from settings first: run `.daily-dev/bin/dd-config get commands.devServer commands.devServerPort` from the repository root, using `commands.devServer` (default unset) and `commands.devServerPort` (default unset). A set `commands.devServer` is the command that starts the dev server, run as written, and a set `commands.devServerPort` is its port; the plan below and Step 4 use them, and work out any that is unset from the project. Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the defaults; if it exits 1, use the defaults and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
+
+To work out an unset command: Rails `bin/dev` (or `bundle exec bin/dev`) comes before a Procfile; a `Procfile.dev` wins over a `Procfile` and runs with `overmind start -f <file>`, else `foreman start -f <file>`, else ask; when it has several web processes, ask which one serves the app. Otherwise the first lockfile found names the package manager: `pnpm-lock.yaml` gives `pnpm dev`, `yarn.lock` `yarn dev`, `bun.lock` or `bun.lockb` `bun run dev`, and `package-lock.json` or none `npm run dev`. In a monorepo whose root has no framework signature, look for the app in subdirectories to depth 3, skipping `node_modules`, `.git`, `vendor`, `dist`, `build`, `coverage`, `.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `tmp`, and `fixtures`, ask when several match, and run the command in the app's directory, because a root `npm run dev` in a pnpm or Turborepo monorepo starts several packages at once. Ask with `AskUserQuestion`; when there is no user to ask, report blocked.
 
 Before drafting tests, check whether there is something to exercise:
 
@@ -72,7 +75,7 @@ Each test's status comes from evidence: PASS, FAIL, or SKIP (needs human verify,
 
 ### Web App Path
 
-Start the dev server unless one is already running that serves this working tree's current code: it runs from this checkout's directory and reloads on change, or it started after the change. Use the dev-server settings from Step 3. For an unset port, run `python3 <skill-dir>/scripts/resolve-port.py <app-dir>`, where `<app-dir>` is the directory the dev server runs from. It prints `{"port": <n>, "source": "<where it found it>"}` from the first of these that names one: a numeric port literal in a framework config file, where a `server` or `devServer` block wins and an `hmr`, `preview`, or `proxy` block never counts (a value built from a variable is skipped, apart from the literal fallback in `process.env.PORT || 3000`); the web line of a Procfile, the app service of a compose file, or the dev script in `package.json`; `PORT=` in `.env.local`, `.env.development`, or `.env`; the detected framework's default. When it exits 1, read the port from the dev server's startup output. Never grep instruction files such as `CLAUDE.md` or a README for a port: they mention ports in examples and troubleshooting that are not the dev server's. When another process holds the port, or the server would move to another port on its own, leave that process running and report blocked in Step 5, naming the process, or the port when its owner is not visible. Wait for the server to be ready. If `/agent-browser` is available, run the `/agent-browser` skill. Otherwise, use `claude-in-chrome` MCP to interact with the app.
+Start the dev server unless one is already running that serves this working tree's current code: it runs from this checkout's directory and reloads on change, or it started after the change. Use the dev-server settings from Step 3. For an unset port, run `python3 <skill-dir>/scripts/resolve-port.py <app-dir>`, where `<app-dir>` is the directory the dev server runs from. It prints `{"port": <n>, "source": "<where it found it>"}` from the first of these that names one: a numeric port literal in a framework config file, where a `server` or `devServer` block wins and an `hmr`, `preview`, or `proxy` block never counts (a value built from a variable is skipped, apart from the literal fallback in `process.env.PORT || 3000`); the web line of a Procfile, the app service of a compose file, or the dev script in `package.json`; `PORT=` in `.env.local`, `.env.development`, or `.env`; the detected framework's default. When it exits 1, read the port from the dev server's startup output. Never grep instruction files such as `CLAUDE.md` or a README for a port: they mention ports in examples and troubleshooting that are not the dev server's. When another process holds the port, or the server would move to another port on its own, leave that process running and report blocked in Step 5, naming the process, or the port when its owner is not visible. Wait for the server to be ready, and take the URL from its output, because an HTTPS dev server changes the scheme; a server that moved off the expected port because it was taken is the blocked case above. If `/agent-browser` is available, run the `/agent-browser` skill. Otherwise, use `claude-in-chrome` MCP to interact with the app.
 
 Core verification loop per test:
 
@@ -82,6 +85,8 @@ Core verification loop per test:
 4. Re-snapshot and verify the expected outcome
 5. Read the browser console's errors and uncaught exceptions since the navigation. An uncaught exception that the app's own code throws during the tested flow is evidence that the flow broke even when the page looks right, so the test is FAIL. Report the others without failing: an exception from a third-party script or a browser extension (its stack names a file the app does not serve), one that was already there before the flow began, and other console errors. When the browser tool cannot read the console, say so in the report.
 6. Record PASS, FAIL, or SKIP
+
+When the change in scope alters what the user sees, run its tests at a desktop width and a mobile width, such as 1280 and 375 CSS pixels. With `/agent-browser`, set the width with `agent-browser set viewport <width> <height>`. With `claude-in-chrome`, `resize_window` sizes the window, not the page, so read `window.innerWidth` with `javascript_tool` to confirm the width the page got (agent-browser 0.45.1 docs and the Claude Code 2.1.325 tool schema, checked 2026-12-20). When the driver cannot reach a width, review the layout code for overflow and responsive breakage at that width instead, and say that the browser did not check it. When the UI was built from a design file, also compare the page with the design at each design frame's width: layout and alignment, spacing, typography, color, borders and shadows, icon size and position, sizing constraints, and the interactive states the design shows. For each difference, report the element, the implemented value against the design's, a severity (`critical` for broken layout or unreadable text, `moderate` for clearly visible, `minor` for a few pixels or a near shade), and the fix in the project's existing tokens; report a difference that might be a deliberate token approximation as a question. A comparison made from one side only is not a result.
 
 Close the browser session and stop the dev server if this skill started it.
 
@@ -139,11 +144,13 @@ Smoke Test Results:
 
 Overall: PASS | PARTIAL | UNVERIFIED | FAIL — X/Y passed, Z skipped
 Console errors: [web runs only: each error with its test and page, "none", or "console not readable"]
+Widths: [web runs with a visible change: each width, checked in the browser or reviewed in code only]
+Design differences: [when built from a design: element, implemented vs design value, severity, fix]
 ```
 
 Overall is PASS when every test passed, FAIL when any failed, PARTIAL when none failed and some passed but some were skipped, and UNVERIFIED when none failed and none passed: a run that verified nothing is not a partial pass. Mark flaky tests in the results.
 
-When the run was blocked (Step 3's gate, or a port held by another process), report that instead:
+When the run was blocked (no browser driver, Step 3's gate, or a port held by another process), report that instead:
 
 ```
 Smoke Test Results: BLOCKED — [what is missing, or the port and the process holding it]

@@ -6,6 +6,10 @@ Judge mode is for a target whose quality needs judgment: output quality, relevan
 2. **The judge**: a model scores a sample of outputs against the rubric, one score and one piece of feedback per item. The mean score is the metric the loop improves.
 3. **Diagnostics**: counts, lengths, timings, and distributions, logged to explain why a score moved and never used to keep or reject.
 
+## Independence
+
+A judge pass runs in a separate agent from the one that wrote the hypothesis and ran the experiment, and sees no other judge's results, because that independence is what makes its scores usable for a keep or an undo. When the dispatch exposes a sampling setting, use its most deterministic value, so an item scores the same on a repeat call. When no separate agent can be dispatched, never score inline, since an agent grading its own experiment is not a measurement: record the measurement as `error` (judges cannot be dispatched), skip judging as for a failed degenerate check, still write the log line, never let it become the best or enter the keep comparison (it is unmeasured, not poorly scored), stop the experiments, and report the blocker. A baseline with an `error` goes to Step 3 with only adjusting or stopping offered.
+
 ## The spec
 
 Judge mode adds a `judge` section to `spec.yaml` and changes what the measurement command prints:
@@ -43,14 +47,16 @@ The command prints one JSON object: `items` (each with an `id` and the `output` 
 
 The cases are what the run keeps; the candidate text or code is replaced by every experiment.
 
-- Build the cases from failures the user has seen, not from what is convenient to score. Group the failures by kind and cover each kind several times, so a kind can appear both in the selection cases and in the holdout. Ten to twenty cases are enough to start.
+- Build the cases from failures the user has seen, not from what is convenient to score. Group the failures by kind and cover each kind several times, so a kind can appear both in the selection cases and in the holdout. Ten to twenty cases are enough to start; a judge becomes trustworthy at about fifty to a hundred labeled items.
 - The holdout is a separate case file that shares no case with the selection file. The loop confirms a keep against it but never chooses a hypothesis from it: compute its result from the judge's scores alone and never open its feedback or outputs, so nothing from it reaches a hypothesis. An experiment recorded `holdout-failed` counts as inconclusive for the stop rules that count experiments without a gain.
 - Every behavior that must survive the run needs a case that fails without it. The loop keeps what moves the score and drops what does not, so a behavior with no failing case may be weakened or removed.
 - The cases are fixed for the run and listed in `scope.immutable`. Changing them is a new run with a new baseline.
 
 ## Instruction text as the target
 
-When the mutable scope is instructions a model runs under (a skill, an agent-instructions file, a system prompt, a tool description), collect the recorded failures before writing any case: for each, the input, what was wanted, what went wrong, and the output, from issues, logs, transcripts, or the user. Build the cases from them. With none recorded, ask the user for them before Step 2 instead of inventing cases, because invented cases measure what was easy to write rather than how the text fails in use; when no user can be asked, stop before Step 2 and report that the run needs recorded failures. The command runs every case under the model the text will run under in use, and that model does not change during the run. The model that writes the candidates may be stronger. Never let the harness score under the model that writes the candidates.
+When the mutable scope is instructions a model runs under (a skill, an agent-instructions file, a system prompt, a tool description), collect the recorded failures before writing any case: for each, the input, what was wanted, what went wrong, and the output, from issues, logs, transcripts, or the user. Build the cases from them. Five to ten recorded failures are the floor: with fewer, the text is not worth optimizing yet, so collect more failures instead of running the loop. With none recorded, ask the user for them before Step 2 instead of inventing cases, because invented cases measure what was easy to write rather than how the text fails in use; when no user can be asked, stop before Step 2 and report that the run needs recorded failures. The command runs every case under the model the text will run under in use, and that model does not change during the run. The model that writes the candidates may be stronger. Never let the harness score under the model that writes the candidates.
+
+Each hypothesis on instruction text is a named move, recorded as the log line's `move`, so exhausted moves show: `examples` (add examples drawn from failing cases), `bootstrap` (examples from the model's own good outputs), `rewrite` (rewrite the failing section from the failure themes as a condition), `shorten`, `restructure` (order, merge, or split), `decompose` (a caller plus a reference loaded at the point of use), or `vote` (several outputs picked by a stated rule). Length counts only when it is measured: when shorter text matters, list `prompt_tokens` under `metric.objectives`, with `max_regression: 0` to forbid growth, or log it as a diagnostic; otherwise do not penalize length by hand.
 
 ## Calibration against the user
 

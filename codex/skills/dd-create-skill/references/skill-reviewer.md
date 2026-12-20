@@ -24,6 +24,7 @@ Review and improve skills for maximum effectiveness and reliability.
 - **Specificity**: Concrete scenarios, not vague
 - **Length**: Appropriate (not too short <50 chars, not too long >1024 chars for description)
 - **Example Triggers**: Lists specific user queries that should trigger skill
+- **Opener and modes**: Opens with what the skill does, not identity boilerplate or a category that hides its distinctive mechanism, and describes every mode of a multi-mode skill. See "Writing Effective Descriptions" in `best-practices.md`.
 
 ### 4. Assess Content Quality
 
@@ -86,6 +87,8 @@ Anti-patterns to watch for:
 - **Unpinned git targets and state**: a `gh` or `git` call that does not receive the target resolved earlier, a literal remote or default-branch name in a step whose result depends on which one is meant (state it as a condition, such as the PR's base or the branch's upstream), an unquoted placeholder from branch, PR, or remote metadata, a metadata ref passed to `git` without `--end-of-options` (and `git rev-parse` without `--verify`), a metadata value passed to `gh` positionally without validation, or a step that commits, stashes, or switches branches without restoring exactly the user state it saved. See "Treat Git Steps as State Transitions" in `best-practices.md`.
 - **Widened approval**: a skill that treats its invocation as approval beyond a bounded, stated set of actions, widens what a calling skill granted, or reports success after a needed step was refused. See "Bound the Approval That Invoking a Skill Grants" in `best-practices.md`.
 - **Rules a trimmed context loses**: a stop condition or boundary rule placed below a long routing block, or a description that advertises behavior the body forbids. See "Progressive Disclosure Patterns" and "Writing Effective Descriptions" in `best-practices.md`.
+- **Fallback as a peer option**: "use this command, or compose one from `--help`" instead of a pinned command with an ordered fallback, a capability judged missing from one absent binary, environment variable, or MCP server, or a fallback that drops a pass needing agent judgment. See "Set Appropriate Degrees of Freedom" in `best-practices.md`.
+- **Over-prescription**: repeated ask-first gates that do not each mark a different external, destructive, scope, or user-only boundary, or per-step done checks that protect no fragile seam. See "Ask for Observable Behavior, Not Effort" in `best-practices.md`.
 - **"Step 0" as mode detection**: a numbered step that only inspects caller input or picks a mode. Should be folded into the opening prose, not given a step heading
 
 ## Quality Standards

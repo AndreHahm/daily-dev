@@ -2,7 +2,7 @@
 """List and extract agent sessions for a repository, and keep the retro ledger.
 
   retro.py sessions --harness claude|codex [--root DIR] [--limit 10] [--since ISO]
-                   [--include-noninteractive]
+                   [--include-noninteractive] [--self]
   retro.py extract --harness claude|codex --out DIR SESSION_FILE [...]
   retro.py ledger-read --file LEDGER [--target PATH]
   retro.py ledger-add --file LEDGER < record.json
@@ -14,8 +14,13 @@ the harness's session store (under $CLAUDE_CONFIG_DIR or $CODEX_HOME when set)
 with whether it exists, "compressed_skipped", the compressed rollouts in the
 store (any repository) that could not be checked because this Python has no
 zstd decoder, and "unreadable", the files in the store that failed to decode.
-A session written to within the last two minutes is marked "active": it is most
-likely the one running this command. `extract` writes a compact
+A session written to within the last two minutes is marked "active". With
+--self (the listed harness is the one running this command), "current" names the
+session this run is in, and that session is marked "current": the one whose id
+the harness exposes ($CLAUDE_CODE_SESSION_ID, or $CODEX_THREAD_ID with a spawned
+thread mapped to its root session), or, when it exposes none, the only active
+session whose recorded working directory is --root; "current" is null when
+none or several qualify. `extract` writes a compact
 skeleton per session (USER turns, BRIEF lines that start a subagent, CALL
 lines, and FAILED tool results, each shortened) to DIR and prints
 {"skeletons": [...], "skipped": [...]}, marking a skeleton with no lines
@@ -26,13 +31,17 @@ own; for Codex it also prints the store's "compressed_skipped" and "unreadable",
 rollouts that could hold a spawned thread but could not be checked. `ledger-add` validates one JSON record, a
 decision or a run record ({"cutoffs": {HARNESS: ISO}}), and appends it with
 today's date; `ledger-read` prints {"decisions": [...], "cutoffs": {...}}, the
-decision records and, per harness, the newest cutoff a run recorded.
+decision records and, per harness, the newest cutoff a run recorded. The ledger
+is created owner-only (file 0600, a new folder 0700), and `ledger-add` refuses a
+ledger that is a symlink, not a regular file, or owned by another user.
 """
 
 import argparse
+import errno
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import time
@@ -61,6 +70,11 @@ FAILED_OUTPUT = re.compile(r'exit_code\\*"?\s*[=:]\s*[1-9]|Process exited with c
 # Text the harness injects into a user turn, not something the user wrote.
 INJECTED = ("<system-reminder", "<task-notification", "<command-", "<local-command", "Caveat:")
 ACTIVE_SECONDS = 120
+# The variable each harness sets to its session id in the commands an agent runs (Claude Code 2.1.325 sets
+# CLAUDE_CODE_SESSION_ID, the transcript's file name; codex-cli 0.173.0 sets CODEX_THREAD_ID, the rollout's
+# session_meta id; both checked 2026-12-20). A child process inherits the other harness's variable, so only
+# the listed harness's own variable counts, and only with --self.
+SESSION_ID_VARS = {"claude": "CLAUDE_CODE_SESSION_ID", "codex": "CODEX_THREAD_ID"}
 
 
 def worktree_roots(root):
@@ -182,9 +196,30 @@ def codex_sessions(roots):
 
 
 def session_entry(file, session_id, cwd, branch, start, end, source):
-    stat = file.stat()
+    info = file.stat()
     return {"id": session_id, "file": str(file), "cwd": cwd, "branch": branch, "start": start, "end": end,
-            "bytes": stat.st_size, "source": source, "active": time.time() - stat.st_mtime < ACTIVE_SECONDS}
+            "bytes": info.st_size, "source": source, "active": time.time() - info.st_mtime < ACTIVE_SECONDS}
+
+
+def current_session(harness, found, start_dir):
+    """The id of the session this run is in, and how it was found, or (None, why)."""
+    exposed = os.environ.get(SESSION_ID_VARS[harness])
+    if exposed:
+        if harness == "codex":
+            # A spawned thread's id names a rollout that is not listed; walk up to its root session.
+            parents = {child: parent for parent, kids in codex_index()[0].items() for _, child, _ in kids}
+            seen = set()
+            while exposed in parents and exposed not in seen:
+                seen.add(exposed)
+                exposed = parents[exposed]
+        if any(s["id"] == exposed for s in found):
+            return exposed, "session id"
+        return None, "the exposed session id matches no session listed for this repository"
+    start = Path(start_dir).resolve()
+    live = [s for s in found if s["active"] and s["cwd"] and Path(s["cwd"]).resolve() == start]
+    if len(live) == 1:
+        return live[0]["id"], "working directory"
+    return None, "several live sessions share this working directory" if live else "no live session in this working directory"
 
 
 def codex_id(file):
@@ -375,9 +410,25 @@ def ledger_add(path, record):
 
 
 def append_record(path, record):
+    # The ledger cites sessions and can hold personal data: keep it owner-only, and never write through a
+    # link or into a file someone else owns.
     record = {"date": datetime.now(timezone.utc).strftime("%Y-%m-%d"), **record}
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "a", encoding="utf-8") as handle:
+    path = Path(path)
+    if not path.parent.exists():
+        path.parent.mkdir(mode=0o700, parents=True)
+    if path.is_symlink():
+        raise ValueError(f"{path} is a symlink; refusing to append through it")
+    if path.exists() and not path.is_file():
+        raise ValueError(f"{path} is not a regular file; refusing to append to it")
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8") as handle:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"{path} is not a regular file; refusing to append to it")
+        if hasattr(os, "getuid") and info.st_uid != os.getuid():
+            raise ValueError(f"{path} belongs to another user; refusing to append to it")
+        if stat.S_IMODE(info.st_mode) & 0o077 and hasattr(os, "fchmod"):
+            os.fchmod(fd, 0o600)
         handle.write(json.dumps(record, ensure_ascii=False) + "\n")
     return record
 
@@ -421,6 +472,8 @@ def main():
     p.add_argument("--since", help="ISO time; only sessions that ended after it")
     p.add_argument("--include-noninteractive", action="store_true",
                    help="also list `claude -p`, SDK, and `codex exec` runs")
+    p.add_argument("--self", action="store_true",
+                   help="the listed harness is the one running this command: identify the current session")
     p = sub.add_parser("extract")
     p.add_argument("--harness", choices=HARNESSES, required=True)
     p.add_argument("--out", required=True)
@@ -435,6 +488,9 @@ def main():
         if args.command == "sessions":
             roots = worktree_roots(args.root)
             found, counts = (claude_sessions if args.harness == "claude" else codex_sessions)(roots)
+            current, current_by = current_session(args.harness, found, args.root) if args.self else (None, None)
+            for s in found:
+                s["current"] = current is not None and s["id"] == current
             if not args.include_noninteractive:
                 found = [s for s in found if s["source"] == "interactive"]
             if args.since:
@@ -442,14 +498,20 @@ def main():
             found.sort(key=lambda s: s["end"] or "", reverse=True)
             store = STORES[args.harness]
             result = {"store": str(store), "store_exists": store.is_dir(), "total": len(found), **counts,
-                      "sessions": found[: args.limit]}
+                      "current": current, "current_by": current_by, "sessions": found[: args.limit]}
         elif args.command == "extract":
             result = extract(args.harness, args.out, args.files)
         elif args.command == "ledger-read":
             result = ledger_read(args.file, args.target)
         else:
             result = ledger_add(args.file, json.load(sys.stdin))
-    except (OSError, ValueError) as err:
+    except OSError as err:
+        # Only a ledger write that the sandbox or permissions block is reported as not writable from here.
+        unwritable = isinstance(err, PermissionError) or err.errno == errno.EROFS
+        prefix = "not writable from here: " if args.command == "ledger-add" and unwritable else ""
+        print(f"retro: {prefix}{err}", file=sys.stderr)
+        return 1
+    except ValueError as err:
         print(f"retro: {err}", file=sys.stderr)
         return 1
     json.dump(result, sys.stdout, indent=2, ensure_ascii=False)

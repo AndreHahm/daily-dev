@@ -41,4 +41,4 @@ Apply these to every sentence: as constraints in author mode, as checks in edit 
 6. **Decision first.** Does the first sentence carry the outcome the reader needs?
 7. **Reader.** Can someone who has not opened the document or the code act on this? Explain the identifier or name the consequence.
 
-Keep exact identifiers, paths, commands, thresholds, and the technical terms precision needs. Explain an unfamiliar term when the reader needs it to understand or act. Replace internal workflow jargon and invented labels with the action or consequence they stand for, unless the task requires that exact wording.
+Keep exact identifiers, paths, commands, thresholds, and the technical terms precision needs. Explain an unfamiliar term when the reader needs it to understand or act. Replace internal workflow jargon and invented labels with the action or consequence they stand for, unless the task requires that exact wording. Do not coin a label and lean on it: where a later sentence would use an invented label, say the action or consequence it stands for. Exact identifiers, statuses, field names, and filenames repeat unchanged.

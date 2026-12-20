@@ -14,6 +14,7 @@ For each layer with two or more units, a unit joins the layer's parallel set onl
 
 - **Disjoint files.** The files it will create or edit, the plan's named paths and the likely unnamed ones (its tests, fixtures, index or registry files), overlap no other unit in the set.
 - **No hidden contention.** No other unit in the set writes the same lockfile or package manifest, generated file or snapshot, migration sequence, or shared config, schema, type, or API surface, and none runs a formatter over shared files. A hidden write surface may instead be assigned to exactly one unit. No two units need the same environment singleton: one dev-server port, a shared database, a browser session, or a package install.
+- **Copies and shared rewrites.** Byte-identical copies of a file count as one file, so every copy goes to the same unit; find them by hashing files and grouping by basename, where one basename with several hashes is drift to report. When units apply one rewrite whose strings refer to each other across files, this session writes the mapping (old string, new string, reason, files) before dispatch and gives it to each such worker, who applies it verbatim and reports any occurrence it does not cover instead of improvising.
 - **No question mid-flight.** The unit needs no decision from the user while it runs, because workers cannot ask.
 
 A unit that fails the check leaves the parallel set and runs serially; the rest of its layer stays in the set. A set with fewer than two units runs serially.

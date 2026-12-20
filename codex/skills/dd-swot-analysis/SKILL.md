@@ -42,7 +42,7 @@ Before spawning any sub-agent, read the sub-agent settings: run `.daily-dev/bin/
 
 Determine the agent count first: 8 dimension agents, plus 1 gap agent when Step 1 found a baseline (9 total).
 
-Spawn all Codex sub-agents below in parallel with `spawn_agent` (with the sub-agent settings), then collect their reports with `wait_agent`. State the count before spawning. If the count exceeds the configured `agents.max_threads`, spawn up to the cap, wait for agents to finish, and spawn the rest as slots free up.
+Spawn all Codex sub-agents below in parallel with `spawn_agent` (with the sub-agent settings), then collect their reports with `wait_agent`. State the count before spawning. If the count exceeds the configured `agents.max_threads`, spawn up to the cap, and spawn the rest as agents finish (and, in v1, are closed). Judge each agent by what `wait_agent` returned: a final status with its report, or a terminal error, means collected; an empty status after a timeout means it is still running, so call `wait_agent` again on every target not yet collected. A finished agent holds its slot until closed, so close it with `close_agent`, when that tool is available, once its report is collected and before spawning into that slot.
 
 If you are a sub-agent, do not spawn agents: under Codex's default `agents.max_depth` of 1, a sub-agent cannot spawn its own. Instead, read both reference files below and work through the 8 dimensions yourself, one at a time, using the same manifest and exploration briefs, then the gap analysis when a baseline exists. Keep each dimension's findings separate for Step 3.
 

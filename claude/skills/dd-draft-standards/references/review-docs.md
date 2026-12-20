@@ -14,7 +14,7 @@ When the repository uses another AI code reviewer that reads a file of its own, 
 
 ## The Bar for a Rule
 
-A defect class enters `CODING_STANDARDS.md` only when it could recur elsewhere in the code, no check covers it, and the team has shown it enforces it: in a review finding the author fixed, a fix commit, a cleanup that removed it across the codebase, or a rule the team already wrote down in an agent-instructions or AI reviewer file. State the class as a condition in a few sentences that stay true without naming volatile numbers or symbols.
+A defect class enters `CODING_STANDARDS.md` only when it could recur elsewhere in the code, no check covers it, and the team has shown it enforces it: in a review finding the author fixed, a fix commit, a cleanup that removed it across the codebase, or a rule the team already wrote down in an agent-instructions or AI reviewer file. State the class as a condition in a few sentences that stay true without naming volatile numbers or symbols. No two rules may prescribe different things for the same line: when a narrow rule carves an exception out of a broad one, write the carve-out into the broad rule too.
 
 A category enters `REVIEW.md`'s "What not to flag" only when the team declined findings of that kind in at least three pull requests. A severity definition enters only when the history shows what this team treats as urgent.
 
