@@ -293,6 +293,30 @@ class CurrentSession(Base):
                               [(s["id"], s["file"], s["end"]) for s in out["sessions"]])
                 self.assertEqual([s["id"] for s in out["sessions"]].count(rid), 1)
 
+    def test_codex_spawned_duplicate_extracts_largest_copy(self):
+        # Which copy the store lists first depends on the filesystem, so try the longer copy in each place.
+        for root, child, longer_day in (("par1", "kid1", "19"), ("par2", "kid2", "20")):
+            with self.subTest(longer_in=longer_day):
+                self.rollout(root)
+                self.rollout(child, parent=root)
+                name = f"rollout-2026-12-20T10-00-00-{child}.jsonl"
+                other = os.path.join(self.codex_home, "sessions", "2026", "12", "19", name)
+                os.makedirs(os.path.dirname(other), exist_ok=True)
+                shutil.copy(os.path.join(self.codex_home, "sessions", "2026", "12", "20", name), other)
+                with open(os.path.join(self.codex_home, "sessions", "2026", "12", longer_day, name), "a") as f:
+                    f.write(json.dumps({"type": "response_item", "timestamp": "2026-12-20T11:00:00Z",
+                                        "payload": {"type": "message", "role": "user",
+                                                    "content": [{"type": "input_text", "text": "later brief"}]}}) + "\n")
+                out = os.path.join(self.dir, f"out-{root}")
+                session = os.path.join(self.codex_home, "sessions", "2026", "12", "20",
+                                       f"rollout-2026-12-20T10-00-00-{root}.jsonl")
+                proc = self.run_cli("extract", "--harness", "codex", "--out", out, session)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                with open(os.path.join(out, f"{root}.skeleton.txt")) as f:
+                    text = f.read()
+                self.assertEqual(text.count(f"--- subagent {child} ---"), 1)
+                self.assertIn("BRIEF: later brief", text)
+
     def test_file_removed_while_reading_is_unreadable(self):
         retro = load(SCRIPT)
         with self.assertRaises(retro.Unreadable):

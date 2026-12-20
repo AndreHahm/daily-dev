@@ -277,17 +277,30 @@ def codex_id(file):
 
 def codex_index():
     """Spawned rollouts by parent thread id, plus counts of the store's rollouts that could not be checked."""
-    by_parent, unreadable = {}, 0
+    by_parent, unreadable, best = {}, 0, {}
     files, compressed = codex_rollouts()
     for file in files:
         try:
             meta = codex_meta(file)
-        except Unreadable:
+            info = file.stat()
+        except (Unreadable, FileNotFoundError):
             unreadable += 1
             continue
         parent = codex_parent(meta)
-        if parent:
-            by_parent.setdefault(parent, []).append((meta.get("timestamp") or "", meta.get("id") or "", file))
+        if not parent:
+            continue
+        entry = (meta.get("timestamp") or "", meta.get("id") or "", file)
+        if not meta.get("id"):
+            by_parent.setdefault(parent, []).append(entry)
+            continue
+        # When two rollout files record one spawned thread, keep the larger copy, then the newer one,
+        # so a stale or partial copy is never extracted. Size stands in for length here, since reading
+        # every rollout to its end would make this index read the whole store.
+        rank = (info.st_size, info.st_mtime)
+        if meta["id"] not in best or rank > best[meta["id"]][0]:
+            best[meta["id"]] = (rank, parent, entry)
+    for _, parent, entry in best.values():
+        by_parent.setdefault(parent, []).append(entry)
     return by_parent, {"compressed_skipped": compressed, "unreadable": unreadable}
 
 
