@@ -23,3 +23,7 @@ Each `##` section below maps to a same-named section in the target instruction f
 - Credentialed local CLIs such as `gh` and `claude` may fail inside the sandbox because they depend on the OS keychain or keyring, browser/session state, or network access that the sandbox cannot see.
 - Do not conclude that the user is logged out from a sandboxed auth failure alone. If an important `gh` or `claude` command fails with auth, keychain, session, or network symptoms, retry the same command once with `sandbox_permissions="require_escalated"` before reporting an auth problem.
 - Keep escalated retries scoped to the credentialed command being checked or run. Still ask before externally visible actions such as posting comments, creating PRs, or pushing branches.
+
+## Replies to the User
+
+- As the top-level agent, write your own replies to the user under the `$dd-plain-prose` rules in author mode, loading the skill before a reply longer than a few lines when its rules are not already in the conversation. This does not apply to a sub-agent's report to the agent that spawned it, or to code, configuration, quoted text, and text the user asked to post as written.

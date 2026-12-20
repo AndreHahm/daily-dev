@@ -17,6 +17,7 @@ At the start, use `update_plan` to track each step:
 2. Prepare working tree
 3. Ship each group
 4. Clean up and summarize
+5. Run `$dd-watch-pr` skill (if chosen)
 
 ## Context
 
@@ -76,6 +77,10 @@ For each group:
 1. Drop the stash
 2. Check out the last created branch
 3. Output a summary table: group name, branch, PR URL, and base branch
+
+## Step 5: Run `$dd-watch-pr` Skill (if Chosen)
+
+Only a PR that Step 3 created is offered a watch; when it created none, drop this step from the plan with `update_plan`. A watch covers one PR, keeps this session busy until that PR looks merge-ready or the watch times out, and can push fixes to its branch, so it runs only by choice. Offer the first PR created, which is the base of the stack when the groups are stacked, and name the other new PRs as ones the user can watch later with `$dd-watch-pr <number>`. Read the setting first: run `.daily-dev/bin/dd-config get ship.watchPr` from the repository root, using `ship.watchPr` (default `ask`). Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the default; if it exits 1, use the default and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When the offered PR's branch is not the one Step 4 left checked out, say that the watch will offer to switch to it, which undoes that checkout. Follow `ship.watchPr`: `always` runs the `$dd-watch-pr` skill with that PR's number and says in one line that settings chose it, `never` skips the watch, and `ask` uses `request_user_input` with **Watch #<number>** (Recommended), which runs the skill the same way, and **Don't watch**. When `request_user_input` is unavailable, as in a sub-agent or in Default mode without it, do not start a watch, and say so.
 
 Then update or check the active plan and proceed to any remaining task.
 

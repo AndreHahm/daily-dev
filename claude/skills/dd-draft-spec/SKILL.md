@@ -229,3 +229,4 @@ After approval, mark this skill's tasks completed, then use the TaskList tool. I
 - Never skip Step 3 — even with extensive initial context, confirm understanding and probe gaps
 - The spec is the only output, apart from what a delegated `/dd-prototype` or `/dd-bakeoff` run writes in its own run directory or records in the spec — do not create code, scaffolding, or other project files
 - If the project is trivially small (single-file script, simple config), say so and suggest skipping the spec process
+- To draft on a stronger model, run this session on it (`/model`). A subagent cannot do the drafting for you: it sees only the brief it is given, not this discussion

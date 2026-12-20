@@ -241,7 +241,7 @@ def compose_services(text):
             continue
         if current is None:
             continue
-        if in_ports and indent <= ports_indent:
+        if in_ports and (indent < ports_indent or (indent == ports_indent and not stripped.startswith("-"))):
             in_ports = False
         if stripped == "ports:":
             in_ports, ports_indent = True, indent

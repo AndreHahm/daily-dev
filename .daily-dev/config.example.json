@@ -42,9 +42,9 @@
     "build": null,
     "//lint": "Command that lints the project. Read by: dd-polish-code, dd-simplify-code, dd-update-dependencies.",
     "lint": null,
-    "//devServer": "Command that starts the development server. Read by: dd-create-test-plan, dd-exploratory-test, dd-preview, dd-smoke-test.",
+    "//devServer": "Command that starts the development server. Read by: dd-create-test-plan, dd-exploratory-test, dd-polish-ui, dd-preview, dd-smoke-test.",
     "devServer": null,
-    "//devServerPort": "Port the development server listens on. Read by: dd-exploratory-test, dd-preview, dd-smoke-test.",
+    "//devServerPort": "Port the development server listens on. Read by: dd-exploratory-test, dd-polish-ui, dd-preview, dd-smoke-test.",
     "devServerPort": null
   },
   "reports": {
@@ -71,7 +71,9 @@
     "//defaultAction": "What dd-ship does without asking: open a PR, push, or only commit. ask keeps the question. Values: ask, pr, push, commit. Read by: dd-ship.",
     "defaultAction": "ask",
     "//versionBump": "never skips the version-bump question. Values: ask, never. Read by: dd-ship.",
-    "versionBump": "ask"
+    "versionBump": "ask",
+    "//watchPr": "Whether a newly opened PR is watched with dd-watch-pr: always starts the watch, never skips it, ask offers it. Without a way to ask, ask starts no watch. Values: ask, always, never. Read by: dd-ship, dd-split-and-ship.",
+    "watchPr": "ask"
   },
   "branches": {
     "//pattern": "Branch-name pattern with {slug} and optionally {type}, for example feat/{slug} or {type}/{slug}. Unset: names follow the repository's recent branches. Read by: dd-ship, dd-split-and-ship.",
@@ -100,6 +102,10 @@
   "implement": {
     "//preview": "Whether dd-implement runs a preview for UI changes: on runs it, ask asks first, off skips it. Values: on, ask, off. Read by: dd-implement.",
     "preview": "on"
+  },
+  "draftPlan": {
+    "//confirmScope": "false shows the scope playback and writes the plan without waiting for a confirm, and the plan says the wait was skipped. Every other question and gate still runs. Read by: dd-draft-plan.",
+    "confirmScope": true
   },
   "refinePlan": {
     "//maxAutoIterations": "Automatic re-runs after the first run before dd-refine-plan asks whether to continue. Read by: dd-refine-plan.",

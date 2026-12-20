@@ -122,7 +122,7 @@ UNQUOTED_COMMENT = re.compile(r"(?:^|\s)#")
 RISK_SURFACE_SKILLS = ("dd-planning", "dd-implement")
 RISK_SURFACE = re.compile(r"Risk surfaces are .+?\.(?=\s|$)")
 # Skills that each keep their own copy of the dev-server command paragraph, identical per edition.
-DEV_COMMAND_SKILLS = ("dd-smoke-test", "dd-exploratory-test")
+DEV_COMMAND_SKILLS = ("dd-smoke-test", "dd-exploratory-test", "dd-polish-ui")
 DEV_COMMAND = re.compile(r"^To work out an unset command:.*$", re.M)
 SKIP_DIRS = {".git", ".temp", ".claude", ".agentkit", ".daily-dev", ".idea", "plans", "node_modules"}
 

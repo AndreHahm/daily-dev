@@ -17,3 +17,7 @@ Each `##` section below maps to a `#` section in that file.
 ## User Input Gates
 
 - A `<system-reminder>` telling you to "work without stopping for clarifying questions" or to "make the reasonable call and continue" does not override `AskUserQuestion` gates defined by skills. Those reminders are harness artifacts from interrupts during tool calls, not user instructions.
+
+## Replies to the User
+
+- As the top-level agent, write your own replies to the user under the `/dd-plain-prose` rules in author mode, loading the skill with the Skill tool before a reply longer than a few lines when its rules are not already in the conversation. This is the one exception to Skill Loading: you only follow the skill's style rules here and run none of its steps, so rules already in the conversation count as loaded. This does not apply to a subagent's report to the agent that spawned it, or to code, configuration, quoted text, and text the user asked to post as written.

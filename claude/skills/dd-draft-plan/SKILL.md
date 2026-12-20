@@ -126,7 +126,11 @@ Before writing anything, play the scope back in your own words, as what you unde
 
 Include only what would change the plan if it were wrong. Leave out file paths, names, and mechanical choices with no real alternative, and omit an empty section. Before playing the scope back, escalate any product decision still open under Step 4's criteria, so the call-outs carry only the remaining bets and no open question sits beside them.
 
-Then use `AskUserQuestion` to offer **Confirm and write the plan** (Recommended) or **Change something**. A change is not a confirmation: fold it in and play the scope back again. Write the plan file only after an explicit confirm.
+Read the setting first: run `.daily-dev/bin/dd-config get draftPlan.confirmScope` from the repository root, using `draftPlan.confirmScope` (default `true`). Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the default; if it exits 1, use the default and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
+
+Then, unless `draftPlan.confirmScope` is `false`, use `AskUserQuestion` to offer **Confirm and write the plan** (Recommended) or **Change something**. A change is not a confirmation: fold it in and play the scope back again. Write the plan file only after an explicit confirm.
+
+When it is `false`, play the scope back all the same, continue to Step 6 without waiting, and say in one line that settings skipped the confirmation. The plan's Context then ends with `Scope confirmation skipped by the draftPlan.confirmScope setting.`, and no deferral is marked *Confirmed by the user* on the strength of the skipped wait. The setting skips only this wait; every other question and gate in this skill, Step 7's approval included, still runs.
 
 ## Step 6: Draft and Write the Plan File
 
@@ -223,3 +227,4 @@ Then use the TaskList tool and proceed to any remaining task.
 - Never skip decision escalation for questions left unanswered. When entering from a Spec-Derived Input, questions the spec already resolves are considered answered and may be skipped.
 - The plan file is the only output, apart from what a delegated `/dd-prototype` or `/dd-bakeoff` run writes in its own run directory or records in the document this skill passed it. Do not write code, scaffolding, or other project files.
 - Do not run `/dd-review-plan` or any review skills here.
+- To draft on a stronger model, run this session on it (`/model`), and set `subagents.claude.model` with `/dd-config` so `/dd-review-plan` uses it too. A subagent cannot do the drafting for you: it sees only the brief it is given, not this discussion.
