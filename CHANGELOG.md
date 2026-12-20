@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.16](https://github.com/AndreHahm/daily-dev/compare/v0.2.15...v0.2.16) (2026-12-20)
+
+
+### Bug Fixes
+
+* **dd-retro:** extract the largest copy of a duplicated spawned thread ([#140](https://github.com/AndreHahm/daily-dev/issues/140)) ([f4db1f3](https://github.com/AndreHahm/daily-dev/commit/f4db1f33ce74e893b3c3dde5adafa53dc4b01d49))
+
 ## [0.2.15](https://github.com/AndreHahm/daily-dev/compare/v0.2.14...v0.2.15) (2026-12-20)
 
 
