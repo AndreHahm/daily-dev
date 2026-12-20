@@ -65,7 +65,7 @@ Then update or check the active plan and proceed to any remaining task.
 
 Remove a worktree only when the user asks, or when this skill created it for a task that has finished.
 
-1. Stop the background processes started in that worktree first: dev servers, watchers, and test runners whose working directory is inside it (`lsof +D '<path>'` or `ps` on Linux and macOS). Stop the ones this session started; ask before stopping any other.
+1. Stop the long-running processes started in that worktree first: dev servers, watchers, and test runners whose working directory is inside it. Stop the ones this session started through the shell sessions that run them, since in the Linux sandbox `lsof +D '<path>'` and `ps` see only their own call's processes; outside the sandbox, use `lsof +D '<path>'` or `ps` on Linux and macOS to find others, and ask before stopping any of them.
 2. Check for work that removal would lose: uncommitted or untracked files (`git -C '<path>' status --porcelain`) and commits on its branch that no other branch or remote holds (`git -C '<path>' log --oneline '<branch>' --not --exclude='<branch>' --branches --remotes`; for a detached tree, `git -C '<path>' log --oneline HEAD --not --branches --remotes`). When either finds anything, list it and use `request_user_input` to offer **Keep the worktree (Recommended)** or **Remove it and discard the changes**. If you are a sub-agent or `request_user_input` is unavailable, keep it and report what it holds.
 3. Remove it from outside it: run `git worktree remove '<path>'` from the main checkout, adding `--force` only after the user chose to discard. Delete its branch only when the user asks, with `git branch -d` (which refuses an unmerged branch).
 
