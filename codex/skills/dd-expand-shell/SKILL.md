@@ -47,6 +47,8 @@ Parse these body fields:
 - **Implementation Steps (High-Level)** (named tasks without file paths)
 - **Open Questions** (decisions deferred to now)
 
+Read the spec at the shell's `spec` path and collect the Design lines marked *Settled by the user* that bear on the shell's Covers. If the spec is missing, mark nothing settled and say so.
+
 Compute the shell slug from the filename (basename without `.md`). The expanded plan will be written to `<artifacts>/plans/<shell-slug>.md`.
 
 **Verify Consumes are present in the current codebase.** For each Consumes entry:
@@ -130,6 +132,12 @@ spec: <spec path from original shell frontmatter>
 - **Failure cases** — <invalid input, missing dependency, or failing operation, with the expected error and the state it leaves behind>
 - **Behavioral invariants** — <properties that must always hold, such as no writes in preview mode or deterministic output>
 
+## Scope Boundaries
+
+- **Non-goals:** <what this work deliberately leaves out, including boundaries you inferred that the user never stated, marked as inferred>
+- **Deferred to follow-up work:**
+  - <Tangential work noticed while planning, or work planned for a separate PR, issue, or repository> — <where it goes or why it waits>
+
 ## Considered and Not Built
 
 - <Guard, retry, option, or abstraction that was considered> — <why it is not built>
@@ -153,9 +161,10 @@ State the plan path before proceeding.
 
 - **Implementation Steps**: Use concrete `file_path` references and named functions or symbols. Reference existing functions and utilities from the Pattern Survey instead of reinventing them. Each step describes a discrete unit of work that can be tracked independently during execution.
 - **Verification**: Describe how to know the change actually works. Prefer specific test commands, named test files, or named smoke checks over vague phrases like "run the tests." Cover success cases, failure cases, and behavioral invariants; omit a group only when it does not apply. Failure cases cover the failure behavior the plan builds; a failure listed under Considered and Not Built needs no failure case. If the change has no observable behavior, say so explicitly.
-- **Key Decisions**: List each decision that shapes this shell's implementation, with what it was chosen over and why. Mark a decision *Settled by the user* only when the source spec records it as the user's choice between named options; a choice made during expansion is not settled.
-- **Unrequested safeguards**: Add a guard, retry, fallback, option, or abstraction the request did not ask for only when an existing contract requires it, when leaving it out causes harm that would go unnoticed until it is costly to undo (lost or corrupted data, a silently wrong result), or when adding it later is expensive (stored data, a public interface, money, security). When unsure whether leaving one out lets such harm through, build it. List every other one you considered under Considered and Not Built with the reason. This rule never trims requested scope: a safeguard, or a narrow reading of the request, that would delay, gate, cap, or skip part of what was asked is not built in its place. Plan the request as asked and record the conflict under Open Questions, so the user decides the trade-off instead of finding the cut later.
+- **Key Decisions**: List each decision that shapes this shell's implementation, with what it was chosen over and why. Mark a decision *Settled by the user* only when it is one of the settled spec decisions collected in Step 1, and carry its rejected alternative and reason with it; a choice made during expansion is not settled. Only evidence from the pattern survey may contradict a settled decision. When the evidence shows it is suboptimal but workable, keep it and add a conflict note to its Key Decisions line. When it shows it cannot work, stop before writing the plan, leave the shell in place, report the decision and the evidence, drop the remaining steps from the plan with `update_plan`, then update or check the active plan and proceed to any remaining task.
+- **Unrequested safeguards**: Add a guard, retry, fallback, option, or abstraction the request did not ask for only when an existing contract requires it, when leaving it out causes harm that would go unnoticed until it is costly to undo (lost or corrupted data, a silently wrong result), or when adding it later is expensive (stored data, a public interface, money, security). When unsure whether leaving one out lets such harm through, build it. Something that notices the failure counts; an instruction asking a person to avoid it, or to clean up by hand afterward, does not. A second guard or recovery mode around a needed mechanism must pass this test on its own. List every other one you considered under Considered and Not Built with the reason. This rule never trims requested scope: a safeguard, or a narrow reading of the request, that would delay, gate, cap, or skip part of what was asked is not built in its place. Plan the request as asked and record the conflict under Open Questions, so the user decides the trade-off instead of finding the cut later.
 - **Open Questions**: Record a question only implementation can answer (how code behaves at runtime, what a measurement shows, what a call returns) as deferred to implementation, with what will answer it, instead of planning as if it were settled. A question the codebase or docs can answer now is answered before writing, not deferred. A "For the user" entry is a question or conflict this skill has no step to ask about, such as one found after Step 3 or a survey conflict with the shell's contract; the user sees it at Step 6. Omit the section when it is empty.
+- **Scope Boundaries**: Tangential work noticed while planning (an adjacent refactor, a "while we're here" cleanup, a feature nobody asked for) goes under Deferred to follow-up work, not into Implementation Steps, unless the user explicitly asked for it, and work that would add to the shell's Produces is a candidate for a new shell. Work planned for a separate PR, issue, or repository goes there too, apart from the non-goals. Write non-goals, including scope boundaries you inferred and the user never stated, as non-goals. An unrequested guard or retry is not tangential work: the unrequested-safeguards rule decides it, and Considered and Not Built records it. Omit the section when it is empty.
 - **Context Files**: Curate the minimum set needed to become productive. Do not dump every file touched — only the ones that anchor understanding.
 - **Scope**: Plan content describes what to build. Do not include task tracking, skill loading, or commit instructions — those are execution-wrapper concerns. Test commands belong in Verification only, not in Implementation Steps.
 

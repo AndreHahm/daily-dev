@@ -33,6 +33,8 @@ For findings with Escalate verdict, use `AskUserQuestion` to let the user decide
 - **Skip** — leave as-is
 - **Note for later** — run the `/dd-note-improvement` skill to capture it
 
+When asking about several escalated findings in turn, judge each at its turn against every answer the user has already given. If an earlier answer resolves or contradicts it, do not ask: say in one line what the finding was and which answer settled it, so the user can object. An explicit user decision about the finding outranks this inference. A withdrawal that depends on a fix that has not been applied yet is provisional: if that fix fails, the finding comes back and is asked about.
+
 ## Step 4: Report Results
 
 Summarize what was applied, what was escalated, and what was skipped.

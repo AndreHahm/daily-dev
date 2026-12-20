@@ -59,6 +59,8 @@ Interview guidelines:
 
 Unfamiliar territory: before the first question, check the opening request against the vocabulary lens in [references/unfamiliar-territory.md](references/unfamiliar-territory.md) and show the lens when it applies. During the interview, watch for the decision map's signal as that reference defines it. On the signal, say in a sentence what the map would cover, then use `request_user_input` to offer **Map the decisions first** (Recommended) or **Keep asking**, where unanswered gaps take recommended defaults recorded as assumptions. Build and present the map as the reference describes. After the map, ask the user free-form which items to walk through. Carry each unpicked item's default and each hazard's constraint into Step 6 as an assumption.
 
+Watch for a request with the verdict shape: a named outside candidate (a library, tool, pattern, platform, or architecture, or a bounded set the user named, "X vs Y vs Z"), an intent to decide whether to commit (adopt, switch to, migrate, replace, "is it time for"), and judgment against this project. "Help me pick between X, Y, Z" has that shape; "I'm mulling X, Y, Z" and open design questions do not. When the opening request or the dialogue narrows to it, use `request_user_input` to offer `$dd-assess-adoption`, with a question that names the candidate and says why this is a decision rather than scoping, and a plain **Keep going here**. On accept, run `$dd-assess-adoption` with that question and carry its verdict into this interview. Never switch silently, and do not offer again on the same framing. Skip the offer when the task description contains "the user declined $dd-assess-adoption for this framing".
+
 Move on once the target user and success criteria are defined.
 
 ## Step 3: Diverge on Variations
@@ -94,6 +96,8 @@ Stress-test each direction against the rubric in [references/refinement-criteria
 
 Output the directions with their stress-test results and assumptions as text. Name the strongest direction and why. When every direction is weak, say so and explain what is missing rather than picking the least bad one.
 
+Use `request_user_input` to offer **Prototype it** (Recommended) or **Keep going here** once, when you recognize that a decision about how something looks or behaves would be expensive to unravel once later planning and implementation treat it as given, and neither discussion nor a cheap one-decision sketch can settle it. A purely visual decision qualifies on the same terms as a behavioral one; a decision that is cheap to reverse does not, nor does routine UI that follows an existing pattern, token, type scale, or component library. On accept, run `$dd-prototype` with the named question, the surface, the hard constraints, and the one-pager path from Step 1, and build nothing here. On return, carry each decision from its `decisions.md` into the discussion, as *Settled by the user* only when the user picked the winner, continue with this step, and ignore its suggested next step. On decline, continue and do not offer again unless the decision itself changes.
+
 ## Step 5: Challenge from Perspectives
 
 Challenge the strongest direction from four distinct perspectives. Write each as a role, not as a named real person:
@@ -111,6 +115,8 @@ Each perspective states its strongest objection and what would change its mind. 
 - **Core trade-offs**: stated as "choosing X gains ... but costs ...", not as one side being right
 - **Conditional recommendations**: "if <condition>, then <approach>, because <reason>"
 - **Risks and blind spots**: concerns the earlier steps under-weighted
+
+When the challenge surfaces a decision that meets the Step 4 bar for `$dd-prototype` and was not offered yet, make that offer before confirming the direction.
 
 Output the challenge and the trade-off summary as text. Below it, add call-outs: one-sentence bullets for what the user has not yet seen stated, such as bets you made without asking, cuts headed for the Not Doing list that the user did not make, and consequences of combining their answers. Include only what would change the one-pager if it were wrong, and omit the call-outs when there are none.
 
@@ -174,5 +180,5 @@ Then update or check the active plan and proceed to any remaining task.
 
 ## Rules
 
-- The one-pager is the only output. Leave code, scaffolding, and other project files untouched.
+- The one-pager is the only output, apart from what a delegated `$dd-prototype` run writes in its own run directory or records in the document this skill passed it. Leave code, scaffolding, and other project files untouched.
 - Write the one-pager only under `<artifacts>/ideas/`.

@@ -51,7 +51,10 @@ Checks:
      runs on the release PR.
  13. Status: no skill reads `daily-dev version --json` for the installs; the
      skills read `daily-dev status --json`.
- 14. Repo rename: no tracked file outside SKIP_DIRS and CHANGELOG.md names the
+ 14. Risk surfaces: the "Risk surfaces are ..." sentence that dd-planning and
+     dd-implement each keep for their own planning check appears once in each
+     and is byte-identical across both skills and editions.
+ 15. Repo rename: no tracked file outside SKIP_DIRS and CHANGELOG.md names the
      command that `daily-dev repo` replaced, `upstream`, with its mode and
      sync subcommands or as an argument list, unless the line tells of the
      rename (it says renamed and names `daily-dev repo`).
@@ -112,6 +115,9 @@ OWN_REFERENCE = re.compile(r"\bif you are a sub-?agent\b", re.I)
 IMPLICIT_OFF = re.compile(r"^[^#\n]*\ballow_implicit_invocation:\s*false\b", re.M | re.I)
 # In an unquoted YAML value, whitespace followed by # starts a comment that cuts the value off.
 UNQUOTED_COMMENT = re.compile(r"(?:^|\s)#")
+# Skills that each keep their own copy of the risk-surface list, which must stay identical.
+RISK_SURFACE_SKILLS = ("dd-planning", "dd-implement")
+RISK_SURFACE = re.compile(r"Risk surfaces are .+?\.(?=\s|$)")
 SKIP_DIRS = {".git", ".temp", ".claude", ".agentkit", ".daily-dev", ".idea", "plans", "node_modules"}
 
 problems = []
@@ -593,6 +599,21 @@ def check_status_and_rename():
                 problem(f"{rel}:{i}: names the old upstream command; it is daily-dev repo now")
 
 
+def check_risk_surfaces():
+    """The risk-surface list is one sentence, copied unchanged into each skill that checks it."""
+    copies = {}
+    for ed in EDITIONS:
+        for name in RISK_SURFACE_SKILLS:
+            rel = os.path.join(ed, "skills", name, "SKILL.md")
+            found = RISK_SURFACE.findall(read(rel))
+            if len(found) != 1:
+                problem(f"{rel}: has {len(found)} risk-surface sentences; keep exactly one")
+            else:
+                copies[rel] = found[0]
+    if len(set(copies.values())) > 1:
+        problem("risk-surface sentences differ: " + ", ".join(sorted(copies)) + "; keep them byte-identical")
+
+
 def main():
     check_editions()
     check_resolver_files()
@@ -601,6 +622,7 @@ def main():
     check_invocation_and_size()
     check_settings()
     check_releases()
+    check_risk_surfaces()
     check_status_and_rename()
     for p in problems:
         print(f"FAIL: {p}")

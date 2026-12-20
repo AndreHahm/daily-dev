@@ -77,7 +77,7 @@ Check each cycle against:
 [ ] Code is minimal for this test
 ```
 
-If a test fails for an unexpected reason and the cause is not obvious, run the `/dd-investigate` skill before changing more code.
+If a test fails for an unexpected reason and the cause is not obvious, run the `/dd-investigate` skill before changing more code. Make one change per hypothesis. When a fix fails, go back to diagnosis with the evidence that ruled the hypothesis out instead of trying a variant of it; after two failed fixes for the same failure, question the assumption both relied on, and after three, stop fixing and escalate as dd-investigate's Escalation section says.
 
 ## Step 5: Refactor on Green
 
@@ -93,7 +93,7 @@ Make one refactor at a time and run the full suite after each. Refactor only whi
 
 ## Step 6: Report
 
-Output, as text: the behaviors covered (one line each, with the test name), the files changed, the final full-suite result against the Step 1 baseline (run the full suite now if the last run covered only the affected tests), and any behaviors deferred from the plan.
+Output, as text: the behaviors covered (one line each, with the test name), the files changed, the final full-suite result against the Step 1 baseline (run the full suite now if the last run covered only the affected tests), any behaviors deferred from the plan, and any missing seam (what the trigger needs).
 
 Then use the TaskList tool and proceed to any remaining task.
 

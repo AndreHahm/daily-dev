@@ -48,7 +48,7 @@ Include the neighbouring journeys a change could plausibly break even though no 
 
 Note which journeys reach OAuth, email, payments, SMS, or another third-party API, and the local stand-in the project has for each (test keys, a mail catcher, fixtures, a sandbox mode). A test run drives these services only through stand-ins, never spending money, mailing or messaging real people, or writing to a hosted system.
 
-Note the personas the project documents (in its README or product docs), if any; the experience checks in Step 4 use them.
+Take personas in this order: the Users section of `STRATEGY.md` at the repository root, then the project's persona documents, then one primary persona inferred from the product and the diff, which the plan marks as inferred. The experience checks in Step 4 use them.
 
 Then read the existing coverage: find the tests that import the changed files or exercise the affected flows. A behavior counts as covered only when you can name a test's input and the outcome it asserts. A test double that replaces something the behavior really calls marks where coverage stops, so the real call past it is still open; it is usually a mock of the network, a backend, the database, auth, or a third-party service, and seeded test data is not one. Stop once every behavior in scope is either named as covered or marked open.
 
@@ -84,7 +84,7 @@ Does the feature work at all? Verify the happy path and the most obvious behavio
 - Core feature works as described
 - Expected output/UI matches the spec or PR description
 - No regressions in directly related functionality
-- Experience checks: walk each journey as each documented persona (one generic user when the project documents none) and say what to watch for: copy that does not match how that persona thinks, an extra step, missing feedback, a slow-feeling step. The run records such friction even when the scenario passes
+- Experience checks: walk each journey as each persona and say what to watch for: copy that does not match how that persona thinks, an extra step, missing feedback, a slow-feeling step. The run records such friction even when the scenario passes
 
 ### Level 2: Complex Operations
 
@@ -146,7 +146,7 @@ Create the `<artifacts>/` directory if it does not exist. Write the plan to `<ar
 | `<file>` | <pages, routes, or commands> |
 
 Neighbouring journeys: <journeys the change could break, and why>
-Personas: <documented personas, or "generic user">
+Personas: <personas and their source, or "<persona> (inferred)">
 
 ## Approach
 
