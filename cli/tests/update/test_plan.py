@@ -64,6 +64,27 @@ def test_the_changelog_lists_added_modified_renamed_and_removed_skills(home, ups
     assert codex["changelog"]["skills"] == [] and codex["changelog"]["additions"] is None
 
 
+def test_the_changelog_leaves_out_the_skills_an_install_excludes(home, upstream, install, update, push):
+    rec = installed(install, home)
+    rec["claude"]["excludeSkills"] = ["dd-help", "dd-config"]
+    save(config(home), rec)
+
+    def release(work: Path) -> None:
+        skills = work / "claude/skills"
+        (skills / "dd-help/SKILL.md").write_text("---\nname: dd-help\ndescription: changed\n---\n", encoding="utf-8")
+        git(work, "mv", "claude/skills/dd-config", "claude/skills/dd-settings")
+        (skills / "dd-new").mkdir()
+        (skills / "dd-new/SKILL.md").write_text("---\nname: dd-new\ndescription: new\n---\n", encoding="utf-8")
+
+    push(release, "release")
+    code, out = update("--dry-run", "--yes")
+    assert code == 0, out
+    claude, codex = out["targets"]
+    # A rename counts as excluded when either name is, as the update itself treats it.
+    assert claude["changelog"]["skills"] == [{"name": "dd-new", "status": "added"}]
+    assert codex["changelog"]["skills"] == []
+
+
 def test_answers_for_every_target_come_in_one_round_and_the_head_stays_pinned(home, upstream, update, push, clone):
     head = git(clone, "rev-parse", "HEAD")
     legacy_claude(home, head, codex={"lastUpdateHead": head, "configVersion": 2})
