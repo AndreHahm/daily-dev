@@ -50,7 +50,7 @@ The cases are what the run keeps; the candidate text or code is replaced by ever
 
 ## Instruction text as the target
 
-When the mutable scope is instructions a model runs under (a skill, an agent-instructions file, a system prompt, a tool description), the command runs every case under the model the text will run under in use, and that model does not change during the run. The model that writes the candidates may be stronger. Never let the harness score under the model that writes the candidates.
+When the mutable scope is instructions a model runs under (a skill, an agent-instructions file, a system prompt, a tool description), collect the recorded failures before writing any case: for each, the input, what was wanted, what went wrong, and the output, from issues, logs, transcripts, or the user. Build the cases from them. With none recorded, ask the user for them before Step 2 instead of inventing cases, because invented cases measure what was easy to write rather than how the text fails in use; when no user can be asked, stop before Step 2 and report that the run needs recorded failures. The command runs every case under the model the text will run under in use, and that model does not change during the run. The model that writes the candidates may be stronger. Never let the harness score under the model that writes the candidates.
 
 ## Calibration against the user
 
@@ -63,7 +63,7 @@ The user's scores are worth comparing only while the user has not seen the judge
 
 ## Spend
 
-Each judge pass scores every item it is given, so count items: before every judge call, add the items it will score to those already scored, and when the sum would pass `max_scored_items`, stop with that rule instead of making the call. One experiment costs `runs` passes over the selection cases, plus the same over the holdout when it is a would-be keep. The final comparison in the report costs `runs` passes each for the starting and the final commit, over the selection cases and over the holdout, so reserve that cost from the start: before every experiment, add its full cost and the reserve to the items already scored, and when the sum would pass `max_scored_items`, stop with that rule instead of starting it. Show the per-experiment estimate and the reserve against the cap before the experiments start.
+Each judge pass scores every item it is given, so count items: before every judge call, add the items it will score to those already scored, and when the sum would pass `max_scored_items`, stop with that rule instead of making the call. One experiment costs `runs` passes over the selection cases for the candidate and as many for the last kept commit it alternates with, plus the same over the holdout when it is a would-be keep; an experiment the ladder ends early costs one pass of each. The final comparison in the report costs `runs` passes each for the starting and the final commit, over the selection cases and over the holdout, so reserve that cost from the start: before every experiment, add its full cost and the reserve to the items already scored, and when the sum would pass `max_scored_items`, stop with that rule instead of starting it. Show the per-experiment estimate and the reserve against the cap before the experiments start.
 
 ## Reading the score
 

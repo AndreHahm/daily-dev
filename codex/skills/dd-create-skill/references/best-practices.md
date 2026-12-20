@@ -146,7 +146,7 @@ The SKILL.md frontmatter requires two fields:
 - Cannot contain XML tags
 - Should describe what the Skill does and when to use it
 
-**Quoting values**: Quote frontmatter values that contain YAML special characters. Unquoted `: ` (colon-space) breaks parsing. When in doubt, wrap the value in double quotes and escape inner quotes with `\"`.
+**Quoting values**: Quote frontmatter values that contain YAML special characters. Unquoted `: ` (colon-space) breaks parsing, and an unquoted ` #` (space-hash) starts a YAML comment, so the rest of the value is silently cut off. When in doubt, wrap the value in double quotes and escape inner quotes with `\"`.
 
 ```yaml
 # Bad — colon-space breaks YAML parsing
@@ -154,6 +154,12 @@ description: Adapts to repo mode: fork creates a PR
 
 # Good — quoted value
 description: "Adapts to repo mode: fork creates a PR"
+
+# Bad — " #" starts a comment, so the value ends at "issue"
+description: Closes the linked issue #123 and its PR
+
+# Good — quoted value
+description: "Closes the linked issue #123 and its PR"
 ```
 
 ### Naming Conventions
@@ -350,6 +356,8 @@ Routing tables, decision logic, and shared config belong in SKILL.md only. Sub-f
 
 Routing that acts on the option a user picked stays in SKILL.md, or moves to a sub-file only as a required read: the step names the file, says what only that file holds, and leaves no summary complete enough to act on. A summary stub tells the agent it already knows enough, so it skips the file. Whatever must hold even if the file is never opened, such as a stop or a boundary, stays in SKILL.md.
 
+The step that needs a file reads it at that step, even when the agent read it earlier in the session. A skill's reference files reach the session only through a read the skill asks for, and an earlier read may predate an edit to the file or may not survive compaction, so a read made before the step does not satisfy that step's required read.
+
 ### Give Each Rule One Owner
 
 State each rule in one place and point to it everywhere else. A rule copied into several files or steps drifts without anyone noticing, because each copy still reads as consistent on its own, and a stale routing or permission rule produces wrong actions, not just untidy text. When changing a rule, search for the behavior it describes, not only its wording, since restatements paraphrase; check the always-loaded SKILL.md first.
@@ -467,6 +475,8 @@ If a step has a clear condition for when to execute and when to skip, state both
 - ✗ **Avoid**: "Optionally spawn a sub-agent to verify findings."
 - ✓ **Good**: "Spawn a sub-agent when there are 3+ non-trivial findings. **Skip** when all findings are clear-cut."
 
+Keep a scope word ("for each", "exactly N", "only files under") in the sentence with the action it governs. A scope stated in an earlier sentence, a heading, or an intro drops out when the agent acts on the action sentence, so the action runs unscoped.
+
 ### Let the Condition Decide
 
 When a rule exists to protect a property, state that property as the condition, not a placement or a keyword. Three shapes stand in for a condition and fail on the cases the condition would decide differently:
@@ -510,6 +520,19 @@ Don't include information that will become outdated:
 ### Avoid Redundant Rules Sections
 
 A Rules section should only contain information not already conveyed by the skill body. Before adding a rule, check whether the Process, workflow steps, or tables already encode the same behavior. If they do, the rule is wasted tokens.
+
+### Reread What a Cut or Move Touched
+
+After cutting or moving skill text, reread every block the change touched, and the blocks that point to it, for:
+
+- a reference to text that is gone;
+- a hole in step or list numbering;
+- an instruction whose precondition was deleted;
+- a reference file that nothing reads any more;
+- sentences that now contradict each other;
+- a description that no longer matches the body.
+
+Keep machine-read strings (a line a script greps for, an output field another step parses), security guards, and gotchas whose wrong behavior looks like success, even when they read as redundant: nothing visible fails when they go. For each mandate removed, name what now decides that case, such as a rule elsewhere, a script, or the agent's judgment. A mandate removed with nothing named in its place leaves the case undecided.
 
 ### Provide a Default Rather Than Too Many Options
 
@@ -805,6 +828,8 @@ Run the `$<rules-skill>` skill to load shared rules and conventions.
 
 **Style-guide dependencies as Step 1:** When a skill depends on a style-guide skill that loads conventions, place it as Step 1. Style guides shape all subsequent work. Burying them in a later step risks them being skipped.
 
+**Interface changes:** When a skill's inputs or outputs change (an argument, a file it reads or writes, a field of its report), update the skills on the other side of the changed input or output in the same change; find them through the collection's skill index and a search for the skill's invocation. When both sides cannot change together, pin them with a parity test that fails when either side changes alone. A caller left on the old interface still reads as correct on its own, so nothing flags it until a run passes the wrong thing.
+
 ### Explicitly Invoke Skills When the Verb Matches a Skill Name
 
 When a step body uses an action verb that is also the name of an existing skill, the bare verb reads as inline reasoning and the agent skips the actual skill load. Name the skill explicitly so the invocation is unambiguous.
@@ -854,6 +879,8 @@ Spawn a sub-agent only when the work reads far more than it returns, when indepe
 Synthesize only from the full set of results. A launch receipt or a partial set is not the set, and synthesizing from it silently drops the missing coverage. When a sub-agent fails, retry the same route once with the same model and scope; if it fails again, continue and state in the report which coverage is missing. Do not substitute another provider or widen the scope to get some result.
 
 Pass a sub-agent the file paths and a one-line summary of each, and let it read what it needs. Paste contents only when they are short, fixed, and fully used on every run. Phrase discovery as "find all matching files, then filter to the ones in scope", not as a walk per item, which costs a tool call per item.
+
+When a sub-agent's output is long or a script will read it, have the sub-agent write the output to a file at a stated path and reply with that path only. The next step then reads or parses the file itself, not a copy retyped from the reply.
 
 When agents must back their claims with evidence, require each citation to quote a line that agent read itself in this run, as `path:line`. A summary handed to it orients it but is not a citable source. Try this rule before adding a stage whose only job is gathering evidence for other agents: that stage costs agent runs every time, and agents that must cite what they read do that reading themselves.
 
@@ -988,13 +1015,17 @@ This approach ensures you're solving actual problems rather than anticipating re
 
 An evaluation is worth only the failures it could have caught.
 
-- **Use real input.** Scenarios written so the skill can pass them tend to be easy. Run at least one real input, in the state the skill will meet it (for a review skill, material not yet reviewed), and read a perfect score as a sign that the scenarios are easy rather than as proof that the skill works.
+- **Use real input.** Scenarios written so the skill can pass them tend to be easy. Run at least one real input, in the state the skill will meet it (for a review skill, material not yet reviewed), and read a perfect score as a sign that the scenarios are easy rather than as proof that the skill works. For a review skill, build ground truth by reverting real bug fixes, and score a finding that names the reverted defect (detected) apart from one that only asserts a problem near it (asserted).
 - **Test a called skill the way it is called.** For a skill that other skills invoke, give it exactly what a calling skill passes (its inputs, its scope, and the values the caller resolves first), not a user-style request, which invites extra work. Grade what it changed outside its scope as well as the intended result, and put existing material in the files it touches, so that "leave existing content alone" can fail.
+- **Test the layer and the phase that changed.** A harness that freezes a layer, by pinning, stubbing, or preloading it, cannot measure a change to that layer. A probe that hands the agent its own artifact, such as the plan it would have written, measures judging that artifact, not producing it. A defect seen after compaction needs a fixture holding only what survives compaction, not the full session.
 - **Compare old and new over several runs.** A skill that makes judgment calls gives different results on the same input from run to run. Run the old and the new text, each loaded from its file in a fresh session, on the same scenario with no hint of the expected answer, several times each. Grade something the behavior produces, such as the files it would change or the command it would run, not a pick from a menu that names the behavior under test. If both versions succeed, the change caused no regression but has not been shown to help: build a case the old text fails, or say so.
 - **Do not let the strongest model decide alone.** A line that seems to do nothing on the strongest model may be what a weaker or more literal model relies on, so a clean run there does not prove the line can go, and a rewording still needs a run on each model the skill ships to. When a change fixes one failure, such as too little output, also test the opposite failure, such as too much.
-- **Measure the noise before claiming a gain.** Run two identical copies of the old text the same way first; the spread between them is the floor, and a difference smaller than it is not a result. Identical copies that differ widely point at the harness or the scoring, so fix that before going on. Write down the bar the new text must clear before running it. Alternate the two versions run by run, and swap which one goes first from pair to pair, instead of running all of one and then all of the other. Read which version a run used from what the harness recorded, not from launch order, and score following the workflow separately from finishing the task.
+- **Measure the noise before claiming a gain.** Run two identical copies of the old text the same way first; the spread between them is the floor, and a difference smaller than it is not a result. Identical copies that differ widely point at the harness or the scoring, so fix that before going on. Write down the bar the new text must clear before running it. Alternate the two versions run by run, and swap which one goes first from pair to pair, instead of running all of one and then all of the other. Read which version a run used from what the harness recorded, not from launch order, and score following the workflow separately from finishing the task. A variant picked as the best of several regresses toward the mean, so confirm it on fresh trials. Runs made alongside other work make timing unusable; compare durations only between runs made under the same load.
 - **Make the fixture agree with itself.** A skill that reads a repository or a session history treats every surface as evidence, including commit messages, commit order, whether the code does what its docs say, and whether a recorded file read matches the tree. Reach the starting state directly, not through history that tells a story, unless the history is under test. When a run fails, check the fixture first: report a fixture flaw as its own finding, fix the fixture, and rerun.
 - **Grade what ran, not what the model says ran.** Grade tool calls, sub-agent dispatches, and commands from the harness's own session log, not from the final message or a trailer the model writes. A fake executable placed first on `PATH` can be bypassed when the harness runs commands through a login shell whose startup resets `PATH`, so confirm from the log that the fake was called. A model's description of its own tools, or of which model served a run, is not evidence; only an executed call or a field in the response is.
+- **Report what the runs did not cover.** Put broken runs and harness faults in their own bucket, counted neither as passes nor as failures of the skill. List the phases no probe reached, because a pass says nothing about them.
+- **Read the edited text back.** Have fresh agents restate in their own words what the edited text tells them to do, and compare that with the intent. A restatement that misses or changes the rule is a defect before any scenario fails.
+- **Prove a check can fail.** Before relying on a parity test or a lint, break what it guards, for example by renaming one side, and confirm it fails.
 
 ### Develop Skills Iteratively with the Agent
 
@@ -1079,6 +1110,8 @@ When a script flags matches it cannot confirm, because legitimate content can sh
 
 In bundled scripts, `set -e` holds, but bash turns it off inside command substitution (`x=$(...)`), so a failing command in a loop there continues silently and the script still exits 0. Re-enable it inside the substitution (`x=$(set -e; ...)`, which reaches the assignment when `pipefail` is set) or check the status explicitly. `shopt -s inherit_errexit` is not an option for scripts that must run on macOS, whose bash 3.2 lacks it.
 
+A pipeline exits with the status of its last command, so `cmd | tail` exits 0 when `cmd` fails and hides the failure. Set `set -o pipefail`, check `${PIPESTATUS[0]}`, or run the command unpiped and let the tool capture its output.
+
 ### Choose Python for Scripts That Handle Tool Failures
 
 Write a bundled script in Python when its error policy is more than "abort on any failure": it retries, degrades gracefully when a tool is missing or fails, or must catch some failures and abort on others. Each of these is error-prone in bash: under `set -e`, a failed assignment such as `out=$(curl ...)` exits the script before any retry logic runs unless each such call is wrapped in `if` or followed by `|| rc=$?`; macOS bash 3.2 lacks negative array indexing; and integer division silently truncates. In Python, `subprocess.run(..., check=False)` with an explicit return-code branch, `shutil.which` for a missing tool, ordinary list indexing, and explicit `/` or `//` division avoid these. Bash stays the right choice for scripts where aborting on any failure is the whole error policy, for thin wrappers around a single tool, and for hooks that exit at the first unexpected input.
@@ -1090,6 +1123,8 @@ Pre-made scripts are more reliable than generated code, save tokens (no need to 
 Make clear whether the agent should **execute** the script (most common: "Run `analyze_form.py` to extract fields") or **read it as reference** for complex logic. Prefer execution.
 
 When a step builds a command from a value recorded earlier, write the flag next to the variable, such as `--since "$STARTED_AT"`. A variable name alone leaves the agent to guess which flag takes it.
+
+Put a check that must be exact in a bundled script. Prose cannot validate data byte for byte: a parser that the prose names runs on the model's retyped copy of the data, which can differ from the original without the model noticing. Feed the script the data through argv or on stdin from the command that produces it, and let the script decide.
 
 ````markdown
 ## Utility scripts

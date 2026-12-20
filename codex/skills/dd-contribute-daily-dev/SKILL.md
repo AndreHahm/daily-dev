@@ -73,7 +73,7 @@ If either command fails or prints nothing, stop and report the error.
 
 ## Step 2: Mirror Installed Skill Changes
 
-The installed skills folder `<skills>` is `<root>/.agents/skills` when the current repository has a Repository install of Daily-Dev (a file in `~/.daily-dev/projects/` whose `codex.root` is the repository's top level (`git rev-parse --show-toplevel`) or, in a linked worktree, its main checkout (the parent of `git rev-parse --path-format=absolute --git-common-dir`)), and `~/.agents/skills` otherwise. `<cfg>` is that install's record: the Repository install's file, or `~/.daily-dev/config.json`.
+The installed skills folder `<skills>` is `<root>/.agents/skills` when the current repository has a Repository install of Daily-Dev (a file in `~/.daily-dev/projects/` whose `codex.root` is the repository's top level (`git rev-parse --show-toplevel`) or, in a linked worktree, its main checkout (the parent of `git rev-parse --path-format=absolute --git-common-dir`, or, in a bare repository (first `git worktree list --porcelain` entry marked `bare`), the current worktree's own top-level, since a bare repository has no checkout at that parent)), and `~/.agents/skills` otherwise. `<cfg>` is that install's record: the Repository install's file, or `~/.daily-dev/config.json`.
 
 Port session corrections from `<skills>/<name>/` (where edits land first) into `~/.daily-dev/repo/codex/skills/<name>/` (the basis for the contribution), leaving any persistent local customizations in the installed copy untouched.
 

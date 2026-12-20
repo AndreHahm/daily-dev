@@ -40,7 +40,7 @@ Steps 7 and 8 repeat once per approved item this run owns, and Step 9 once per a
 - `extract --harness claude --out <dir> <session-file>...` writes one skeleton per session, named by session id, and prints `skeletons`, each skeleton's path, line count, and failure count, and `skipped`, each file it could not read, with why. A skeleton marked `unrecognized` came back empty: the file's format was not recognized. A skeleton holds the user's turns (`USER:`), tool calls (`CALL`), failed tool results (`FAILED:`), and each subagent's part of the session, opened by its brief (`BRIEF:`), all shortened.
 - `ledger-read --file <ledger> [--target <path>]` prints `decisions`, the decision records (only those for one target when given), and `cutoffs`: for each harness, the newest session time an earlier run took candidates up to. `ledger-add --file <ledger>` reads one JSON record on stdin, a decision or a run record (Step 10).
 
-The ledger is `.daily-dev/retro-ledger.jsonl` at the root of the main worktree (the parent of `git rev-parse --path-format=absolute --git-common-dir`), so every worktree shares one ledger. It stays in `.daily-dev/`, never in the artifact root, because it cites sessions and can hold personal data or secrets. Before the first `ledger-add`, run two checks from the main worktree's root. First, if git tracks it (`git ls-files .daily-dev/retro-ledger.jsonl` prints the path), stop before writing and ask the user to untrack it (`git rm --cached .daily-dev/retro-ledger.jsonl`). Then, if git does not ignore it (`git check-ignore -q .daily-dev/retro-ledger.jsonl` exits non-zero), add a line `retro-ledger.jsonl` to `.daily-dev/.gitignore`, creating the file when needed, and say so in the report.
+The ledger is `.daily-dev/retro-ledger.jsonl` at the root of the main worktree (the parent of `git rev-parse --path-format=absolute --git-common-dir`, or, in a bare repository (first `git worktree list --porcelain` entry marked `bare`), the current worktree's own top-level, since a bare repository has no checkout at that parent), so a checkout and its linked worktrees share one ledger. It stays in `.daily-dev/`, never in the artifact root, because it cites sessions and can hold personal data or secrets. Before the first `ledger-add`, run two checks from the main worktree's root. First, if git tracks it (`git ls-files .daily-dev/retro-ledger.jsonl` prints the path), stop before writing and ask the user to untrack it (`git rm --cached .daily-dev/retro-ledger.jsonl`). Then, if git does not ignore it (`git check-ignore -q .daily-dev/retro-ledger.jsonl` exits non-zero), add a line `retro-ledger.jsonl` to `.daily-dev/.gitignore`, creating the file when needed, and say so in the report.
 
 A non-zero exit prints the error on stderr. Report it rather than working around it, and delete any skeletons already extracted.
 
@@ -83,7 +83,7 @@ Each subagent saw only a few sessions, so repetition is yours to find. Group the
 
 **Hold each candidate to the bar.** It must meet all of these:
 
-- It cost agents something real, summed across the sessions that show it. A single costly event can qualify when its consequence reached beyond the session, such as a bad commit or an exposed secret.
+- It cost agents something real, summed across the sessions that show it. A single costly event can qualify when its consequence reached beyond the session, such as a bad commit or an exposed secret. A mistake the agent recovered from weighs more when nothing reliable caught it (the agent or the user happened to notice), since the next one may go uncaught.
 - Its cause is still on the current tree. Check it mechanically where you can: the path a doc names is missing, the command an instruction gives fails, nothing points to the file agents keep searching for. A cause already gone means something fixed it.
 - The narrowest check that could show the fix is unneeded failed to. Write one sentence on what you would observe if the fix were needed, then run that check (a count over the skeletons, a `git log`, a read of the current file).
 - Its total cost clearly outweighs what the fix costs from then on. Removing or correcting text is nearly free; a new line in an always-loaded instruction file is paid for by every future session.
@@ -95,18 +95,19 @@ Write every candidate, passing or not, to `candidates.md` in the scratch directo
 For each passing candidate, pick the cheapest fix that works, in this order:
 
 1. **Remove or correct** the instruction, doc line, or setting that caused the friction or never helped.
-2. **Add a check** the repository already runs (a test, a lint rule, a hook), when a rule keeps being broken.
-3. **Add a pointer** where agents look first, to the file or fact they keep searching for.
-4. **Add an instruction**, in the narrowest file that loads for the work it concerns.
+2. **One owner, one way:** when the friction comes from two mechanisms that do the same job (two scripts, two documented ways to run a step), consolidate them into one owner and remove the other, so no agent picks the wrong one. Record it as `consolidate` in the ledger. It ranks here only when the consolidation is a text edit; one that changes code costs more and ranks after **Add a check**.
+3. **Add a check** the repository already runs (a test, a lint rule, a hook), when a rule keeps being broken.
+4. **Add a pointer** where agents look first, to the file or fact they keep searching for.
+5. **Add an instruction**, in the narrowest file that loads for the work it concerns.
 
 A missing tool, script, or access path, such as a script for a sequence agents keep running by hand or a log a dev server should write to a file, is a fix in its own right. Prefer it to an instruction that tells agents to work around the gap.
 
 Then decide who owns it:
 
-- **This run:** removals, corrections, pointers, and instructions in the repository's environment files: instruction files, docs, the repository's harness settings, and its project skills (`.claude/skills/`).
-- **`/dd-note-improvement`:** a new check or a new script (each is a code change), a product-code bug, a larger change that needs its own task, and friction caused by an installed Daily-Dev skill, whose fix belongs in that skill rather than in this repository.
+- **This run:** removals, corrections, consolidations, pointers, and instructions in the repository's environment files: instruction files, docs, the repository's harness settings, and its project skills (`.claude/skills/`).
+- **`/dd-note-improvement`:** a new check, a new script, or a consolidation that changes code (each is a code change), a product-code bug, a larger change that needs its own task, and friction caused by an installed Daily-Dev skill, whose fix belongs in that skill rather than in this repository.
 
-Then decide where it lives. A preference only this user holds, one a teammate would not share, never goes in a committed file: apply it to `CLAUDE.local.md` at the repository root when git ignores that file (`git check-ignore -q CLAUDE.local.md` exits 0), and otherwise quote the line in the account for the user to add to their own `~/.claude/CLAUDE.md`, since this run edits nothing outside the repository. A fact about the repository goes in the committed file.
+Then decide where it lives. A preference only this user holds, one a teammate would not share, never goes in a committed file: apply it to `CLAUDE.local.md` at the repository root when git ignores that file (`git check-ignore -q CLAUDE.local.md` exits 0), and otherwise quote the line in the account for the user to add to their own `~/.claude/CLAUDE.md`, since this run edits nothing outside the repository. A fact about the repository goes in the committed file. A rule an author must follow while writing and a reviewer can see in a diff, which no check catches, goes in the `CODING_STANDARDS.md` nearest the affected code rather than an instruction file; when the repository has none, use the instruction file and do not create one, since a standards file also needs its review doc and pointer lines.
 
 When two candidates would change the same lines, merge them or keep them as alternatives so the user cannot approve both.
 
@@ -117,7 +118,7 @@ If no candidate passed the bar, say so, mark Steps 6 to 9 deleted via `TaskUpdat
 Write the account as text, for a reader who did not see the sessions:
 
 1. **Takeaway:** how many sessions you read, how many problems are worth fixing, and the one or two that cost the most.
-2. **Items,** at most three, the highest-cost survivors, numbered and grouped by owner: fixes this run would make, then items for `/dd-note-improvement`. Each item has a title naming what keeps happening to agents, then one or two sentences on how often it happened, what it cost, and what changes. Quote the exact text any fix would add to an instruction file or a setting.
+2. **Items,** at most three, the highest-cost survivors (never merge separate frictions into one item to fit them under the cap; the rest stay in `candidates.md`), numbered and grouped by owner: fixes this run would make, then items for `/dd-note-improvement`. Each item has a title naming what keeps happening to agents, then one or two sentences on how often it happened, what it cost, and what changes. Quote the exact text any fix would add to an instruction file or a setting.
 3. **One closing line** with how many candidates were left out, pointing to `candidates.md` for why.
 
 Then use `AskUserQuestion` with two questions. The first is multi-select and lists the items by number and title, so the user picks the ones to approve; with a single item, ask **Approve** (Recommended) or **Reject** instead. Every item not picked is rejected. The second asks why, with **Not worth the cost** and **Wrong diagnosis** as options, so the user can also give their own reason as free text. The ledger keeps the reason for the next run.
@@ -146,7 +147,7 @@ For each approved item `/dd-note-improvement` owns, run the `/dd-note-improvemen
 
 ## Step 10: Record and Report
 
-Record one ledger decision per item the user decided on, with `ledger-add`. Each record is a JSON object with `target` (the file or setting), `kind` (a few words naming the friction), `state`, `sessions` (ids), a short `title`, `fix` (the kind of fix: `remove`, `correct`, `check`, `pointer`, `instruction`, or `tool`), and either `signal` or `reason`, all in your own words:
+Record one ledger decision per item the user decided on, with `ledger-add`. Each record is a JSON object with `target` (the file or setting), `kind` (a few words naming the friction), `state`, `sessions` (ids), a short `title`, `fix` (the kind of fix: `remove`, `consolidate`, `correct`, `check`, `pointer`, `instruction`, or `tool`), and either `signal` or `reason`, all in your own words:
 
 | Outcome | `state` | Detail |
 |---|---|---|

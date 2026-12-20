@@ -47,10 +47,16 @@ def toplevel(path: Path) -> Path | None:
 
 
 def main_checkout(root: Path) -> Path:
-    """The main working tree of the repository; a linked worktree's root otherwise maps to itself."""
+    """The main working tree of the repository; a linked worktree's root otherwise maps to itself.
+
+    A bare repository has no main working tree, so each of its worktrees is its own root, even when the bare
+    repository is a ``.git`` folder: the parent of that folder only holds it.
+    """
     common = try_git(["rev-parse", "--path-format=absolute", "--git-common-dir"], root)
     if common and Path(common).name == ".git":
-        return Path(common).parent
+        bare = try_git(["--git-dir", common, "rev-parse", "--is-bare-repository"], root)
+        if bare == "false":
+            return Path(common).parent
     return root
 
 

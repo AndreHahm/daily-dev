@@ -18,6 +18,8 @@ At each I/O boundary the change adds or changes (network calls, database queries
 
 For code with a lifecycle (a UI component, a controller, a connection, a long-running worker), check that listeners, timers, observers, and pending async work started by it are cancelled or ignored once it is torn down, and that two overlapping runs of the same async action (a repeated click, a refetch while the first is in flight) cannot apply results out of order or both proceed when they should exclude each other.
 
+When the change touches state that more than one writer updates (a status field, a claim or lease, a timestamp, a counter), find every writer, including SQL statements, triggers, and background workers, not only the code in the change. Check each one against a duplicate delivery of the same event, a late writer acting on a stale read, and a concurrent change by another writer. Flag a write whose condition checks less than the decision behind it read, such as an update decided from status and owner that filters only by id, because another writer can change the unchecked part in between. Every early return after taking a claim must finish the work or release the claim; otherwise the item stays claimed and nothing picks it up. A claim that expires on its own (a lease or visibility timeout) is exempt, though the item still waits out that timeout, so flag the return when that delay matters. Two named code paths that write the same state with nothing serializing them (a lock, a transaction, a conditional write) are a real race, not speculation.
+
 ## Determination Criteria
 
 Flag an issue only when ALL of these hold:

@@ -164,6 +164,16 @@ def comments_and_unknown(box):
     check(code == 1 and "unknown setting" in err, "asking for an unknown key is a usage error")
 
 
+def unknown_suggests(box):
+    code, _, err = box.run("get", "watchPr.durration", "zzzzzz")
+    check(code == 1 and "watchPr.durration (did you mean watchPr.duration" in err and "zzzzzz;" in err,
+          f"get suggests the nearest key for a typo and nothing for a key far from any, got {code} {err}")
+    for args in (["set", "ship.defaultActon", "pr", "--layer", "user"], ["unset", "ship.defaultActon", "--layer", "user"]):
+        code, _, err = box.run(*args)
+        check(code == 1 and "unknown setting ship.defaultActon (did you mean ship.defaultAction" in err,
+              f"{args[0]} suggests the nearest key for a typo, got {code} {err}")
+
+
 def unreadable_layer(box):
     box.user({"watchPr": {"duration": "3h"}})
     box.write("repo/.daily-dev.json", "{not json", raw=True)
@@ -325,6 +335,33 @@ def worktree_shares_local(box):
         json.dump({"watchPr": {"reviewerGraceSeconds": 60}}, f)
     r = subprocess.run([sys.executable, RESOLVER, "get", "watchPr.reviewerGraceSeconds"], cwd=wt, env=box.env(), capture_output=True, text=True)
     check(json.loads(r.stdout)["settings"]["watchPr.reviewerGraceSeconds"]["source"] == "team", "the team file is the worktree's own")
+
+
+def bare_worktrees_keep_own_local(box):
+    box.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "init")
+    for branch in ("side", "first"):
+        box.git("branch", branch)
+    for name in ("bare.git", os.path.join("box", ".git")):
+        bare = os.path.join(box.base, name)
+        holder = os.path.dirname(bare)
+        rel = os.path.relpath(holder, box.base)
+        os.makedirs(holder, exist_ok=True)
+        subprocess.run(["git", "clone", "-q", "--bare", box.repo, bare], env=box.env(), check=True, capture_output=True)
+        # A worktree whose name sorts first, added last, must not move any worktree's root.
+        for wt, branch in (("a", "master"), ("b", "side"), ("0first", "first")):
+            subprocess.run(["git", "-C", bare, "worktree", "add", "-q", os.path.join(holder, wt), branch],
+                           env=box.env(), check=True, capture_output=True)
+        # A local layer in the folder that holds the bare repository belongs to no worktree.
+        box.write(os.path.join(rel, ".daily-dev", "config.local.json"), {"watchPr": {"duration": "7h"}})
+        box.write(os.path.join(rel, "a", ".daily-dev", "config.local.json"), {"watchPr": {"duration": "5h"}})
+        got = {}
+        for wt in ("a", "b", "0first"):
+            r = subprocess.run([sys.executable, RESOLVER, "get", "watchPr.duration"], cwd=os.path.join(holder, wt),
+                               env=box.env(), capture_output=True, text=True)
+            got[wt] = json.loads(r.stdout)["settings"]["watchPr.duration"]
+        check(got == {"a": {"value": "5h", "source": "local"}, "b": {"value": "2h", "source": "default"},
+                      "0first": {"value": "2h", "source": "default"}},
+              f"each worktree of a bare repository reads only its own local layer ({name}), got {got}")
 
 
 def failures_exit_2(box):
@@ -746,8 +783,8 @@ def retired_relocate(box):
 
 def main():
     for fn in (defaults, layer_order, independent_keys, invalid_falls_through, types, null_handling,
-               comments_and_unknown, unreadable_layer, artifact_root, no_repo, set_and_unset, dry_run, example_is_valid,
-               show_all, validate_reports, validate_every_layer, worktree_shares_local, failures_exit_2,
+               comments_and_unknown, unknown_suggests, unreadable_layer, artifact_root, no_repo, set_and_unset, dry_run, example_is_valid,
+               show_all, validate_reports, validate_every_layer, worktree_shares_local, bare_worktrees_keep_own_local, failures_exit_2,
                artifact_root_git_dirs, integral_floats, set_details, user_settings_not_object, bad_schema_default,
                git_unavailable, odd_files, set_null, bin_sync_restores, bin_sync_from_project,
                bin_sync_refuses_bad_sums, bin_sync_refuses_tracked, bin_status_differs, bin_usage, bin_outside_repo,

@@ -1,6 +1,6 @@
 ---
 name: dd-refresh-knowledge
-description: "Audit a repository's agent knowledge layers (root and nested AGENTS.md and AGENTS.override.md, any project memory the harness exposes, and project skills) against the current tree for accuracy and worth, give each note one outcome (Keep, Update, Consolidate, Replace, or Delete), and apply the proposed edits after approval. Use when the user asks to \"refresh knowledge\", \"audit AGENTS.md\", \"check if the instructions are stale\", \"clean up memory\", \"prune outdated notes\", \"are our agent docs still accurate\", or \"refresh project skills\"."
+description: "Audit a repository's agent knowledge layers (root and nested AGENTS.md and AGENTS.override.md, any project memory the harness exposes, project skills, and the project glossary `CONCEPTS.md`) against the current tree for accuracy and worth, give each note one outcome (Keep, Update, Consolidate, Replace, or Delete), and apply the proposed edits after approval. Use when the user asks to \"refresh knowledge\", \"audit AGENTS.md\", \"check if the instructions are stale\", \"clean up memory\", \"prune outdated notes\", \"are our agent docs still accurate\", or \"refresh project skills\"."
 ---
 
 # Refresh Knowledge
@@ -31,8 +31,9 @@ Work from the repository root (`git rev-parse --show-toplevel`). Collect the not
 - **Instruction files** — `AGENTS.md` and `AGENTS.override.md` at the root and in subdirectories (resolve symlinks, and audit a file reached twice once).
 - **Project memory** — a project-specific memory file, when the active harness exposes one. Codex's own memory store is global rather than per project (codex-cli 0.173.0, checked 2026-12-19), so when no project memory location is available, skip this layer and say so in the report.
 - **Project skills** — `.agents/skills/` (walked from the project root down to the current directory), or the folder `projectSkills.dir` names. Read the folder setting first: run `.daily-dev/bin/dd-config get projectSkills.dir` from the repository root, using `projectSkills.dir` (default unset). Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the defaults; if it exits 1, use the defaults and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. When it is set, that folder is where project skills live. Leave out skills an installer manages, such as a folder with the same name as one in `~/.daily-dev/repo/codex/skills/`: their updates overwrite local edits.
+- **Project glossary** — `CONCEPTS.md` at the repository root, when it exists: the project's shared vocabulary, one entry per term.
 
-A note is one memory file, one skill, or one top-level section of an instruction file. List the notes with their layer and whether git tracks them (`git ls-files --error-unmatch <path>`): an untracked note, such as a memory file, has no history in this repository to restore it from.
+A note is one memory file, one skill, one glossary entry, or one top-level section of an instruction file. List the notes with their layer and whether git tracks them (`git ls-files --error-unmatch <path>`): an untracked note, such as a memory file, has no history in this repository to restore it from.
 
 If no layer holds a note, say so, call `update_plan` with a shortened step list that omits the remaining steps, then update or check the active plan and proceed to any remaining task.
 
@@ -79,6 +80,8 @@ Rules that decide the hard cases:
 - **Guidance against code.** When independent evidence says a note's guidance still governs and the code stopped following it, Keep the note and report the conflict as a possible regression. This skill does not change code.
 - **Consolidate or keep apart.** Would someone looking up this topic later be better served by separate notes (different problems, different audiences, different subtrees), or would two notes only drift apart? Two notes about different problems stay separate even when they cite the same file. When the subsumed note adds nothing unique, it is a Delete.
 - **Project memory.** A signal that comes only from project memory never justifies Replace or Delete of another note on its own; it corroborates codebase evidence or prompts a deeper look.
+- **Glossary entries.** An entry defines a concept, not its implementation: code that no longer exists is no evidence the concept is gone, so retiring an entry needs positive evidence naming what replaced or removed it. An entry that names file paths, symbols, versions, or values that change is an Update that cuts them. Two entries for one concept Consolidate into the better word, keeping the other as an alias. A retired term readers will still meet in old material keeps one line under `## Retired` at the end of the file instead of a Delete.
+- **Retire condition met.** When the investigation finds a note's recorded retire condition met, the outside premise its guidance rested on is gone: classify the note from that evidence. While the tree still holds the workaround the note explains, the note stays (Keep, or Update where the evidence contradicts one of its claims) and the report recommends removing the workaround; a met condition is a reason to verify that removal, not proof it is safe. An unmet condition decides nothing, and one that could not be checked falls under **Unverifiable is not false**.
 - **No churn.** Never edit for wording, typos, or style alone.
 
 **Worth test.** A note is worth its place unless its reasoning lives elsewhere. Delete or trim a note only when a named artifact, such as a test, a lint rule, a coding standard, or an instruction file, states the same reasoning in its own text, and quote that sentence in the plan. Topical overlap is not coverage. When every claim is recoverable, Delete; when some are, Update and cut those, pointing at the artifact in one line where a reader would look for the cut text; when none are, Keep. A note whose only content is a session narrative, a list of what changed, or a restatement of a contract another file owns has no claim of its own and is a Delete.
@@ -117,7 +120,7 @@ If you are a sub-agent, or `request_user_input` is otherwise unavailable, apply 
 
 Use `update_plan` to add one step per approved edit to a project skill ("Run `$dd-create-skill` for <skill-name>") before applying anything. Then:
 
-1. **Instruction files** — Edit in place with `apply_patch`, matching the file's tone and format, and outside any block another tool manages (marked by lines such as `<!-- NAME_START -->` and `<!-- NAME_END -->`), since that tool rewrites the block on its next sync. An addition goes after the block; a change that belongs inside one is not applied, and Step 8 lists it under **Not applied**.
+1. **Instruction files and the glossary** — Edit in place with `apply_patch`, matching the file's tone and format, and outside any block another tool manages (marked by lines such as `<!-- NAME_START -->` and `<!-- NAME_END -->`), since that tool rewrites the block on its next sync. An addition goes after the block; a change that belongs inside one is not applied, and Step 8 lists it under **Not applied**.
 2. **Project memory** — Edit or remove the memory file; when you found an index that lists the note, update or remove its line there too.
 3. **Project skills** — An edit to a project skill goes through `$dd-create-skill`: run it for each approved edit, passing the change and its evidence. A Delete of a whole skill removes its folder directly.
 4. **Deletes** — Remove the file or section, and clean up the decorative inbound links found in Step 4.
@@ -131,7 +134,7 @@ Output:
 - a summary line: notes reviewed, and the count of each outcome
 - **Applied** — each change with its note and outcome
 - **Not applied** — changes the user skipped or that could not be applied, with why
-- **Open questions** — contradictions still open, possible regressions where code stopped following guidance, and unsettled notes
+- **Open questions** — contradictions still open, workarounds whose retire condition is now met, possible regressions where code stopped following guidance, and unsettled notes
 - **Verification gaps** — unverifiable claims kept, script flags confirmed as intentional, and a skipped memory layer
 - one line saying the changes are unstaged and left for the user to review and commit
 

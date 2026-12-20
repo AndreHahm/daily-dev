@@ -102,3 +102,4 @@ Then update or check the active plan and proceed to any remaining task.
 - Never refactor while red. Get to green first.
 - Change a test only when the intended behavior changed, never to make broken code pass.
 - Mock only at system boundaries. Use real collaborators for code the project owns.
+- Drive behavior through the real entry point. Add no production code path, flag, or parameter only so a test can reach behavior that entry point can already drive, because the hook ships, widens the interface, and lets the test pass on a path users never take. Passing in a substitute at a system boundary, as in [references/mocking.md](references/mocking.md), is not such a hook.

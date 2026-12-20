@@ -80,7 +80,7 @@ This scopes the survey to the shell's concern area instead of a generic sweep. K
 
 For each entry in the shell's `Open Questions` field, present it via `request_user_input` and collect the answer. Frame each question with enough context from the shell for the user to decide.
 
-Do **not** escalate other questions. If you identify a new question while reading the codebase, note it as a risk in the drafted plan's Verification or Context Files sections.
+Do **not** escalate other questions. If you identify a new question while reading the codebase, record it in the drafted plan's Open Questions: deferred to implementation when only implementation can answer it, otherwise for the user, who sees it at Step 6.
 
 If the shell's Open Questions field is empty or contains "None," skip this step entirely and proceed to Step 4.
 
@@ -134,6 +134,11 @@ spec: <spec path from original shell frontmatter>
 
 - <Guard, retry, option, or abstraction that was considered> — <why it is not built>
 
+## Open Questions
+
+- **Deferred to implementation:** <question only implementation can answer> — <the run, measurement, or code reading that will answer it>
+- **For the user:** <conflict or decision left open> — <the options and what each costs>
+
 ## Context Files
 
 - `<path/to/file1>` — <why it matters>
@@ -149,7 +154,8 @@ State the plan path before proceeding.
 - **Implementation Steps**: Use concrete `file_path` references and named functions or symbols. Reference existing functions and utilities from the Pattern Survey instead of reinventing them. Each step describes a discrete unit of work that can be tracked independently during execution.
 - **Verification**: Describe how to know the change actually works. Prefer specific test commands, named test files, or named smoke checks over vague phrases like "run the tests." Cover success cases, failure cases, and behavioral invariants; omit a group only when it does not apply. Failure cases cover the failure behavior the plan builds; a failure listed under Considered and Not Built needs no failure case. If the change has no observable behavior, say so explicitly.
 - **Key Decisions**: List each decision that shapes this shell's implementation, with what it was chosen over and why. Mark a decision *Settled by the user* only when the source spec records it as the user's choice between named options; a choice made during expansion is not settled.
-- **Unrequested safeguards**: Add a guard, retry, fallback, option, or abstraction the request did not ask for only when an existing contract requires it, when leaving it out causes harm that would go unnoticed until it is costly to undo (lost or corrupted data, a silently wrong result), or when adding it later is expensive (stored data, a public interface, money, security). List every other one you considered under Considered and Not Built with the reason. This rule never trims requested scope.
+- **Unrequested safeguards**: Add a guard, retry, fallback, option, or abstraction the request did not ask for only when an existing contract requires it, when leaving it out causes harm that would go unnoticed until it is costly to undo (lost or corrupted data, a silently wrong result), or when adding it later is expensive (stored data, a public interface, money, security). When unsure whether leaving one out lets such harm through, build it. List every other one you considered under Considered and Not Built with the reason. This rule never trims requested scope: a safeguard, or a narrow reading of the request, that would delay, gate, cap, or skip part of what was asked is not built in its place. Plan the request as asked and record the conflict under Open Questions, so the user decides the trade-off instead of finding the cut later.
+- **Open Questions**: Record a question only implementation can answer (how code behaves at runtime, what a measurement shows, what a call returns) as deferred to implementation, with what will answer it, instead of planning as if it were settled. A question the codebase or docs can answer now is answered before writing, not deferred. A "For the user" entry is a question or conflict this skill has no step to ask about, such as one found after Step 3 or a survey conflict with the shell's contract; the user sees it at Step 6. Omit the section when it is empty.
 - **Context Files**: Curate the minimum set needed to become productive. Do not dump every file touched — only the ones that anchor understanding.
 - **Scope**: Plan content describes what to build. Do not include task tracking, skill loading, or commit instructions — those are execution-wrapper concerns. Test commands belong in Verification only, not in Implementation Steps.
 
@@ -161,13 +167,13 @@ Re-read the shell at `<artifacts>/shells/<shell-slug>.md` and the drafted plan a
 - **Consumes** — Every dependency listed in the shell's Consumes is referenced in the Implementation Steps, Context Files, or Pattern Survey.
 - **Covers** — Every spec requirement listed in the shell's Covers is addressed by the Implementation Steps.
 - **Context fidelity** — The plan's Context preserves the intent of the shell's Context (verbatim or lightly edited, not reinterpreted).
-- **Scope** — The plan does not add artifacts or responsibilities beyond the shell's Produces. Scope creep belongs in a new shell, not this plan.
+- **Scope** — The plan does not add artifacts or responsibilities beyond the shell's Produces. Scope creep belongs in a new shell, not this plan. Nor does it shrink the contract: no safeguard or narrow reading delays, gates, caps, or skips part of a Produces or Covers entry. Such a conflict is planned as the shell states it and recorded under Open Questions.
 
 If every item passes, proceed to Step 6. If any item fails, revise the plan to close the gap and re-verify before proceeding. Do not delete the shell while any check is failing.
 
 ## Step 6: Present Summary and Gate
 
-Present a brief summary of the expanded plan: the essence of what it builds and the key decisions behind it, short enough to read at a glance so the user does not have to read the full plan file. When the plan delivers user-facing value, also present a short list of user stories capturing what someone gains from it. Skip the stories for changes with no user-facing gain, such as internal refactors or infrastructure work. Fit both to the plan rather than a fixed template.
+Present a brief summary of the expanded plan: the essence of what it builds and the key decisions behind it, short enough to read at a glance so the user does not have to read the full plan file. When the plan delivers user-facing value, also present a short list of user stories capturing what someone gains from it. Skip the stories for changes with no user-facing gain, such as internal refactors or infrastructure work. Fit both to the plan rather than a fixed template. Then list each "For the user" entry under the plan's Open Questions, so the user sees what stays open before approving.
 
 Then use `request_user_input` to offer two paths:
 
@@ -185,7 +191,7 @@ Then update or check the active plan and proceed to any remaining task.
 ## Rules
 
 - Never proceed past Step 1 if Consumes verification fails.
-- The shell's structural contract (Produces, Consumes, Covers) is authoritative. If the pattern survey reveals conflicts, note them in the plan's Context or Verification sections rather than altering the contract.
+- The shell's structural contract (Produces, Consumes, Covers) is authoritative. If the pattern survey reveals conflicts, record them under the plan's Open Questions for the user rather than altering the contract.
 - The plan file is the only output. Do not write code, scaffolding, or other project files.
 - Delete the source shell only after the plan file has been written successfully, Step 5 verification has passed, and the user has approved the plan at Step 6. Never delete before.
 - Do not run `$dd-review-plan` or any review skills here.

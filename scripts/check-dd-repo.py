@@ -5,8 +5,9 @@ Usage: scripts/check-dd-repo.py   (from anywhere; Python 3 standard library only
 Prints one line per problem and exits non-zero when any check fails.
 
 Checks:
-  1. Skill frontmatter: `name` matches the folder, carries the dd- prefix, and a
-     `description` exists.
+  1. Skill frontmatter: `name` matches the folder, carries the dd- prefix, a
+     `description` exists, and no unquoted value holds ` #` on its first or a
+     continuation line, which YAML reads as the start of a comment.
   2. Skill index: every skill is listed in its edition's SKILL-INDEX.md, and
      every skill link in the index points at an existing skill.
   3. Edition parity: both editions ship the same skills and hooks, apart from
@@ -105,10 +106,12 @@ CODEX_LARGE_FILES = {
         "dd-create-skill Step 4 reads it in line ranges",
 }
 # A subagent starts in the user's project, so a reference it is told to read needs an absolute path (<skill-dir>/references/...).
-SUBAGENT_BRIEF = re.compile(r"\b(?:subagent|sub-agent|Agent tool|spawn_agent|instruct)", re.I)
+SUBAGENT_BRIEF = re.compile(r"\b(?:subagent|sub-agent|Agent tool|spawn_agent|instruct(?:s|ed|ing)?\b)", re.I)
 RELATIVE_REFERENCE_READ = re.compile(r"\breads?\b.{0,40}?\[?`?references/[\w-]+\.md", re.I)
 OWN_REFERENCE = re.compile(r"\bif you are a sub-?agent\b", re.I)
 IMPLICIT_OFF = re.compile(r"^[^#\n]*\ballow_implicit_invocation:\s*false\b", re.M | re.I)
+# In an unquoted YAML value, whitespace followed by # starts a comment that cuts the value off.
+UNQUOTED_COMMENT = re.compile(r"(?:^|\s)#")
 SKIP_DIRS = {".git", ".temp", ".claude", ".agentkit", ".daily-dev", ".idea", "plans", "node_modules"}
 
 problems = []
@@ -131,8 +134,34 @@ def frontmatter(text):
     for line in m.group(1).splitlines():
         kv = re.match(r"([A-Za-z_-]+):\s*(.*)$", line)
         if kv:
-            fields[kv.group(1)] = kv.group(2).strip().strip('"')
+            value = kv.group(2).strip()
+            if not value.startswith(("'", '"')):
+                value = UNQUOTED_COMMENT.split(value, 1)[0]
+            fields[kv.group(1)] = value.strip('"')
     return fields
+
+
+def unquoted_comments(text):
+    """Frontmatter keys whose unquoted value holds ` #`, on its first line or an indented continuation line of a
+    plain multi-line value, which YAML reads as a comment."""
+    m = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    if not m:
+        return []
+    found = []
+    plain = None  # the key whose plain (unquoted, not block) value may continue on the next lines
+    for line in m.group(1).splitlines():
+        kv = re.match(r"([A-Za-z_-]+):\s*(.*)$", line)
+        if kv:
+            value = kv.group(2)
+            plain = kv.group(1) if value and not value.startswith(("'", '"', "|", ">")) else None
+            if plain and UNQUOTED_COMMENT.search(value) and plain not in found:
+                found.append(plain)
+        elif plain and line[:1].isspace() and line.strip():
+            if UNQUOTED_COMMENT.search(line.strip()) and plain not in found:
+                found.append(plain)
+        else:
+            plain = None
+    return found
 
 
 def skills(edition):
@@ -174,6 +203,8 @@ def check_editions():
                 problem(f"{path}: skill folder lacks the dd- prefix")
             if not fm.get("description"):
                 problem(f"{path}: frontmatter description is missing")
+            for key in unquoted_comments(texts[s]):
+                problem(f"{path}: frontmatter {key}: ` #` starts a YAML comment, which cuts the value; quote the value if the `#` is content")
             for m in FOREIGN_VOCAB[ed].finditer(texts[s]):
                 line = texts[s].count("\n", 0, m.start()) + 1
                 problem(f"{path}:{line}: other-edition vocabulary '{m.group(0)}'")
@@ -320,7 +351,7 @@ def check_invocation_and_size():
                 for f in files:
                     full = os.path.join(dirpath, f)
                     rel = os.path.relpath(full, ROOT)
-                    if f == "SKILL.md" and (frontmatter(read(rel)) or {}).get("disable-model-invocation", "").split("#")[0].strip().lower() == "true":
+                    if f == "SKILL.md" and (frontmatter(read(rel)) or {}).get("disable-model-invocation", "").lower() == "true":
                         problem(f"{rel}: frontmatter sets disable-model-invocation: true; skills invoke each other")
                     if f == "openai.yaml" and os.path.basename(dirpath) == "agents" and IMPLICIT_OFF.search(read(rel)):
                         problem(f"{rel}: sets allow_implicit_invocation: false; skills invoke each other")
@@ -337,7 +368,7 @@ def check_invocation_and_size():
 
 
 SETTING_REF = re.compile(r"`([a-z][A-Za-z]*(?:\.[A-Za-z]+)*)`\s+\(default:?\s+(?:`([^`]*)`|(unset))\)")
-DURABLE = re.compile(r"(?<![~\w/])\.daily-dev/(plans|specs|shells|ideas|improvements\.md|understand|threat-model\.md|audit\.(?:md|html)|onboarding\.(?:md|html)|swot\.(?:md|html)|codebase-map\.(?:md|html)|test-plan\.md|prototypes|issues|bakeoffs|recaps)")
+DURABLE = re.compile(r"(?<![~\w/])\.daily-dev/(plans|specs|shells|ideas|improvements\.md|understand|threat-model\.md|audit\.(?:md|html)|onboarding\.(?:md|html)|swot\.(?:md|html)|codebase-map\.(?:md|html)|test-plan\.md|prototypes|issues|bakeoffs|recaps|optimize-reports)")
 # Skills run the project copy; the user copy only restores it (dd-config bin sync).
 RESOLVER_GET = re.compile(r"(?<![~\w/])\.daily-dev/bin/dd-config get ([^`\n&|;>]+)")
 USER_COPY_GET = re.compile(r"~/\.daily-dev/bin/dd-config (?:get|show|validate|set|unset|example)\b")

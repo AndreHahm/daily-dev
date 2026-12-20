@@ -75,7 +75,8 @@ Core verification loop per test:
 2. Snapshot and verify expected UI elements exist
 3. Interact (fill forms, click buttons, navigate)
 4. Re-snapshot and verify the expected outcome
-5. Record PASS, FAIL, or SKIP
+5. Read the browser console's errors and uncaught exceptions since the navigation. An uncaught exception that the app's own code throws during the tested flow is evidence that the flow broke even when the page looks right, so the test is FAIL. Report the others without failing: an exception from a third-party script or a browser extension (its stack names a file the app does not serve), one that was already there before the flow began, and other console errors. When the browser tool cannot read the console, say so in the report.
+6. Record PASS, FAIL, or SKIP
 
 Close the browser session and stop the dev server if this skill started it.
 
@@ -132,6 +133,7 @@ Smoke Test Results:
 - [SKIP] Test 3: description — [needs human verify, or the human-only step]
 
 Overall: PASS | PARTIAL | UNVERIFIED | FAIL — X/Y passed, Z skipped
+Console errors: [web runs only: each error with its test and page, "none", or "console not readable"]
 ```
 
 Overall is PASS when every test passed, FAIL when any failed, PARTIAL when none failed and some passed but some were skipped, and UNVERIFIED when none failed and none passed: a run that verified nothing is not a partial pass. Mark flaky tests in the results.

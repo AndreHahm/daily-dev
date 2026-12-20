@@ -47,7 +47,8 @@ If the task references an existing spec at `<artifacts>/specs/<slug>.md` (when a
 
 - In Step 4, skip escalation for any product decision the spec resolves. Only escalate questions the spec did not answer.
 - In Step 5, skip deep-dive areas the spec covers. Only discuss areas the spec did not address.
-- Forward the spec's slug as the plan slug so the plan and spec share a slug. If `<artifacts>/plans/<spec-slug>.md` already exists, do not auto-suffix (that would break the shared-slug invariant). Use `AskUserQuestion` to ask whether to overwrite or pick a different slug, mirroring Step 1's explicit-slug collision handling.
+- Forward the spec's slug as the plan slug so the plan and spec share a slug. If `<artifacts>/plans/<spec-slug>.md` already exists, do not auto-suffix (that would break the shared-slug invariant). Use `AskUserQuestion` to ask whether to overwrite or pick a different slug, mirroring Step 1's explicit-slug collision handling. Whatever slug the plan ends up with, open its Context with `Drafted from <spec path>.` so a review finds the spec even when the slugs differ.
+- Before the Step 5 Scope Check, confirm every spec requirement (each `R<N>`) will be planned by an Implementation Step or explicitly deferred. A deferral the spec does not already make is a scope cut, so name it in the call-outs. In Step 6, list each deferral under Considered and Not Built with the reason, marked *Confirmed by the user* once the Scope Check confirm covers it. A requirement that silently drops out surfaces only after implementation.
 
 A question is resolved by the spec only when the spec makes a definitive statement that answers it. Mentions without a chosen direction, open questions in the spec, and deferred decisions do not count as resolved; escalate those normally.
 
@@ -61,8 +62,10 @@ Run the `/dd-survey-patterns` skill with the confirmed task description. Keep th
 
 Ground library and framework choices in current reality before escalating decisions.
 
-1. **Scan for matching skills.** Compare the task description against available skill trigger descriptions. For each unambiguous match, run the skill via the Skill tool. This loads decision-level guidance (idiomatic patterns, known pitfalls, version constraints) before product decisions are made. If unsure, do not load.
-2. **Look up library docs.** For libraries or frameworks the task clearly depends on, query documentation MCP tools (or WebSearch as a fallback) when the decision hinges on current library state such as whether a feature exists, which versions support it, or whether an API has been deprecated.
+1. **Use the resources the user named.** A CLI, MCP server, URL, file, or artifact the user named is a required input, not a suggestion. Look for it (`command -v`, read, fetch) before concluding it is unavailable, and use it in place of a generic alternative. When one is missing or fails, say so and use `AskUserQuestion` to offer **Fix it or point me to it** (Recommended), **Use <the alternative you would use>**, or **Stop**; when you cannot ask, stop and report what is missing. Never substitute silently, because the user would believe the plan rests on the source they chose.
+2. **Scan for matching skills.** Compare the task description against available skill trigger descriptions. For each unambiguous match, run the skill via the Skill tool. This loads decision-level guidance (idiomatic patterns, known pitfalls, version constraints) before product decisions are made. If unsure, do not load.
+3. **Look up library docs.** For libraries or frameworks the task clearly depends on, query documentation MCP tools (or WebSearch as a fallback) when the decision hinges on current library state such as whether a feature exists, which versions support it, or whether an API has been deprecated.
+4. **Run requested external research.** When the user asks for prior art, competitors, alternatives, or best practices, that research is required and runs here with the web search or fetch tools, even when local patterns look sufficient. Without such tools, say so and state in the plan's Context that the research did not run and which conclusions rest on assumption, rather than answering from memory as if researched. Put each finding where it changed a decision, such as a Key Decision's reason, not in a separate summary.
 
 Keep findings at the decision level: what a library can do, which approach is idiomatic, which version to target. Do not embed specific API signatures or code snippets into the plan. Those belong at execution time, where the same skills are re-loaded.
 
@@ -162,6 +165,11 @@ How to verify the change works end-to-end after implementation:
 
 - <Guard, retry, option, or abstraction that was considered> — <why it is not built>
 
+## Open Questions
+
+- **Deferred to implementation:** <question only implementation can answer> — <the run, measurement, or code reading that will answer it>
+- **For the user:** <conflict or decision left open> — <the options and what each costs>
+
 ## Context Files
 
 Files to read in full before starting implementation:
@@ -176,13 +184,14 @@ Files to read in full before starting implementation:
 - **Implementation Steps**: Use concrete `file_path` references and named functions or symbols. Reference existing functions and utilities from the Pattern Survey instead of reinventing them. Each step describes a discrete unit of work that can be tracked independently during execution.
 - **Verification**: Describe how to know the change actually works. Prefer specific test commands, named test files, or named smoke checks over vague phrases like "run the tests." Cover success cases, failure cases, and behavioral invariants; omit a group only when it does not apply. Failure cases cover the failure behavior the plan builds; a failure listed under Considered and Not Built needs no failure case. If the change has no observable behavior, say so explicitly.
 - **Key Decisions**: List each decision that shapes the implementation, with what it was chosen over and why. Mark a decision *Settled by the user* only when the user made it in Step 4 or Step 5 with the trade-off in view. A proposal of yours that the user did not object to, or a call the user left to you ("you decide"), is not settled.
-- **Unrequested safeguards**: Add a guard, retry, fallback, option, or abstraction the request did not ask for only when an existing contract requires it, when leaving it out causes harm that would go unnoticed until it is costly to undo (lost or corrupted data, a silently wrong result), or when adding it later is expensive (stored data, a public interface, money, security). List every other one you considered under Considered and Not Built with the reason. This rule never trims requested scope.
+- **Unrequested safeguards**: Add a guard, retry, fallback, option, or abstraction the request did not ask for only when an existing contract requires it, when leaving it out causes harm that would go unnoticed until it is costly to undo (lost or corrupted data, a silently wrong result), or when adding it later is expensive (stored data, a public interface, money, security). When unsure whether leaving one out lets such harm through, build it. List every other one you considered under Considered and Not Built with the reason. This rule never trims requested scope: a safeguard, or a narrow reading of the request, that would delay, gate, cap, or skip part of what was asked is not built in its place. Plan the request as asked and put the conflict to the user as a Step 4 decision, recording it under Open Questions only when the user leaves it open, so the user decides the trade-off instead of finding the cut later.
+- **Open Questions**: Record a question only implementation can answer (how code behaves at runtime, what a measurement shows, what a call returns) as deferred to implementation, with what will answer it, instead of planning as if it were settled. A question the codebase, docs, or user can answer now is answered before writing, not deferred. A "For the user" entry is a conflict or decision the user chose to leave open when asked, with the options and what each costs. Omit the section when it is empty.
 - **Context Files**: Curate the minimum set needed to become productive. Do not dump every file touched — only the ones that anchor understanding.
 - **Scope**: Plan content describes what to build. Do not embed task tracking, skill loading, `/dd-finalize` invocation, or commit instructions in the plan content — those are execution-wrapper concerns. Test commands belong in Verification only, not in Implementation Steps.
 
 ## Step 7: Present Summary and Finalize
 
-Present a brief summary of the drafted plan: the essence of what it builds and the key decisions behind it, short enough to read at a glance so the user does not have to read the full plan file. When the plan delivers user-facing value, also present a short list of user stories capturing what someone gains from it. Skip the stories for changes with no user-facing gain, such as internal refactors or infrastructure work. Fit both to the plan rather than a fixed template.
+Present a brief summary of the drafted plan: the essence of what it builds and the key decisions behind it, short enough to read at a glance so the user does not have to read the full plan file. When the plan delivers user-facing value, also present a short list of user stories capturing what someone gains from it. Skip the stories for changes with no user-facing gain, such as internal refactors or infrastructure work. Fit both to the plan rather than a fixed template. Then list each "For the user" entry under the plan's Open Questions, so the user sees what stays open before approving.
 
 Then use `AskUserQuestion` to offer two paths:
 

@@ -35,6 +35,8 @@ If no source exists, present this message: "No findings to build a backlog from.
 
 ### Issue Themes
 
+First check whether the repository is a fork: `gh repo view --json isFork,parent,hasIssuesEnabled`. For a fork, also read the upstream repository (`parent`, as `<owner>/<name>`): users usually report problems there, and a fork's own issues are often disabled, in which case read only the upstream. Run each fetch below once per repository, adding `-R <owner>/<name>` for the upstream, and cite upstream issues as `<owner>/<name>#<N>`.
+
 Fetch the open issues and the issues closed in the last 30 days, where `<since>` is the date 30 days ago as `YYYY-MM-DD`:
 
 ```bash
@@ -43,6 +45,8 @@ gh issue list --state closed --search "closed:>=<since>" --limit 200 --json numb
 ```
 
 Read an issue's body (`gh issue view <N> --json body`) only when its title leaves the problem unclear. Drop issues closed as not planned and duplicates, recognized by their close reason or label first and by content otherwise. Cluster the rest by root cause or system area, not by symptom, into at most 8 themes, each with an ID (`IT1`, `IT2`, ...) and its issue numbers. Closed issues alone never make a theme. A theme with both open and recently closed issues suggests earlier fixes did not hold; weigh it heavily when they describe the same failure. Judge each theme's severity, breadth, and recurrence from what the issues describe, not from reaction or comment counts: severity and breadth inform Impact in Step 2, and recurrence informs Risk reduction. Theme IDs serve as finding IDs in Step 2.
+
+Report the tracker coverage in the Input Summary's Notes, per repository: how many issues were fetched, how many were analyzed, and how many were excluded and why. When a fetch returned as many issues as its `--limit`, the tracker may hold more, so give that count as a lower bound ("at least 200 open") and say the themes cover only the fetched issues.
 
 When the fetch fails or no theme forms, say why and stop the way the no-source case above does.
 
@@ -80,7 +84,7 @@ Output the backlog as text using this template:
 - **Main risks:** <top weaknesses, threats, and gaps, with IDs>
 - **Main opportunities:** <with IDs>
 - **Goals and constraints:** <as given, with the document they come from, or "None stated">
-- **Notes:** <source caveats such as issues fetched and dropped, a fetch limit reached, or a verification that was not independent; or "None">
+- **Notes:** <source caveats such as the tracker coverage (issues fetched, analyzed, and excluded, a lower bound when a fetch hit its limit), or a verification that was not independent; or "None">
 
 ## Features
 

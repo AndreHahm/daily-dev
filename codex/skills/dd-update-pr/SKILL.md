@@ -12,7 +12,7 @@ Read the current PR title and body, analyze what changed in the session, and dra
 Fetch the current PR details:
 
 ```bash
-gh pr view [PR_NUMBER] --json number,title,body,baseRefName,headRefName,updatedAt,commits
+gh pr view [PR_NUMBER] --json number,title,body,author,baseRefName,headRefName,updatedAt,commits
 ```
 
 Omit PR_NUMBER to auto-detect from current branch.
@@ -64,6 +64,7 @@ Derive the PR description from the full diff, not from individual commits. The d
 2. Use the incremental diff (since last body edit) to understand what's new, but frame everything in the context of the whole PR
 3. Check if the changes introduce runtime flows or state transitions that warrant diagrams (see Diagrams section below)
 4. Collect new issue references from the branch name, the commit messages, and the conversation (see Issue References below)
+5. Collect the other contributors: the commit authors in the Step 1 `commits` list (each `authors` entry carries a name, email, and login) and the people their trailers name (`git log --format='%(trailers:key=Co-authored-by,valueonly)' "origin/<base>..HEAD"`), leaving out bot accounts and the person shipping, the PR's `author`. One person can commit under several emails, so match that person by GitHub login or by any name or email that the commits with that login carry. When there are any, read the repository's squash settings: `gh api 'repos/{owner}/{repo}' --jq '[.allow_squash_merge, .squash_merge_commit_message]'`. A `null` field counts as unreadable, since the field can be missing for an account without push access.
 
 ## Step 5: Draft Updated Title and Description
 
@@ -78,6 +79,9 @@ Write an updated title and body that:
 - **Removes what's stale** — drop descriptions of work that was reverted or replaced
 - **Updates diagrams** — if existing Mermaid diagrams are present, update them to reflect the current state; if they describe reverted code, remove them; if new changes warrant diagrams, add them
 - **Keeps the template** — if Step 2 found a template, keep its headings, fields, and checklists even when the current body dropped some, and follow any PR rules the contribution guide sets; when the template, the guide, or the project instructions ask for exactly the template, add no other sections and put any diagram inside the closest template section or leave it out
+- **Ticks only what this run verified** — tick a template checkbox only for what this run verified, such as a check it ran or a fact it confirmed in the diff, and leave the rest unticked, saying why next to the box when the reason is not obvious, because a ticked box tells the reviewer the item was done; keep boxes already ticked in the current body, and point out next to the draft any that the new changes may have made untrue
+- **Adds no breaking marker** — when the title takes a type prefix, prefer `fix:` over `feat:` when both fit, and add no `!` to the title or `BREAKING CHANGE:` line to the body unless the user confirms it, keeping one the current title or body already has. A squash merge can turn the title and body into the commit message, and release tooling that reads Conventional Commits can treat the marker as a breaking change and raise the version for it: to a new major version, or, in projects still before 1.0, depending on how the tool is configured, to a new minor one
+- **Keeps contributor credit** — a squash merge lands the PR as one commit with one author, so other contributors keep their credit only through `Co-authored-by:` trailers in its message, which can be taken from the PR body. Add trailers only when `allow_squash_merge` is true and `squash_merge_commit_message` is `PR_BODY`, because only then does the squash commit's message come from the body. With the default `COMMIT_MESSAGES` (and with `BLANK`, which keeps no body), GitHub builds the message itself, and with `COMMIT_MESSAGES` it adds the co-author trailers on its own (seen on a squash commit of a repository with that setting, checked 2026-12-19); when squash merges are off, a merge keeps every commit and its author, so add no trailers either. Keep the existing trailers; when Step 4 found contributors the body does not credit yet and those settings hold, add one `Co-authored-by: Name <email>` line each, keeping all trailers as the last paragraph after any template sections so git parses them. Copy each name and email exactly as recorded and never invent one; credit a contributor without a recorded email by name in the prose. When the settings could not be read, say next to the draft that the merge settings could not be determined and ask whether to add the trailers; when no answer is possible, add none and say so
 - **Keeps issue references** — keep every existing closing reference (any GitHub closing keyword such as `Fixes`, `Closes`, or `Resolves`, in any form or case, including cross-repo references) and every `Related:` reference unless the user asks to remove one; add new ones by the Issue References rules below
 
 ## Step 6: Confirm with User

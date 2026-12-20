@@ -21,6 +21,7 @@ Group Apply findings by file path and apply in file order to minimize context sw
 2. Verify the finding still applies to the current code
 3. Make the fix
 4. If the finding renames an identifier, search the file for all occurrences of the old name before marking the fix complete. The cited location is often only one of several references.
+5. If the finding supersedes text, such as a statement in a plan, spec, doc, or comment that the finding corrects, rewrite or remove that text in place. Add no resolution note, strikethrough, or "superseded" marker beside it: the reader would have two versions to reconcile. When the fix would state a rule a second time, state it once, in the place that owns it, and cite that place wherever else it applies instead of repeating it.
 
 If a finding references code that has changed since it was generated (e.g., by a prior fix in this same run), re-assess whether it still applies. Skip if the code has diverged.
 

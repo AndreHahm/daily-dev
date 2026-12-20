@@ -42,6 +42,10 @@ Read in full:
 - Files the user referenced in their original request (if any)
 - Every file path the plan references in the Context, Pattern Survey, and Implementation Steps sections
 
+Then confirm that the files, symbols, and behavior the plan relies on still exist and still work as the plan describes, since the code may have moved on since the plan was written. Resolve a gap that the plan's own scope covers, such as a renamed file the plan clearly means, and state it. When a gap needs a substitute that would change a contract the plan relies on, or the plan's own design, do not invent one: report the gap and use `AskUserQuestion` to let the user choose between refining the plan with `/dd-refine-plan` (Recommended) and stopping. On refine, run the `/dd-refine-plan` skill, then repeat Steps 1 and 2 with the refined plan; this happens before execution starts in Step 3. On stop, or when `AskUserQuestion` is unavailable, report the gap, mark the remaining tasks deleted with `TaskUpdate`, then use the TaskList tool and proceed to any remaining task.
+
+A file, symbol, or behavior that the plan's own steps create, change, or remove, and that already matches the result those steps describe, is not a gap: an earlier run of this plan may have built it. Name the Implementation Steps whose results already appear in place, so Step 3 confirms them instead of rebuilding them.
+
 ## Step 3: Run `/dd-implement` Skill
 
 Run the `/dd-implement` skill. The plan file, its file references, and its Verification section are already in conversation context from Step 1.
@@ -52,7 +56,7 @@ After `/dd-implement` completes, set the plan's frontmatter `status:` to `done`.
 
 ## Rules
 
-- The plan file is read-only during execution. If revisions are needed, run `/dd-refine-plan` or `/dd-draft-plan` separately.
+- The plan file is read-only from Step 3 on. Revise it only through `/dd-refine-plan` or `/dd-draft-plan`: before Step 3 as Step 2 describes, otherwise separately.
 - Never skip Step 2.
 - Never enumerate or execute the plan's Implementation Steps inline. The work runs through `/dd-implement`. Restating steps as a turn-level narration counts as inline execution and bypasses the delegation.
 - If the plan's Implementation Steps or Verification include `git commit`, `git push`, or PR creation, halt before Step 3 and ask the user to remove them via `/dd-refine-plan`.
