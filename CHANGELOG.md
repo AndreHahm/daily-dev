@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.15](https://github.com/AndreHahm/daily-dev/compare/v0.2.14...v0.2.15) (2026-12-20)
+
+
+### Bug Fixes
+
+* account for the Codex sandbox in port and process checks ([#138](https://github.com/AndreHahm/daily-dev/issues/138)) ([2ca6df8](https://github.com/AndreHahm/daily-dev/commit/2ca6df8b8873fb47ba3c1452045eec19c2ebc8a0))
+
 ## [0.2.14](https://github.com/AndreHahm/daily-dev/compare/v0.2.13...v0.2.14) (2026-12-20)
 
 
