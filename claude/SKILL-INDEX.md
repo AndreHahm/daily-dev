@@ -119,6 +119,7 @@ Paths under `.daily-dev/` below name the default artifact root; a team can move 
 | Skill | What It Does | Uses |
 |---|---|---|
 | [`/dd-code-style`](skills/dd-code-style/SKILL.md) | Enforce mirror, reuse, and symmetry principles | |
+| [`/dd-dev-standards`](skills/dd-dev-standards/SKILL.md) | Apply Daily-Dev's toolchain, check, dependency, and CI defaults where the project has made no choice, per `standards.mode` | |
 | [`/dd-frontend-design`](skills/dd-frontend-design/SKILL.md) | Design guidelines for distinctive, production-grade frontend interfaces | |
 | [`/dd-github-voice`](skills/dd-github-voice/SKILL.md) | Shared writing style rules for GitHub-facing output (PR comments, descriptions, titles) | [`/dd-plain-prose`](skills/dd-plain-prose/SKILL.md) |
 | [`/dd-plain-prose`](skills/dd-plain-prose/SKILL.md) | Shared prose style: seven sentence tests, a catalog of AI writing tells, and edit limits; author, edit, and detect modes | |
