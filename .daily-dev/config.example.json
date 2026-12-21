@@ -47,6 +47,12 @@
     "//devServerPort": "Port the development server listens on. Read by: dd-exploratory-test, dd-polish-ui, dd-preview, dd-smoke-test.",
     "devServerPort": null
   },
+  "standards": {
+    "//mode": "How the Daily-Dev development standards meet a project's own choices: greenfield applies them only where the project has made no choice, advise also suggests changes for deviations, enforce also makes deviations review findings. Values: greenfield, advise, enforce. Read by: dd-dev-standards.",
+    "mode": "greenfield",
+    "//taskRunner": "Task-runner file a project gets when it has none: a Makefile, a justfile, or none. Values: make, just, none. Read by: dd-dev-standards.",
+    "taskRunner": "make"
+  },
   "reports": {
     "//format": "Format for every report skill without a setting of its own: md writes only the Markdown file, which other skills read; both also writes the HTML page. Unset: each report keeps its own default. Values: md, both. Read by: dd-audit, dd-map-codebase, dd-onboard, dd-swot-analysis.",
     "format": null,
