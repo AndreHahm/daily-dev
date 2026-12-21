@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.18](https://github.com/AndreHahm/daily-dev/compare/v0.2.17...v0.2.18) (2026-12-21)
+
+
+### Features
+
+* **dd-dev-standards:** add development standards skill ([#145](https://github.com/AndreHahm/daily-dev/issues/145)) ([e3a60f8](https://github.com/AndreHahm/daily-dev/commit/e3a60f872d46f683d59d1867657fd88fe6aa5f04))
+
 ## [0.2.17](https://github.com/AndreHahm/daily-dev/compare/v0.2.16...v0.2.17) (2026-12-21)
 
 
