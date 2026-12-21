@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.20](https://github.com/AndreHahm/daily-dev/compare/v0.2.19...v0.2.20) (2026-12-21)
+
+
+### Features
+
+* **dd-setup-project:** scaffold project tooling from the development standard ([#149](https://github.com/AndreHahm/daily-dev/issues/149)) ([ac5ff7a](https://github.com/AndreHahm/daily-dev/commit/ac5ff7a9a922c63db9a1197c2a4223be82fcc172))
+
 ## [0.2.19](https://github.com/AndreHahm/daily-dev/compare/v0.2.18...v0.2.19) (2026-12-21)
 
 
