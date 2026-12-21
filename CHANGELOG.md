@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.23](https://github.com/AndreHahm/daily-dev/compare/v0.2.22...v0.2.23) (2026-12-21)
+
+
+### Features
+
+* **skills:** add NFR, failure-mode, test-layer, security-probe, and bisection guidance ([#155](https://github.com/AndreHahm/daily-dev/issues/155)) ([3f0f39b](https://github.com/AndreHahm/daily-dev/commit/3f0f39bb8839c106d40376653b6b4a2626e72c85))
+
 ## [0.2.22](https://github.com/AndreHahm/daily-dev/compare/v0.2.21...v0.2.22) (2026-12-21)
 
 
