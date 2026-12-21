@@ -1,6 +1,6 @@
 # Go
 
-The toolchain for Go modules: the Go command builds, tests, and vets; golangci-lint lints and formats; govulncheck checks dependencies for known vulnerabilities. Checked with Go 1.27.5, golangci-lint 2.16.0, and govulncheck 1.9.0 on 2026-12-21.
+The toolchain for Go modules: the Go command builds, tests, and vets; golangci-lint lints and formats; govulncheck checks dependencies for known vulnerabilities. Checked with Go 1.27.5, golangci-lint 2.16.0, and govulncheck 1.11.0 on 2026-12-21.
 
 ## Module Setup
 
