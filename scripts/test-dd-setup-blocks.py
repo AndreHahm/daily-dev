@@ -183,6 +183,8 @@ CLAUDE_INSTALL = [
     ".claude.taskContinuation = {enabled: true}",
     ".claude.permissionPresets = ((",
     "dd-readonly.json   # repeat",
+    '--arg p "$hookcmd/dd-python-shims.sh$hooktail"',
+    ".claude.pythonShims = {enabled: true}",
 ]
 
 
@@ -221,7 +223,9 @@ def test_claude(tmp):
     check(len(stop) == 1 and "matcher" not in stop[0] and stop[0]["hooks"][0].get("type") == "command", "claude install: the Stop group should be one command hook with no matcher")
     check(commands(hooks, "PostToolUse") == [hooks_dir + "dd-secret-scrub.sh"], "claude install: PostToolUse should hold the scrub hook once")
     check(commands(hooks, "Stop") == [hooks_dir + "dd-task-continuation.sh"], "claude install: Stop should hold the continuation hook once")
-    check([g.get("matcher") for g in hooks.get("SessionStart", [])] == ["compact"], "claude install: SessionStart should hold one compact group")
+    check_reg(hooks, "SessionStart", hooks_dir + "dd-python-shims.sh", [], "claude install")
+    check("matcher" not in group_of(hooks, "SessionStart", hooks_dir + "dd-python-shims.sh")[0], "claude install: the Python shims group should have no matcher, so it runs on every session start")
+    check([g.get("matcher") for g in hooks.get("SessionStart", [])] == ["compact", None], "claude install: SessionStart should hold one compact group and one Python shims group")
     deny, allow = s["permissions"].get("deny", []), s["permissions"].get("allow", [])
     check(len(deny) == len(set(deny)) and len(allow) == len(set(allow)), "claude install: permission rules should not repeat")
     check(set(deny) == set(user_deny) | set(base["deny"]) | set(trip["deny"]) | set(ro.get("deny", [])) | set(dev.get("deny", [])), "claude install: deny should be the user rules plus every preset")
@@ -231,7 +235,7 @@ def test_claude(tmp):
     check(set(pp["managed"]["allow"]) == (set(ro.get("allow", [])) | set(dev.get("allow", []))) - set(user_allow), "claude install: managed allow should exclude rules the user already had")
     check(set(pp["managed"]["deny"]) == (set(ro.get("deny", [])) | set(dev.get("deny", []))) - set(user_deny) - set(base["deny"]) - set(trip["deny"]), "claude install: managed deny should exclude rules already present")
     check(sp["presets"] == ["dd-security-baseline", "dd-security-tripwires"] and pp["presets"] == ["dd-dev-tools", "dd-readonly"], "claude install: config should list each preset once")
-    check(sp["enabled"] is True and c["claude"]["taskContinuation"] == {"enabled": True}, "claude install: features should be marked enabled")
+    check(sp["enabled"] is True and c["claude"]["taskContinuation"] == {"enabled": True} and c["claude"]["pythonShims"] == {"enabled": True}, "claude install: features should be marked enabled")
     check(s.get("model") == "opus" and all(c.get(k) == v for k, v in other.items()), "claude install: unrelated keys should survive")
 
     # Update: the presets dropped one managed rule each, dropped a rule the user owns, and gained new ones.
@@ -493,10 +497,14 @@ def test_claude_repo(tmp):
     for _ in range(2):
         copy_skills(home, "claude", skills)
         run("claude/SETUP.md", 'cp ~/.daily-dev/repo/claude/hooks/dd-*.sh "$hooks/"', home, subst)
+        run("claude/SETUP.md", 'cp ~/.daily-dev/repo/claude/hooks/dd-python-shims/* "$hooks/dd-python-shims/"', home, subst)
         for marker in CLAUDE_INSTALL:
             run("claude/SETUP.md", marker, home, subst)
     check(not os.path.exists(os.path.join(home, ".claude/skills")), "claude repo install: no user-level skills folder should appear")
     check(os.access(os.path.join(root, ".claude/hooks/dd-secret-guard.sh"), os.X_OK), "claude repo install: hook scripts should be copied into the repository")
+    shims = sorted(os.listdir(os.path.join(ROOT, "claude/hooks/dd-python-shims")))
+    check(all(os.access(os.path.join(root, ".claude/hooks/dd-python-shims", n), os.X_OK) for n in shims) and len(shims) == 6,
+          "claude repo install: every Python shim should be copied into the repository and be executable")
     check(load(user_s) == {"model": "opus"}, "claude repo install: the user's settings.json should be untouched")
     s, c = load(os.path.join(root, ".claude/settings.json")), load(c_path)
     prefix, tail = 'f="$CLAUDE_PROJECT_DIR"/.claude/hooks/', '; [ ! -x "$f" ] || exec "$f"'
@@ -529,6 +537,8 @@ CODEX_INSTALL = [
     ".codex.secretProtection = {enabled: true}",
     '--arg r "$hookcmd/dd-compact-reminder.sh$hooktail"',
     ".codex.taskContinuation = {enabled: true}",
+    '--arg p "$hookcmd/dd-python-guard.sh$hooktail"',
+    ".codex.pythonShims = {enabled: true}",
 ]
 
 
@@ -549,12 +559,12 @@ def test_codex(tmp):
 
     h, c = load(h_path).get("hooks", {}), load(c_path)
     hooks_dir = f"{home}/.daily-dev/hooks/codex/"
-    check(commands(h, "PreToolUse") == [USER_HOOK, hooks_dir + "dd-secret-guard.sh", hooks_dir + "dd-secret-scrub.sh"], "codex install: PreToolUse should hold the user hook, the guard, and the scrub once each")
+    check(commands(h, "PreToolUse") == [USER_HOOK, hooks_dir + "dd-secret-guard.sh", hooks_dir + "dd-secret-scrub.sh", hooks_dir + "dd-python-guard.sh"], "codex install: PreToolUse should hold the user hook, the guard, the scrub, and the Python guard once each")
     check(commands(h, "SessionStart") == [hooks_dir + "dd-compact-reminder.sh"], "codex install: SessionStart should hold the compact reminder once")
-    for name in ("dd-secret-guard.sh", "dd-secret-scrub.sh"):
+    for name in ("dd-secret-guard.sh", "dd-secret-scrub.sh", "dd-python-guard.sh"):
         check_reg(h, "PreToolUse", hooks_dir + name, ["Bash"], "codex install")
     check_reg(h, "SessionStart", hooks_dir + "dd-compact-reminder.sh", ["compact"], "codex install")
-    check(c["codex"].get("secretProtection") == {"enabled": True} and c["codex"].get("taskContinuation") == {"enabled": True}, "codex install: features should be marked enabled")
+    check(c["codex"].get("secretProtection") == {"enabled": True} and c["codex"].get("taskContinuation") == {"enabled": True} and c["codex"].get("pythonShims") == {"enabled": True}, "codex install: features should be marked enabled")
     check(all(c.get(k) == v for k, v in other.items()), "codex install: the other edition's config and shared keys should survive")
 
     run("codex/SETUP.md", "startswith($p) | not", home)
@@ -565,7 +575,7 @@ def test_codex(tmp):
     target(fresh, "codex")
     for marker in CODEX_INSTALL:
         run("codex/SETUP.md", marker, fresh)
-    check(len(commands(load(os.path.join(fresh, ".codex/hooks.json")).get("hooks", {}), "PreToolUse")) == 2, "codex fresh install: guard and scrub should be registered once each")
+    check(len(commands(load(os.path.join(fresh, ".codex/hooks.json")).get("hooks", {}), "PreToolUse")) == 3, "codex fresh install: the guard, the scrub, and the Python guard should be registered once each")
 
 
 def tree(path):
@@ -897,15 +907,16 @@ COMPARE = {
         ],
         # autoMode "auto" keeps the CLI from adding Skill(...) allow rules, which no kept block writes.
         "answers": {"excludeSkills": [], "autoMode": "auto", "secretProtection": "hooks-baseline", "tripwires": "yes",
-                    "taskContinuation": "enable", "permissionPresets": "readonly-dev", "agentBrowser": "skip"},
-        "record": ("secretProtection", "taskContinuation", "permissionPresets"),
+                    "taskContinuation": "enable", "permissionPresets": "readonly-dev", "pythonShims": "enable",
+                    "agentBrowser": "skip"},
+        "record": ("secretProtection", "taskContinuation", "permissionPresets", "pythonShims"),
     },
     "codex": {
         "settings": ".codex/hooks.json",
         "blocks": [('cp ~/.daily-dev/repo/codex/hooks/dd-*.sh "$hooks/"', None)] + [(m, None) for m in CODEX_INSTALL],
         "answers": {"excludeSkills": [], "userInput": "skip", "maxThreads": "skip", "instructionsTarget": "user",
-                    "secretProtection": "enable", "taskContinuation": "enable"},
-        "record": ("secretProtection", "taskContinuation"),
+                    "secretProtection": "enable", "taskContinuation": "enable", "pythonShims": "enable"},
+        "record": ("secretProtection", "taskContinuation", "pythonShims"),
     },
 }
 

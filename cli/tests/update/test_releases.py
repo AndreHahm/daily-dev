@@ -764,9 +764,9 @@ def test_an_install_ahead_of_the_pin_still_runs_its_record_migrations(home, upst
     code, out = update("--yes")
     assert code == 0, out
     claude = out["targets"][0]
-    assert claude["status"] == "ahead" and [m["version"] for m in claude["migrations"]] == [12]
+    assert claude["status"] == "ahead" and [m["version"] for m in claude["migrations"]] == [12, 13]
     rec = load(config(home))["claude"]
-    assert rec["ref"] == ahead and "lastUpdateHead" not in rec and rec["configVersion"] == 12
+    assert rec["ref"] == ahead and "lastUpdateHead" not in rec and rec["configVersion"] == 13
     assert snapshot_tree(home / ".claude") == before
 
 

@@ -60,7 +60,7 @@ Run Phase 1 Step 2 to Phase 3 Step 7 once for each install target, starting with
 
 ### Step 2: Run Migrations
 
-**Current version: 8**
+**Current version: 9**
 
 Migrations change an install's files and config when Daily-Dev changes how it installs. With the CLI, `daily-dev update` runs them all (see [Update with the daily-dev CLI](#update-with-the-daily-dev-cli)); on this manual path, run the migrations up to Version 6 only, since the later ones need the CLI.
 
@@ -422,11 +422,12 @@ Never overwrite unrelated user instructions.
 
 First refresh the settings resolver with the commands from [SETUP.md](SETUP.md) Step 1, "Install the Settings Resolver". Always run them, since every skill reads its settings through the resolver. A project copy in a repository's `.daily-dev/bin/` keeps the old version until `~/.daily-dev/bin/dd-config bin sync`, run in that repository, refreshes it. Until then, a skill that asks it for a newer key gets exit 1 and says Daily-Dev needs updating, and `bin status` there reports that the copies differ.
 
-Skip the rest of this step unless `codex.secretProtection.enabled` or `codex.taskContinuation.enabled` is `true` in `$cfg`. Every command below is safe to repeat: the copy overwrites the scripts, and hooks that are already registered are skipped.
+Skip the rest of this step unless `codex.secretProtection.enabled`, `codex.taskContinuation.enabled`, or `codex.pythonShims.enabled` is `true` in `$cfg`. Every command below is safe to repeat: the copy overwrites the scripts, and hooks that are already registered are skipped.
 
 1. Reinstall the hook scripts with the commands from [SETUP.md](SETUP.md) Step 7, item 1.
 2. If `codex.secretProtection.enabled` is `true`, re-register its hooks with the commands from SETUP.md Step 7, item 2.
 3. If `codex.taskContinuation.enabled` is `true`, re-register its hook with the commands from SETUP.md Step 8, item 2.
+4. If `codex.pythonShims.enabled` is `true`, re-register its hook with the commands from SETUP.md Step 11, item 2.
 
 If the update registered a new hook, or `/hooks` lists a Daily-Dev hook as modified, tell the user to trust it in `/hooks`; Codex skips it until then. In Repository scope, teammates trust the changed hook in their own Codex too.
 

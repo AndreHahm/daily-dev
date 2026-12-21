@@ -115,6 +115,7 @@ class EditionRecord(Model):
     skillRules: list[str] | None = None  # Claude: the Skill(...) allow rules install added, the only ones it removes
     secretProtection: SecretProtection | None = None
     taskContinuation: Feature | None = None
+    pythonShims: Feature | None = None
     permissionPresets: PermissionPresets | None = None
     mcpServers: McpServers | None = None
     pendingMerges: dict[str, Any] | None = None  # skill to its merge folder and the head it merges to

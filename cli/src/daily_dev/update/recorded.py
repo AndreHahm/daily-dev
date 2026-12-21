@@ -65,7 +65,7 @@ def answers(ctx: Context) -> dict[str, Answer]:
     for question in questions.secret_protection(asked):  # the tripwire follow-up, now that the first is known
         if question.yes is not None:
             out[question.id] = question.yes
-    extra = [questions.task_continuation(asked)]
+    extra = [questions.task_continuation(asked), questions.python_shims(asked)]
     if ctx.edition.presets is not None:
         extra.append(questions.permission_presets(asked))
     for question in extra:

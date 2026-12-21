@@ -60,7 +60,7 @@ Run Phase 1 Step 2 to Phase 3 Step 7 once for each install target, starting with
 
 ### Step 2: Run Migrations
 
-**Current version: 12**
+**Current version: 13**
 
 Migrations change an install's files and config when Daily-Dev changes how it installs. With the CLI, `daily-dev update` runs them all (see [Update with the daily-dev CLI](#update-with-the-daily-dev-cli)); on this manual path, run the migrations up to Version 10 only, since the later ones need the CLI.
 
@@ -418,12 +418,13 @@ Never overwrite unrelated user instructions.
 
 First refresh the settings resolver with the commands from [SETUP.md](SETUP.md) Step 1, "Install the Settings Resolver". Always run them, since every skill reads its settings through the resolver. A project copy in a repository's `.daily-dev/bin/` keeps the old version until `~/.daily-dev/bin/dd-config bin sync`, run in that repository, refreshes it. Until then, a skill that asks it for a newer key gets exit 1 and says Daily-Dev needs updating, and `bin status` there reports that the copies differ.
 
-Skip the rest of this step unless `claude.secretProtection.enabled` or `claude.taskContinuation.enabled` is `true`, or `claude.permissionPresets.presets` is non-empty, in `$cfg`. Every command below is safe to repeat: the copy overwrites the scripts, hooks that are already registered are skipped, and rules that are not managed are never touched.
+Skip the rest of this step unless `claude.secretProtection.enabled`, `claude.taskContinuation.enabled`, or `claude.pythonShims.enabled` is `true`, or `claude.permissionPresets.presets` is non-empty, in `$cfg`. Every command below is safe to repeat: the copy overwrites the scripts, hooks that are already registered are skipped, and rules that are not managed are never touched.
 
-1. If either hook feature is enabled, reinstall the hook scripts with the commands from [SETUP.md](SETUP.md) Step 6, item 1.
+1. If any hook feature is enabled, reinstall the hook scripts with the commands from [SETUP.md](SETUP.md) Step 6, item 1.
 2. If `claude.secretProtection.enabled` is `true`, re-register its hooks with the commands from SETUP.md Step 6, item 2.
 3. If `claude.taskContinuation.enabled` is `true`, re-register its hooks with the commands from SETUP.md Step 7, item 2. This also registers hooks the feature gained since the user enabled it.
-4. If `claude.secretProtection.enabled` is `true`, reconcile the deny rules with the presets listed in `claude.secretProtection.presets`. Rules the presets gained are added and recorded as managed; managed rules the presets dropped are removed. Rules that are not managed are never touched:
+4. If `claude.pythonShims.enabled` is `true`, reinstall the shims folder and re-register its hook with the commands from SETUP.md Step 11, items 1 and 2.
+5. If `claude.secretProtection.enabled` is `true`, reconcile the deny rules with the presets listed in `claude.secretProtection.presets`. Rules the presets gained are added and recorded as managed; managed rules the presets dropped are removed. Rules that are not managed are never touched:
 
    ```bash
    . ~/.daily-dev/target-claude.sh || exit 1
@@ -435,7 +436,7 @@ Skip the rest of this step unless `claude.secretProtection.enabled` or `claude.t
    echo "added: $(jq length <<<"$new"), removed: $(jq length <<<"$drop")"
    ```
 
-5. If `claude.permissionPresets.presets` is non-empty, reconcile the allow, ask, and deny rules with those presets in the same way, tracked under `claude.permissionPresets.managed`:
+6. If `claude.permissionPresets.presets` is non-empty, reconcile the allow, ask, and deny rules with those presets in the same way, tracked under `claude.permissionPresets.managed`:
 
    ```bash
    . ~/.daily-dev/target-claude.sh || exit 1

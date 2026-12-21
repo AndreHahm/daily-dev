@@ -3,6 +3,7 @@
 from typing import Any
 
 from daily_dev.core.answers import Answer
+from daily_dev.core.editions import Scope
 from daily_dev.core.records import REMOVE, TOP_LEVEL_KEYS
 from daily_dev.core.result import Action
 from daily_dev.ops import claude_settings, presets, questions
@@ -222,6 +223,10 @@ def _continuation_value(ctx: Context) -> dict[str, Any]:
     return {"enabled": ctx.answer("taskContinuation") == "enable"}
 
 
+def _shims_value(ctx: Context) -> dict[str, Any]:
+    return {"enabled": ctx.answer("pythonShims") == "enable"}
+
+
 def _presets_value(ctx: Context) -> dict[str, Any]:
     chosen = {"readonly": [presets.READONLY], "readonly-dev": [presets.READONLY, presets.DEV_TOOLS]}
     return {"presets": chosen.get(str(ctx.answer("permissionPresets")), []), "managed": {k: [] for k in presets.KINDS}}
@@ -258,4 +263,11 @@ MIGRATIONS: tuple[Migration, ...] = (
     transition(10),
     backfill(11, claude_settings.matching),
     record_ref(12),
+    offer(
+        13,
+        "pythonShims",
+        lambda c: [questions.python_shims(c)],
+        _shims_value,
+        scopes=frozenset({Scope.user, Scope.repository}),
+    ),
 )

@@ -62,6 +62,7 @@ def test_claude_settings_and_record_match_the_blocks(blocks, home, clone, instal
         "claude.secretProtection": "hooks-baseline",
         "claude.tripwires": "yes",
         "claude.permissionPresets": "readonly-dev",
+        "claude.pythonShims": "enable",
     }
     code, out = install("--edition", "claude", "--scope", "user", "--yes", answers=answers)
     assert code == 0, out["problems"]
@@ -73,7 +74,7 @@ def test_claude_settings_and_record_match_the_blocks(blocks, home, clone, instal
     }
     assert sorted(ours["permissions"]["allow"]) == sorted(theirs["permissions"]["allow"])
     mine, shells = load(home / ".daily-dev/config.json")["claude"], load(shell / ".daily-dev/config.json")["claude"]
-    for key in ("secretProtection", "taskContinuation", "permissionPresets"):
+    for key in ("secretProtection", "taskContinuation", "permissionPresets", "pythonShims"):
         assert mine[key] == shells[key], key
 
 
@@ -85,7 +86,13 @@ def test_codex_hooks_file_matches_the_blocks_byte_for_byte(blocks, home, clone, 
         "--scope",
         "user",
         "--yes",
-        answers={"repoMode": "clone", "codex.excludeSkills": [], "codex.userInput": "skip", "codex.maxThreads": "skip"},
+        answers={
+            "repoMode": "clone",
+            "codex.excludeSkills": [],
+            "codex.userInput": "skip",
+            "codex.maxThreads": "skip",
+            "codex.pythonShims": "enable",
+        },
     )
     assert code == 0, out["problems"]
     ours = load_text(home / ".codex/hooks.json").replace(str(home), "<HOME>")
@@ -95,6 +102,7 @@ def test_codex_hooks_file_matches_the_blocks_byte_for_byte(blocks, home, clone, 
     assert (
         mine["secretProtection"] == shells["secretProtection"]
         and mine["taskContinuation"] == shells["taskContinuation"]
+        and mine["pythonShims"] == shells["pythonShims"]
     )
 
 

@@ -189,6 +189,7 @@ def for_edition(ctx: Context, *, reconfigure: bool = False) -> list[Question]:
         out += replace_sections(_with_instructions(ctx))
     out += secret_protection(ctx)
     out.append(task_continuation(ctx))
+    out.append(python_shims(ctx))
     if ed.presets is not None:
         out.append(permission_presets(ctx))
     if ed.companion:
@@ -257,6 +258,15 @@ def task_continuation(ctx: Context) -> Question:
     opts = (O("enable", "Enable"), O("skip", "Skip"))
     was = _feature(_recorded(ctx), "taskContinuation", "enable")
     return _q(ctx, "taskContinuation", "Enable the task continuation hooks?", opts, yes=was)
+
+
+def python_shims(ctx: Context) -> Question:
+    opts = (
+        O("skip", "Skip"),
+        O("enable", "Enable", "In uv projects, refuse pip, pipx, and bare python script runs, naming the uv command"),
+    )
+    was = _feature(_recorded(ctx), "pythonShims", "enable")
+    return _q(ctx, "pythonShims", "Enable the Python shims for uv projects?", opts, yes=was)
 
 
 def permission_presets(ctx: Context) -> Question:

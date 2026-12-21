@@ -33,7 +33,7 @@ The shell tool has no terminal, so run it as `daily-dev install --edition codex 
 
 When install exits 1 or 3, show its `problems` to the user and stop. Otherwise run `daily-dev doctor`: it changes nothing and names the fix for each finding. When it exits 1, offer `daily-dev repair`, which puts back what install writes and asks before anything riskier.
 
-When the user chose **Automated**, run these commands and stop following the manual steps: skip Task Tracking and Steps 1 to 10, except that for each prerequisite `daily-dev install` warns is missing, follow its subsection in [Step 3](#step-3-install-prerequisites). End with [Step 11](#step-11-quick-onboarding), which changes nothing.
+When the user chose **Automated**, run these commands and stop following the manual steps: skip Task Tracking and Steps 1 to 11, except that for each prerequisite `daily-dev install` warns is missing, follow its subsection in [Step 3](#step-3-install-prerequisites). End with [Step 12](#step-12-quick-onboarding), which changes nothing.
 
 ### Manual
 
@@ -53,7 +53,8 @@ Track these setup phases with `update_plan`:
 8. Task continuation
 9. Oracle setup
 10. MCP servers
-11. Quick onboarding
+11. Python guard
+12. Quick onboarding
 
 ## Step 1: Install Daily-Dev Codex Skills
 
@@ -590,7 +591,38 @@ Tell the user:
 
 CLI: [`cli/src/daily_dev/ops/mcp.py`](../cli/src/daily_dev/ops/mcp.py) (`table` translates `mcp.json`).
 
-## Step 11: Quick Onboarding
+## Step 11: Python Guard
+
+An optional hook that keeps the agent on uv in uv projects. `dd-python-guard.sh` runs as a `PreToolUse` hook on shell commands. When uv is installed, it asks `dd-python-policy.sh` about each command of the shell command that starts with `pip`, `pip3`, `pipx`, `python`, `python3`, or `uv`, from the folder that command runs in, and blocks the shell command when the policy refuses one. A uv project is the nearest folder at or above the command's working folder, not past the git top level, that holds `uv.lock` or `pyproject.toml`, unless that folder belongs to Poetry, PDM, or Pipenv (`poetry.lock`, `pdm.lock`, `Pipfile.lock`, or a `[tool.poetry]` or `[tool.pdm]` table). Outside a uv project, every command runs unchanged.
+
+- Refused, with the uv command to use instead: `pip` and `pip3`, `pipx`, `uv pip` (except for a tool that names its own environment with `--project`, `--directory`, `--target`, `--prefix`, or `--python`), `python -m pip`, and `python <script>` for a script inside the project. A script with inline script metadata gets `uv run --script` as the suggestion.
+- Run unchanged: `python -c`, `python -m <module>`, a program on stdin (`python`, `python -`, or interpreter options alone such as `--version`), a script outside the project, and a script under the project's `.daily-dev/`, `.claude/`, `.agents/`, or `.codex/`, so Daily-Dev's settings resolver and skill scripts keep working. Every other `uv` command runs unchanged.
+
+Codex hooks cannot change the session's environment, so the guard reads the command text instead of putting shims on `PATH`. It splits the text the way the shell quotes it, drops redirections, follows a literal `cd`, and expands a leading `~`. It sees only the commands the agent writes, never a `pip` call inside a script or a `Makefile` that a command runs, and a call by path, such as `.venv/bin/python`, passes. It allows a command it cannot read reliably: after a `cd` to a variable, a `python` command with `$` or a backtick in an argument, or a command longer than 16384 characters.
+
+Ask the user whether to enable it, with **Skip** (Recommended) and **Enable** as options. If the user skips, set `codex.pythonShims` to `{"enabled": false}` in `$cfg` and continue with the next step.
+
+1. Install the hook scripts with the commands from Step 7, item 1.
+2. Register the hook in `$h`, unless it is already registered:
+
+   ```bash
+   . ~/.daily-dev/target-codex.sh || exit 1; mkdir -p "$(dirname "$h")"; [ -f "$h" ] || echo '{"hooks": {}}' > "$h"
+   jq --arg p "$hookcmd/dd-python-guard.sh$hooktail" '
+     .hooks.PreToolUse = ((.hooks.PreToolUse // []) | if any(.[]; any(.hooks[]?; .command == $p)) then . else . + [{matcher: "^Bash$", hooks: [{type: "command", command: $p, timeout: 10}]}] end)' "$h" > "$h.dd-tmp" && mv "$h.dd-tmp" "$h"
+   ```
+
+3. Record the choice:
+
+   ```bash
+   . ~/.daily-dev/target-codex.sh || exit 1
+   jq '.codex.pythonShims = {enabled: true}' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
+   ```
+
+4. Tell the user that Codex skips new hooks until they are trusted: in the next Codex session, open `/hooks` and trust `dd-python-guard.sh`, in Repository scope once the project is trusted. `$dd-update-daily-dev` keeps it current.
+
+CLI: [`cli/src/daily_dev/ops/hooks.py`](../cli/src/daily_dev/ops/hooks.py).
+
+## Step 12: Quick Onboarding
 
 Present the user with a summary of how to get started:
 

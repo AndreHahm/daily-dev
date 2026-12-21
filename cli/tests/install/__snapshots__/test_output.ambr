@@ -122,6 +122,9 @@
           "taskContinuation": {
             "enabled": true
           },
+          "pythonShims": {
+            "enabled": false
+          },
           "permissionPresets": {
             "presets": [
               "dd-readonly"
@@ -159,7 +162,7 @@
               "serena"
             ]
           },
-          "configVersion": 12,
+          "configVersion": 13,
           "ref": "<HEAD>",
           "installed": {
             "skills": [
@@ -201,12 +204,15 @@
           "taskContinuation": {
             "enabled": true
           },
+          "pythonShims": {
+            "enabled": false
+          },
           "mcpServers": {
             "managed": [
               "serena"
             ]
           },
-          "configVersion": 8,
+          "configVersion": 9,
           "ref": "<HEAD>",
           "installed": {
             "skills": [
@@ -830,6 +836,9 @@
           "taskContinuation": {
             "enabled": true
           },
+          "pythonShims": {
+            "enabled": false
+          },
           "permissionPresets": {
             "presets": [
               "dd-readonly"
@@ -867,7 +876,7 @@
               "linear"
             ]
           },
-          "configVersion": 12,
+          "configVersion": 13,
           "ref": "<HEAD>",
           "installed": {
             "skills": [
@@ -907,12 +916,15 @@
           "taskContinuation": {
             "enabled": true
           },
+          "pythonShims": {
+            "enabled": false
+          },
           "mcpServers": {
             "managed": [
               "linear"
             ]
           },
-          "configVersion": 8,
+          "configVersion": 9,
           "ref": "<HEAD>",
           "installed": {
             "skills": [

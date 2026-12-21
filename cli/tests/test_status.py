@@ -211,7 +211,7 @@ def test_yellow_for_an_older_release_once_fetched(here, status, push, clone):  #
 def test_yellow_for_a_pending_migration(here, status, home):
     config = home / ".daily-dev/config.json"
     rec = load(config)
-    rec["claude"]["configVersion"] = EDITIONS["claude"].config_version - 1
+    rec["claude"]["configVersion"] = 11  # before the migration that records the ref
     save(config, rec)
     assert states(status()) == {"claude": YELLOW, "codex": GREEN}
 
@@ -307,7 +307,7 @@ def test_a_record_migrated_ahead_of_every_release_stays_there_and_shows_green(
     rec = load(config)
     rec["claude"]["lastUpdateHead"] = ahead  # an earlier daily-dev recorded a commit no release contains
     del rec["claude"]["ref"], rec["claude"]["installed"]
-    rec["claude"]["configVersion"] = EDITIONS["claude"].config_version - 1
+    rec["claude"]["configVersion"] = 11  # before the migration that records the ref
     save(config, rec)
     assert states(status())["claude"] == YELLOW, "behind until update migrates it"
     code, out = update("--yes")

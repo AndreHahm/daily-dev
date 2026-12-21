@@ -3,6 +3,7 @@
 from typing import Any
 
 from daily_dev.core import tomlfile
+from daily_dev.core.editions import Scope
 from daily_dev.core.result import Action
 from daily_dev.ops import codex_settings, questions
 from daily_dev.ops.base import Context
@@ -75,4 +76,11 @@ MIGRATIONS: tuple[Migration, ...] = (
     transition(6),
     backfill(7, codex_settings.matching),
     record_ref(8),
+    offer(
+        9,
+        "pythonShims",
+        lambda c: [questions.python_shims(c)],
+        _enabled("pythonShims"),
+        scopes=frozenset({Scope.user, Scope.repository}),
+    ),
 )

@@ -96,8 +96,10 @@ def test_answers_for_every_target_come_in_one_round_and_the_head_stays_pinned(ho
         "claude.secretProtection",
         "claude.taskContinuation",
         "claude.permissionPresets",
+        "claude.pythonShims",
         "codex.secretProtection",
         "codex.taskContinuation",
+        "codex.pythonShims",
         "dropRecord.gone",
         "claude.autoMode",
         "proceed",
@@ -110,8 +112,10 @@ def test_answers_for_every_target_come_in_one_round_and_the_head_stays_pinned(ho
         "claude.secretProtection": "skip",
         "claude.taskContinuation": "skip",
         "claude.permissionPresets": "skip",
+        "claude.pythonShims": "skip",
         "codex.secretProtection": "enable",
         "codex.taskContinuation": "enable",
+        "codex.pythonShims": "skip",
         "dropRecord.gone": "keep",
         "claude.autoMode": "add",
         "proceed": "stop",
@@ -133,9 +137,11 @@ def test_a_change_to_the_installs_since_the_plan_refuses(home, upstream, update,
     save(config(home), {"repoMode": "clone", "claude": {"ref": head, "configVersion": 6, "autoMode": "add"}})
     assert update()[0] == 4
     save(config(home), {"repoMode": "clone", "claude": {"ref": head, "configVersion": 8, "autoMode": "add"}})
-    code, out = update(answers={"claude.permissionPresets": "skip", "proceed": "stop"})
+    code, out = update(answers={"claude.permissionPresets": "skip", "claude.pythonShims": "skip", "proceed": "stop"})
     assert code == 3 and "--restart" in out["problems"][0]["message"]
-    code, out = update("--restart", answers={"claude.permissionPresets": "skip", "proceed": "stop"})
+    code, out = update(
+        "--restart", answers={"claude.permissionPresets": "skip", "claude.pythonShims": "skip", "proceed": "stop"}
+    )
     assert code == 0, out
     assert out["run"]["resumed"] is False
 
@@ -153,10 +159,15 @@ def test_yes_answers_the_migrations_with_the_recommended_options(home, upstream,
     code, out = update("--dry-run", "--yes")
     assert code == 0, out
     (claude,) = out["targets"]
-    assert [m["version"] for m in claude["migrations"] if m["status"] == "run"] == [7, 8, 9, 10, 11]
-    assert claude["configVersion"] == {"from": 6, "to": 12}
+    assert [m["version"] for m in claude["migrations"] if m["status"] == "run"] == [7, 8, 9, 10, 11, 13]
+    assert claude["configVersion"] == {"from": 6, "to": 13}
     keys = {c["key"] for c in out["changes"]}
-    assert {"claude.secretProtection", "claude.taskContinuation", "claude.permissionPresets"} <= keys
+    assert {
+        "claude.secretProtection",
+        "claude.taskContinuation",
+        "claude.permissionPresets",
+        "claude.pythonShims",
+    } <= keys
     assert "claude.configVersion" in keys
 
 
@@ -168,7 +179,7 @@ def test_a_fork_updates_from_upstream_and_its_default_branch(home, update, clone
     git(bare, "tag", "-f", "v0.1.0", "HEAD")
     git(clone, "remote", "add", "upstream", str(bare))
     head = git(clone, "rev-parse", "HEAD")
-    save(config(home), {"repoMode": "fork", "claude": {"ref": head, "configVersion": 12, "autoMode": "add"}})
+    save(config(home), {"repoMode": "fork", "claude": {"ref": head, "configVersion": 13, "autoMode": "add"}})
     code, out = update()
     assert code == 0, out
     assert (out["run"]["remote"], out["run"]["branch"], out["run"]["head"]) == ("upstream", "trunk", head)
@@ -177,7 +188,7 @@ def test_a_fork_updates_from_upstream_and_its_default_branch(home, update, clone
 def test_a_missing_remote_refuses(home, update, clone):
     git(clone, "remote", "remove", "origin")
     head = git(clone, "rev-parse", "HEAD")
-    save(config(home), {"repoMode": "clone", "claude": {"ref": head, "configVersion": 12, "autoMode": "add"}})
+    save(config(home), {"repoMode": "clone", "claude": {"ref": head, "configVersion": 13, "autoMode": "add"}})
     code, out = update()
     assert code == 3 and "no remote named origin" in out["problems"][0]["message"]
 
@@ -188,7 +199,7 @@ def test_an_interrupted_user_install_is_left_for_install(home, upstream, update,
         config(home),
         {
             "repoMode": "clone",
-            "claude": {"ref": head, "configVersion": 12, "autoMode": "add"},
+            "claude": {"ref": head, "configVersion": 13, "autoMode": "add"},
             "codex": {"excludeSkills": []},
         },
     )
@@ -200,7 +211,7 @@ def test_an_interrupted_user_install_is_left_for_install(home, upstream, update,
 
 def test_a_local_change_in_the_clone_is_reported(home, upstream, update, clone):
     head = git(clone, "rev-parse", "HEAD")
-    save(config(home), {"repoMode": "clone", "claude": {"ref": head, "configVersion": 12, "autoMode": "add"}})
+    save(config(home), {"repoMode": "clone", "claude": {"ref": head, "configVersion": 13, "autoMode": "add"}})
     (clone / "claude/skills/dd-help/SKILL.md").write_text("edited\n", encoding="utf-8")
     code, out = update(answers={"cloneDirty": "stop"})
     assert code == 0
@@ -234,7 +245,7 @@ def test_keys_the_plan_does_not_read_may_change_between_the_runs(home, upstream,
     save(config(home), data)
     save(home / ".claude/settings.json", {"permissions": {"allow": ["Bash(ls)", "Bash(make test)"]}})
     (home / ".claude/skills/someone-elses-skill").mkdir(parents=True)
-    code, out = update(answers={"claude.permissionPresets": "skip", "proceed": "stop"})
+    code, out = update(answers={"claude.permissionPresets": "skip", "claude.pythonShims": "skip", "proceed": "stop"})
     assert code == 0, out
     assert out["run"]["resumed"] is True
 
@@ -244,14 +255,14 @@ def test_a_daily_dev_skill_rule_or_folder_changing_between_the_runs_refuses(home
     save(config(home), {"repoMode": "clone", "claude": {"ref": head, "configVersion": 8, "autoMode": "add"}})
     assert update()[0] == 4
     (home / ".claude/skills/dd-help").mkdir(parents=True)
-    assert update(answers={"claude.permissionPresets": "skip", "proceed": "stop"})[0] == 3
+    assert update(answers={"claude.permissionPresets": "skip", "claude.pythonShims": "skip", "proceed": "stop"})[0] == 3
 
 
 def test_a_build_tree_that_is_not_an_object_id_reaches_git_as_no_option(home, upstream, update, clone, push, tmp_path):
     push(lambda w: ((w / "cli").mkdir(), (w / "cli/x").write_text("x\n", encoding="utf-8")))
     head = git(clone, "rev-parse", "HEAD")
     target_file = tmp_path / "written-by-git"
-    rec = {"ref": head, "configVersion": 12, "autoMode": "add"}
+    rec = {"ref": head, "configVersion": 13, "autoMode": "add"}
     save(config(home), {"repoMode": "clone", "cli": {"buildTree": f"--output={target_file}"}, "claude": rec})
     code, out = update("--dry-run", "--yes")
     assert code == 0, out

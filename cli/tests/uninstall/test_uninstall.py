@@ -199,6 +199,27 @@ def test_a_foreign_link_and_another_skill_folder_stay(home, clone, install, unin
     assert (home / ".claude/skills/my-skill").is_dir() and not (home / ".claude/skills/dd-help").exists()
 
 
+def test_the_python_shims_folder_goes_and_a_folder_of_the_users_stays(home, clone, install, uninstall):
+    hooks = home / ".daily-dev/hooks/claude"
+    install(*USER, answers=FULL)
+    assert (hooks / "dd-python-shims/python3").is_file() and (hooks / "dd-python-policy.sh").is_file()
+    (hooks / "dd-my-own").mkdir()
+    code, _ = uninstall(*USER, answers=ALL)
+    assert code == 0
+    assert sorted(p.name for p in hooks.iterdir()) == ["dd-my-own"], "only the folders Daily-Dev ships go"
+
+
+def test_a_linked_shims_folder_is_left_as_it_is(home, clone, install, tmp_path):
+    hooks, elsewhere = home / ".daily-dev/hooks/claude", tmp_path / "elsewhere"
+    hooks.mkdir(parents=True)
+    elsewhere.mkdir()
+    (hooks / "dd-python-shims").symlink_to(elsewhere)
+    code, out = install(*USER, answers=FULL)
+    assert code == 0, out["problems"]
+    assert (hooks / "dd-python-shims").readlink() == elsewhere and not any(elsewhere.iterdir())
+    assert any("dd-python-shims is a link" in w for w in out["warnings"])
+
+
 def test_linked_skills_go_as_links(home, clone, install, uninstall):
     save(home / ".daily-dev/config.json", {"repoMode": "source"})
     install(*USER, answers={**FULL, "claude.skillMode": "link"})
