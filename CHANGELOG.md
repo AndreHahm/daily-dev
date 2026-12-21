@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.17](https://github.com/AndreHahm/daily-dev/compare/v0.2.16...v0.2.17) (2026-12-21)
+
+
+### Bug Fixes
+
+* **cli:** leave excluded skills out of the update plan's changelog ([#143](https://github.com/AndreHahm/daily-dev/issues/143)) ([4026c86](https://github.com/AndreHahm/daily-dev/commit/4026c86943d1205b400ed6096fefe38d1895aedc))
+
 ## [0.2.16](https://github.com/AndreHahm/daily-dev/compare/v0.2.15...v0.2.16) (2026-12-20)
 
 
