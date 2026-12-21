@@ -68,7 +68,8 @@ Paths under `.daily-dev/` below name the default artifact root; a team can move 
 | [`/dd-review-dependencies`](skills/dd-review-dependencies/SKILL.md) | Detect outdated or vulnerable dependencies | |
 | [`/dd-update-dependencies`](skills/dd-update-dependencies/SKILL.md) | Smart dependency upgrades with breaking change research | [`/dd-review-dependencies`](skills/dd-review-dependencies/SKILL.md) |
 | [`/dd-assess-adoption`](skills/dd-assess-adoption/SKILL.md) | Verdict on adopting, migrating to, or comparing an external tool, or on whether a CVE or deprecation reaches the project: Adopt, Trial, Hold, Reject, or Not-our-problem, backed by verified project and outside evidence | |
-| [`/dd-review-tooling`](skills/dd-review-tooling/SKILL.md) | Detect dev tooling gaps across linters, formatters, hooks, test runners, and CI/CD | |
+| [`/dd-review-tooling`](skills/dd-review-tooling/SKILL.md) | Detect dev tooling gaps across linters, formatters, hooks, test runners, and CI/CD, plus deviations from the development standard per `standards.mode` | [`/dd-dev-standards`](skills/dd-dev-standards/SKILL.md) |
+| [`/dd-setup-project`](skills/dd-setup-project/SKILL.md) | Scaffold or complete a repository's tooling from the development standard after approving a plan, then run the new checks | [`/dd-dev-standards`](skills/dd-dev-standards/SKILL.md), [`/dd-config`](skills/dd-config/SKILL.md) |
 | [`/dd-review-agentic-setup`](skills/dd-review-agentic-setup/SKILL.md) | Detect agentic coding infrastructure: CLAUDE.md, AGENTS.md, skills, MCP, hooks, permissions, cross-tool compatibility | |
 
 ## Findings
