@@ -37,7 +37,9 @@ Read the project's commands from settings first: run `.daily-dev/bin/dd-config g
 
 Find how the project runs its tests. Check, in order: project instructions (`CLAUDE.md`, `README`, contributing docs), task-runner and build files (`Makefile`, package manifests and their script entries, build-tool configs), and CI workflow files. Note both the full-suite command and how to run a single test file or test name.
 
-Run the full suite once to record the baseline. If tests already fail, note which ones so new failures can be told apart from pre-existing ones. If no test setup exists, use `AskUserQuestion` to choose how to proceed: offer setting up the language's conventional test runner first, marked "(Recommended)", and stopping to let the user set it up.
+Run the `/dd-dev-standards` skill via the Skill tool before running the baseline below, so a new test setup and the tests themselves follow the project's tooling, and the standard where the project has made no choice.
+
+Run the full suite once to record the baseline. If tests already fail, note which ones so new failures can be told apart from pre-existing ones. If no test setup exists, use `AskUserQuestion` to choose how to proceed: offer setting up the test runner the standard names for the language first, marked "(Recommended)", and stopping to let the user set it up.
 
 ## Step 2: Plan the Behaviors
 
@@ -93,7 +95,7 @@ Make one refactor at a time and run the full suite after each. Refactor only whi
 
 ## Step 6: Report
 
-Output, as text: the behaviors covered (one line each, with the test name), the files changed, the final full-suite result against the Step 1 baseline (run the full suite now if the last run covered only the affected tests), any behaviors deferred from the plan, and any missing seam (what the trigger needs).
+Output, as text: the behaviors covered (one line each, with the test name), the files changed, the final full-suite result against the Step 1 baseline (run the full suite now if the last run covered only the affected tests), any behaviors deferred from the plan, any missing seam (what the trigger needs), and anything the development standard asked the final report to name.
 
 Then use the TaskList tool and proceed to any remaining task.
 

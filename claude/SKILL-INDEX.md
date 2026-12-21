@@ -17,7 +17,7 @@ Paths under `.daily-dev/` below name the default artifact root; a team can move 
 
 | Skill | What It Does | Uses |
 |---|---|---|
-| [`/dd-draft-plan`](skills/dd-draft-plan/SKILL.md) | Produces a plan at `.daily-dev/plans/<slug>.md`: guided discussion then draft | [`/dd-survey-patterns`](skills/dd-survey-patterns/SKILL.md), [`/dd-bakeoff`](skills/dd-bakeoff/SKILL.md), [`/dd-prototype`](skills/dd-prototype/SKILL.md) |
+| [`/dd-draft-plan`](skills/dd-draft-plan/SKILL.md) | Produces a plan at `.daily-dev/plans/<slug>.md`: guided discussion then draft | [`/dd-survey-patterns`](skills/dd-survey-patterns/SKILL.md), [`/dd-bakeoff`](skills/dd-bakeoff/SKILL.md), [`/dd-prototype`](skills/dd-prototype/SKILL.md), [`/dd-dev-standards`](skills/dd-dev-standards/SKILL.md) |
 | [`/dd-idea-refinement`](skills/dd-idea-refinement/SKILL.md) | Explore and stress-test an idea before planning: divergent options, perspective challenge, one-pager at `.daily-dev/ideas/<slug>.md` | [`/dd-planning`](skills/dd-planning/SKILL.md), [`/dd-prototype`](skills/dd-prototype/SKILL.md), [`/dd-assess-adoption`](skills/dd-assess-adoption/SKILL.md) |
 | [`/dd-prototype`](skills/dd-prototype/SKILL.md) | Build throwaway static HTML variants so the user can try competing options before planning, then record the chosen one | [`/dd-frontend-design`](skills/dd-frontend-design/SKILL.md), [`/dd-planning`](skills/dd-planning/SKILL.md) |
 | [`/dd-draft-spec`](skills/dd-draft-spec/SKILL.md) | Guided discussion that produces a spec at `.daily-dev/specs/<slug>.md` | [`/dd-prototype`](skills/dd-prototype/SKILL.md), [`/dd-bakeoff`](skills/dd-bakeoff/SKILL.md), [`/dd-assess-adoption`](skills/dd-assess-adoption/SKILL.md) |
@@ -41,20 +41,20 @@ Paths under `.daily-dev/` below name the default artifact root; a team can move 
 | [`/dd-swot-analysis`](skills/dd-swot-analysis/SKILL.md) | Evidence-based SWOT analysis across eight dimensions, with an optional baseline gap section, written to `.daily-dev/swot.md`, plus HTML when settings ask for it | [`/dd-frontend-design`](skills/dd-frontend-design/SKILL.md) |
 | [`/dd-map-codebase`](skills/dd-map-codebase/SKILL.md) | Deep architecture report: parallel inspections across structure, stack, APIs, patterns, data flow, dependencies, testing | [`/dd-frontend-design`](skills/dd-frontend-design/SKILL.md) |
 | [`/dd-create-threat-model`](skills/dd-create-threat-model/SKILL.md) | Analyze a codebase and produce a threat model at `.daily-dev/threat-model.md` | |
-| [`/dd-review-code`](skills/dd-review-code/SKILL.md) | Review code for bugs, security, API usage, API contracts, data migrations, consistency, simplicity, test coverage, failure scenarios, or plan conformance: internal review(s) and peer review in parallel | [`/dd-peer-review`](skills/dd-peer-review/SKILL.md) |
+| [`/dd-review-code`](skills/dd-review-code/SKILL.md) | Review code for bugs, security, API usage, API contracts, data migrations, consistency, simplicity, test coverage, failure scenarios, or plan conformance: internal review(s) and peer review in parallel | [`/dd-peer-review`](skills/dd-peer-review/SKILL.md), [`/dd-dev-standards`](skills/dd-dev-standards/SKILL.md) |
 | [`/dd-find-dead-code`](skills/dd-find-dead-code/SKILL.md) | Identify unused code via parallel analysis | [`/dd-evaluate-findings`](skills/dd-evaluate-findings/SKILL.md), [`/dd-investigate`](skills/dd-investigate/SKILL.md) |
 | [`/dd-optimize`](skills/dd-optimize/SKILL.md) | Improve a measured metric through small experiments, each kept only when it beats the measured noise and passes the gates | [`/dd-commit-rules`](skills/dd-commit-rules/SKILL.md) |
 | [`/dd-polish-code`](skills/dd-polish-code/SKILL.md) | Iterative quality loop: stage → format → lint → test → review → evaluate → apply → smoke test → re-run until stable | [`/dd-stage`](skills/dd-stage/SKILL.md), [`/dd-review-code`](skills/dd-review-code/SKILL.md), [`/dd-evaluate-findings`](skills/dd-evaluate-findings/SKILL.md), [`/dd-apply-findings`](skills/dd-apply-findings/SKILL.md), [`/dd-smoke-test`](skills/dd-smoke-test/SKILL.md), [`/dd-investigate`](skills/dd-investigate/SKILL.md) |
 | [`/dd-simplify-code`](skills/dd-simplify-code/SKILL.md) | Simplify code and fix quality issues; report first on a review request | |
 | [`/dd-simplify-docs`](skills/dd-simplify-docs/SKILL.md) | Review code comments and markdown docs for unnecessary content and fix issues | [`/dd-plain-prose`](skills/dd-plain-prose/SKILL.md) |
-| [`/dd-implement`](skills/dd-implement/SKILL.md) | Standard implementation flow: load code-style rules, make the change, preview UI/UX changes, run `/dd-finalize` | [`/dd-code-style`](skills/dd-code-style/SKILL.md), [`/dd-preview`](skills/dd-preview/SKILL.md), [`/dd-finalize`](skills/dd-finalize/SKILL.md), [`/dd-investigate`](skills/dd-investigate/SKILL.md), [`/dd-planning`](skills/dd-planning/SKILL.md) |
+| [`/dd-implement`](skills/dd-implement/SKILL.md) | Standard implementation flow: load code-style rules, make the change, preview UI/UX changes, run `/dd-finalize` | [`/dd-code-style`](skills/dd-code-style/SKILL.md), [`/dd-preview`](skills/dd-preview/SKILL.md), [`/dd-finalize`](skills/dd-finalize/SKILL.md), [`/dd-investigate`](skills/dd-investigate/SKILL.md), [`/dd-planning`](skills/dd-planning/SKILL.md), [`/dd-dev-standards`](skills/dd-dev-standards/SKILL.md) |
 | [`/dd-investigate`](skills/dd-investigate/SKILL.md) | Systematic root cause analysis for bugs and failures | [`/dd-consult-codex`](skills/dd-consult-codex/SKILL.md), [`/dd-evaluate-findings`](skills/dd-evaluate-findings/SKILL.md), [`/dd-consult-oracle`](skills/dd-consult-oracle/SKILL.md), [`/dd-bakeoff`](skills/dd-bakeoff/SKILL.md) |
 
 ## Testing
 
 | Skill | What It Does | Uses |
 |---|---|---|
-| [`/dd-tdd`](skills/dd-tdd/SKILL.md) | Test-driven development in vertical slices: red-green-refactor, refactoring only on green | [`/dd-investigate`](skills/dd-investigate/SKILL.md) |
+| [`/dd-tdd`](skills/dd-tdd/SKILL.md) | Test-driven development in vertical slices: red-green-refactor, refactoring only on green | [`/dd-investigate`](skills/dd-investigate/SKILL.md), [`/dd-dev-standards`](skills/dd-dev-standards/SKILL.md) |
 | [`/dd-create-test-plan`](skills/dd-create-test-plan/SKILL.md) | Generate a structured test plan at `.daily-dev/test-plan.md` with four escalating levels | |
 | [`/dd-smoke-test`](skills/dd-smoke-test/SKILL.md) | Launch the app and verify changes manually | [`/agent-browser`](https://github.com/vercel-labs/agent-browser), [`/dd-investigate`](skills/dd-investigate/SKILL.md) |
 | [`/dd-preview`](skills/dd-preview/SKILL.md) | Stand up the live app and hand it to the user to judge a UI/UX change firsthand | |
@@ -65,8 +65,8 @@ Paths under `.daily-dev/` below name the default artifact root; a team can move 
 
 | Skill | What It Does | Uses |
 |---|---|---|
-| [`/dd-review-dependencies`](skills/dd-review-dependencies/SKILL.md) | Detect outdated or vulnerable dependencies | |
-| [`/dd-update-dependencies`](skills/dd-update-dependencies/SKILL.md) | Smart dependency upgrades with breaking change research | [`/dd-review-dependencies`](skills/dd-review-dependencies/SKILL.md) |
+| [`/dd-review-dependencies`](skills/dd-review-dependencies/SKILL.md) | Detect outdated or vulnerable dependencies | [`/dd-dev-standards`](skills/dd-dev-standards/SKILL.md) |
+| [`/dd-update-dependencies`](skills/dd-update-dependencies/SKILL.md) | Smart dependency upgrades with breaking change research | [`/dd-review-dependencies`](skills/dd-review-dependencies/SKILL.md), [`/dd-dev-standards`](skills/dd-dev-standards/SKILL.md) |
 | [`/dd-assess-adoption`](skills/dd-assess-adoption/SKILL.md) | Verdict on adopting, migrating to, or comparing an external tool, or on whether a CVE or deprecation reaches the project: Adopt, Trial, Hold, Reject, or Not-our-problem, backed by verified project and outside evidence | |
 | [`/dd-review-tooling`](skills/dd-review-tooling/SKILL.md) | Detect dev tooling gaps across linters, formatters, hooks, test runners, and CI/CD, plus deviations from the development standard per `standards.mode` | [`/dd-dev-standards`](skills/dd-dev-standards/SKILL.md) |
 | [`/dd-setup-project`](skills/dd-setup-project/SKILL.md) | Scaffold or complete a repository's tooling from the development standard after approving a plan, then run the new checks | [`/dd-dev-standards`](skills/dd-dev-standards/SKILL.md), [`/dd-config`](skills/dd-config/SKILL.md) |

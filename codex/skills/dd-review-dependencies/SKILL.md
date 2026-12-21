@@ -60,11 +60,19 @@ Count a minor bump of a direct dependency still on 0.x (for example 0.3 -> 0.4) 
 
 Some discovery commands list only the dependencies the manifest names, not transitive ones; `npm outdated` does unless given `--all` (npm 11.21.3, checked 2026-12-19). When the report rests on such a command, say that it does not cover transitive dependencies, which can hold vulnerabilities too.
 
+Then audit each ecosystem for known vulnerabilities, using the first source that applies:
+
+1. The project's own audit: a task-runner target, a package script, or a CI step.
+2. Otherwise the audit command the development standard names for that ecosystem. Run the `$dd-dev-standards` skill once, only to measure against it: while it is loaded, change no file, ask no question, and write no report of its own, and take only the audit command from the ecosystem's reference; for JavaScript and TypeScript, use the lockfile manager's audit without settling a profile.
+3. Otherwise say that no audit ran for that ecosystem.
+
+Report each vulnerability as a P0 finding; count only the audit's vulnerability results, since a license, source, or ban result is not a vulnerability. When the audit tool is not installed, say so and suggest its installation command; never install it. An audit sends the dependency list to an outside service, so the privacy rule in Step 3 applies to it: when the list holds a private or internal package name, run only the project's own audit, which the project already chose, and otherwise say that no audit ran and why.
+
 ## Step 3: Report Findings
 
 If the discovery tool is not installed, suggest the installation command (see Step 2 notes column). If no tool exists for the ecosystem, fall back to manual version checking via web search. A query to an outside service carries only public, subject-level terms: never put source fragments, private identifiers, internal hostnames, customer names, file paths, credentials, or secrets from the project into it, because the query leaves the machine and the provider logs it. A private or internal package name counts as a private identifier, so look up only publicly published packages. When the lookup is unavailable, continue from the local evidence, say the check did not run, and never invent a source.
 
-If no updates are available, report that dependencies are up to date. Otherwise present the findings in the output format below.
+If no updates are available and no audit found a vulnerability, report that dependencies are up to date. Otherwise present the findings in the output format below.
 
 Then update or check the active plan and proceed to any remaining task.
 
@@ -86,10 +94,12 @@ After all findings, add:
 ```
 ## Overall Verdict
 
-**Dependencies:** <up to date | updates available>
+**Dependencies:** <up to date | updates available | vulnerabilities found>
 
-<summary with counts: N major, N minor, N patch>
+<summary with counts: N vulnerabilities, N major, N minor, N patch, and each ecosystem no audit ran for>
 ```
+
+Use `vulnerabilities found` whenever an audit found one, even when updates are also available.
 
 ## Priority Levels
 
