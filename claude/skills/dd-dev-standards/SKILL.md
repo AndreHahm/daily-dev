@@ -29,8 +29,26 @@ Read the reference for each kind of file in scope, each with its own read at the
 |---|---|
 | Pre-commit configuration, CI workflows, Dependabot configuration, secret scanning, or task-runner files, and any new project or newly added language | [references/shared-gates.md](references/shared-gates.md) |
 | Python files (`*.py`, `*.pyi`), `pyproject.toml`, `uv.lock`, `.python-version`, or an older Python manifest (`requirements*.txt`, `setup.py`, `setup.cfg`, `Pipfile`, `poetry.lock`) | [references/python.md](references/python.md) |
+| JavaScript or TypeScript files (`*.js`, `*.jsx`, `*.mjs`, `*.cjs`, `*.ts`, `*.tsx`, `*.mts`, `*.cts`), `package.json`, `tsconfig*.json`, a lockfile (`pnpm-lock.yaml`, `bun.lock`, `bun.lockb`, `package-lock.json`, `yarn.lock`), `pnpm-workspace.yaml`, `bunfig.toml`, `.node-version`, `.oxlintrc.json`, or `.oxfmtrc.json` | [references/js-ts-common.md](references/js-ts-common.md), plus the profile's reference from JavaScript and TypeScript Profiles below |
 
 For a change that spans several rows, read each matching reference.
+
+## JavaScript and TypeScript Profiles
+
+Pick the profile from the repository, taking the first case that applies:
+
+1. Lockfiles of several managers: the `packageManager` field of `package.json` decides which manager's case below applies; without it, ask.
+2. A `bun.lock` or `bun.lockb`: a Bun profile. Choose **bun-full** when the code uses Bun's APIs (`Bun.` globals or `bun:` modules), depends on `@types/bun`, or tests with `bun test`. Choose **bun-pm** when it tests with Vitest or runs with `node` and uses none of Bun's APIs. When neither applies, or both do, ask.
+3. A `pnpm-lock.yaml`: **node-pnpm**.
+4. Only a `package-lock.json` or `yarn.lock`: keep the project's package manager, its test runner, and its own audit and frozen-install commands, and follow the common reference for the rest. In `advise` and `enforce` mode, suggest moving to pnpm.
+
+For a new project, or when the repository does not decide, use `AskUserQuestion` with **node-pnpm** (Recommended), **bun-full**, and **bun-pm**. When you cannot ask, as in a subagent, report the open profile choice instead of guessing, and do only the work that does not depend on it.
+
+| Profile | Reference |
+|---|---|
+| node-pnpm | [references/js-node-pnpm.md](references/js-node-pnpm.md) |
+| bun-full | [references/js-bun-full.md](references/js-bun-full.md) |
+| bun-pm | [references/js-bun-pm.md](references/js-bun-pm.md) |
 
 ## Versions
 
@@ -58,3 +76,4 @@ For a change that spans several rows, read each matching reference.
 - Test behavior through public interfaces, not implementation details. Cover boundaries, empty and malformed input, failures, and intentional error paths.
 - Mock only slow, non-deterministic, or external boundaries.
 - For a regression or an important invariant, confirm the test fails against the faulty behavior before the fix.
+- Gate coverage on the full test run and in CI, never on a focused run of one file. A new project starts at 80% of lines. An existing project keeps its own threshold; when it has none and the standard adds the gate, set it to the coverage measured now, rounded down, so the gate stops regressions without failing on the first run.

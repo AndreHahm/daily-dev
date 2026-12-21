@@ -32,6 +32,8 @@ repos:
       - id: zizmor
 ```
 
+Hooks apply fixes where their tool can, so a commit that needed one stops once and the fixed files are staged again; CI runs the same tools in check-only mode.
+
 `repo: builtin` runs prek's own implementations of the common file checks, which need no network or runtime. It works only under prek: in a project that keeps pre-commit, take those hooks from `https://github.com/pre-commit/pre-commit-hooks` at a pinned `rev` instead. Drop the actionlint hook from a repository without `.github/workflows/`. Keep the zizmor hook, which also audits this file and the Dependabot configuration.
 
 The `gitleaks` and `actionlint` hooks build with Go, which prek downloads when no toolchain is installed. Where hooks cannot download a toolchain, as in an offline or locked-down environment, use the `gitleaks-system` and `actionlint-system` hook ids with binaries installed at pinned versions.
@@ -93,7 +95,7 @@ Point `directory` at the folder that holds each manifest. When the repository ha
 - `just`: a `justfile`.
 - `none`: no task-runner file; the README names the commands instead.
 
-A project that already has a `Makefile`, a `justfile`, or package scripts keeps them, and new targets go into the file it already uses. Give the file whichever of these targets the project has a step for, filled with each language's commands: `setup` (install the environment), `lint` (format check, lint, and type check), `format` (apply formatting), `test`, `audit` (dependency audit), and `build`.
+A project that already has a `Makefile`, a `justfile`, or package scripts keeps them, and new targets go into the file it already uses. A repository whose only language is JavaScript or TypeScript uses its package scripts as the task runner and gets no task-runner file. Give the file whichever of these targets the project has a step for, filled with each language's commands: `setup` (install the environment), `lint` (format check, lint, and type check), `format` (apply formatting), `test`, `audit` (dependency audit), and `build`.
 
 ```makefile
 .PHONY: setup lint format test audit build

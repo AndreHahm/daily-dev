@@ -88,7 +88,7 @@ testpaths = ["tests"]
 - Each Ruff limit needs its rule family in `select` to run: `C90` for `max-complexity`, `PL` for the argument and statement limits, `D` for the docstring convention (Google style on every public module, class, and function, which is why tests are exempt), and `TID` for the relative-import ban. A function may take five parameters, at most three of them positional, so further ones become keyword-only (`*, name`). Ruff has no rule for function length; `max-statements` comes closest, so treat a long function as a review concern.
 - ty already fails on its default errors. `error-on-warning` also fails on its default warnings, and the `[tool.ty.rules]` entries turn on rules that are off by default. Fix each diagnostic; when one cannot be fixed, silence that line only with `# ty: ignore[<rule>]` and a reason.
 - `[tool.pytest]` needs pytest 9 or later; an older pytest ignores it silently and reads only `[tool.pytest.ini_options]`.
-- The coverage gate is `--cov-fail-under=<percent>` on the `test` target and the CI test step, not in `addopts`, so a focused run of one test file does not fail it. A new project starts at 80. An existing project keeps its own threshold; when it has none and the standard adds the gate, set it to the coverage measured now, rounded down, so the gate stops regressions without failing on the first run.
+- The coverage gate is `--cov-fail-under=<percent>` on the `test` target and the CI test step, not in `addopts`, so a focused run of one test file does not fail it.
 - Put tests in `tests/`, mirroring the package structure.
 
 ## Commands
