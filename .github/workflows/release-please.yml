@@ -25,6 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    timeout-minutes: 10
     steps:
       # A GitHub App token, not GITHUB_TOKEN: events created with GITHUB_TOKEN start no workflows, so CI would
       # never run on the release PR. The token is limited to this repository and these permissions (release-please labels and comments
