@@ -156,31 +156,34 @@ threads=$(gh api graphql --paginate \
 # Bash turns off errexit inside command substitution, so a failed page fetch in
 # this loop would drop the thread and still exit 0. Turn it back on inside;
 # with pipefail, the failure then fails the assignment and the script.
-threads=$(set -e; jq -c '.[]' <<<"$threads" | while IFS= read -r thread; do
-  has_next=$(jq -r '.comments.pageInfo.hasNextPage' <<<"$thread")
-  if [ "$has_next" != "true" ]; then
-    printf '%s\n' "$thread"
-    continue
-  fi
-  thread_id=$(jq -r '.id' <<<"$thread")
-  cursor=$(jq -r '.comments.pageInfo.endCursor' <<<"$thread")
-  nodes=$(jq '.comments.nodes' <<<"$thread")
-  while [ "$has_next" = "true" ]; do
-    page=$(gh api graphql \
-      -f query="$thread_tail_query" \
-      -f thread_id="$thread_id" -f cursor="$cursor" \
-      --jq '.data.node.comments')
-    page_nodes=$(jq '.nodes' <<<"$page")
-    nodes=$(jq -n --argjson a "$nodes" --argjson b "$page_nodes" '$a + $b')
-    has_next=$(jq -r '.pageInfo.hasNextPage' <<<"$page")
-    cursor=$(jq -r '.pageInfo.endCursor // ""' <<<"$page")
-  done
-  jq --argjson nodes "$nodes" '
+threads=$(
+  set -e
+  jq -c '.[]' <<<"$threads" | while IFS= read -r thread; do
+    has_next=$(jq -r '.comments.pageInfo.hasNextPage' <<<"$thread")
+    if [ "$has_next" != "true" ]; then
+      printf '%s\n' "$thread"
+      continue
+    fi
+    thread_id=$(jq -r '.id' <<<"$thread")
+    cursor=$(jq -r '.comments.pageInfo.endCursor' <<<"$thread")
+    nodes=$(jq '.comments.nodes' <<<"$thread")
+    while [ "$has_next" = "true" ]; do
+      page=$(gh api graphql \
+        -f query="$thread_tail_query" \
+        -f thread_id="$thread_id" -f cursor="$cursor" \
+        --jq '.data.node.comments')
+      page_nodes=$(jq '.nodes' <<<"$page")
+      nodes=$(jq -n --argjson a "$nodes" --argjson b "$page_nodes" '$a + $b')
+      has_next=$(jq -r '.pageInfo.hasNextPage' <<<"$page")
+      cursor=$(jq -r '.pageInfo.endCursor // ""' <<<"$page")
+    done
+    jq --argjson nodes "$nodes" '
     .comments.nodes = $nodes
     | .comments.pageInfo.hasNextPage = false
     | .comments.pageInfo.endCursor = null
   ' <<<"$thread"
-done | jq -s '.')
+  done | jq -s '.'
+)
 
 reviews=$(gh api graphql --paginate \
   -f query="$reviews_query" \
