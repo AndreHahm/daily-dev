@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.22](https://github.com/AndreHahm/daily-dev/compare/v0.2.21...v0.2.22) (2026-12-21)
+
+
+### Features
+
+* **skills:** add dd-write-adr and dd-document-code ([#153](https://github.com/AndreHahm/daily-dev/issues/153)) ([e05239e](https://github.com/AndreHahm/daily-dev/commit/e05239e120e1820d6609010836a6a74fee13bf88))
+
 ## [0.2.21](https://github.com/AndreHahm/daily-dev/compare/v0.2.20...v0.2.21) (2026-12-21)
 
 
