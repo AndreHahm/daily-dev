@@ -34,13 +34,13 @@
   "//oracleEscalation": "ask offers to consult the oracle when a skill is stuck; off never offers it. Values: ask, off. Read by: dd-investigate, dd-polish-code, dd-refine-plan.",
   "oracleEscalation": "ask",
   "commands": {
-    "//test": "Command that runs the whole test suite. Unset: skills work it out from the project's docs and manifests. A team value runs on every contributor's machine. Read by: dd-optimize, dd-polish-code, dd-rebase, dd-simplify-code, dd-tdd, dd-update-dependencies.",
+    "//test": "Command that runs the whole test suite. Unset: skills work it out from the project's docs and manifests. A team value runs on every contributor's machine. Read by: dd-optimize, dd-polish-code, dd-rebase, dd-setup-project, dd-simplify-code, dd-tdd, dd-update-dependencies.",
     "test": null,
     "//testSingle": "Command that runs one test file or test, with {target} where the file or test name goes. Read by: dd-simplify-code, dd-tdd.",
     "testSingle": null,
-    "//build": "Command that builds the project. Read by: dd-update-dependencies.",
+    "//build": "Command that builds the project. Read by: dd-setup-project, dd-update-dependencies.",
     "build": null,
-    "//lint": "Command that lints the project. Read by: dd-polish-code, dd-simplify-code, dd-update-dependencies.",
+    "//lint": "Command that lints the project. Read by: dd-polish-code, dd-setup-project, dd-simplify-code, dd-update-dependencies.",
     "lint": null,
     "//devServer": "Command that starts the development server. Read by: dd-create-test-plan, dd-exploratory-test, dd-polish-ui, dd-preview, dd-smoke-test.",
     "devServer": null,
@@ -48,9 +48,9 @@
     "devServerPort": null
   },
   "standards": {
-    "//mode": "How the Daily-Dev development standards meet a project's own choices: greenfield applies them only where the project has made no choice, advise also suggests changes for deviations, enforce also makes deviations review findings. Values: greenfield, advise, enforce. Read by: dd-dev-standards.",
+    "//mode": "How the Daily-Dev development standards meet a project's own choices: greenfield applies them only where the project has made no choice, advise also suggests changes for deviations, enforce also makes deviations review findings. Values: greenfield, advise, enforce. Read by: dd-dev-standards, dd-review-tooling, dd-setup-project.",
     "mode": "greenfield",
-    "//taskRunner": "Task-runner file a project gets when it has none: a Makefile, a justfile, or none. Values: make, just, none. Read by: dd-dev-standards.",
+    "//taskRunner": "Task-runner file a project gets when it has none: a Makefile, a justfile, or none. Values: make, just, none. Read by: dd-dev-standards, dd-setup-project.",
     "taskRunner": "make"
   },
   "reports": {

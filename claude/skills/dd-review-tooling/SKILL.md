@@ -1,11 +1,11 @@
 ---
 name: dd-review-tooling
-description: "Detect what dev tooling infrastructure a project has and flag gaps across linters, formatters, pre-commit hooks, test runners, and CI/CD pipelines. Returns structured findings without applying changes. Use when the user asks to \"review tooling\", \"check project tooling\", \"what tooling is missing\", \"review dev infrastructure\", or \"tooling audit\"."
+description: "Detect what dev tooling infrastructure a project has and flag gaps across linters, formatters, pre-commit hooks, test runners, and CI/CD pipelines, plus deviations from Daily-Dev's development standard when the standards.mode setting asks for them. Returns structured findings without applying changes. Use when the user asks to \"review tooling\", \"check project tooling\", \"what tooling is missing\", \"review dev infrastructure\", or \"tooling audit\"."
 ---
 
 # Review Tooling
 
-Detect dev tooling infrastructure and flag gaps. Analysis only. Does not install or configure tools.
+Detect dev tooling infrastructure and flag gaps, measured against Daily-Dev's development standard. Analysis only. Does not install or configure tools.
 
 ## Scope
 
@@ -22,6 +22,7 @@ Search for config files in the project root and subdirectories (exclude vendored
 | Config file pattern | Tool |
 |---|---|
 | `.eslintrc*`, `eslint.config.*` | ESLint |
+| `.oxlintrc.json`, `oxlint` in `package.json` scripts | oxlint |
 | `biome.json`, `biome.jsonc` | Biome (linter + formatter) |
 | `deno.json`, `deno.jsonc` with `lint` config | Deno lint |
 | `.swiftlint.yml` | SwiftLint |
@@ -38,6 +39,7 @@ Search for config files in the project root and subdirectories (exclude vendored
 | Config file pattern | Tool |
 |---|---|
 | `.prettierrc*`, `prettier.config.*` | Prettier |
+| `.oxfmtrc.json`, `oxfmt` in `package.json` scripts | oxfmt |
 | `biome.json`, `biome.jsonc` | Biome (linter + formatter) |
 | `deno.json`, `deno.jsonc` with `fmt` config | Deno fmt |
 | `.swift-format`, `.swiftformat` | swift-format / SwiftFormat |
@@ -52,7 +54,7 @@ Search for config files in the project root and subdirectories (exclude vendored
 |---|---|
 | `.husky/` directory | Husky |
 | `.lintstagedrc*`, `lint-staged` key in `package.json` | lint-staged |
-| `.pre-commit-config.yaml` | pre-commit framework |
+| `.pre-commit-config.yaml` | pre-commit framework or prek (both read this file) |
 | `.git/hooks/pre-commit` (non-sample) | Custom git hook |
 | `.lefthook.yml`, `lefthook.yml` | Lefthook |
 
@@ -62,6 +64,7 @@ Search for config files in the project root and subdirectories (exclude vendored
 |---|---|
 | `jest.config.*`, `jest` key in `package.json` | Jest |
 | `vitest.config.*` | Vitest |
+| `bunfig.toml` with a `[test]` table, `bun test` in `package.json` scripts | Bun test |
 | `pytest.ini`, `[tool.pytest]` in `pyproject.toml`, `conftest.py` | pytest |
 | `Package.swift` with test targets, `*Tests/` directories | Swift Testing / XCTest |
 | `_test.go` files | Go testing |
@@ -98,7 +101,13 @@ Determine the primary language(s) and ecosystem from config files and source cod
 | `pom.xml`, `build.gradle*` | Java / Kotlin |
 | `deno.json`, `deno.jsonc` | Deno |
 
-## Step 3: Analyze Gaps
+## Step 3: Load the Standard
+
+Read the standard's mode first: run `.daily-dev/bin/dd-config get standards.mode` from the repository root, using `standards.mode` (default `greenfield`). Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the defaults; if it exits 1, use the defaults and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line.
+
+Load `/dd-dev-standards` with the Skill tool, and read its shared-gates reference in every case, plus its references for the languages and gate files detected in Steps 1 and 2. They name the tools and settings the standard expects, so the gap analysis below measures against them. Use the standard only as the measure for this review: change no files, and where the standard says to fill a gate or to ask which profile applies, report that as a finding or an open question instead.
+
+## Step 4: Analyze Gaps
 
 For each category, assess whether the project has adequate tooling for its ecosystem:
 
@@ -109,6 +118,10 @@ For each category, assess whether the project has adequate tooling for its ecosy
 When assessing pre-commit hooks, also check whether detected linters and formatters are wired into the hooks. A project with ESLint and Prettier but no pre-commit hook means formatting issues can slip into commits.
 
 When assessing CI/CD, check whether the pipeline runs tests and linters. A CI config that only builds but never tests is a gap.
+
+Where the standard expects a gate the project lacks (for example secret scanning, a workflow linter, a dependency update configuration, or a coverage gate), report it as with any other missing tool, in every mode: a gate CI runs goes under CI/CD, a gate run at commit under Pre-commit Hooks, and any other under the nearest category, at P3 unless the priority levels below place it higher.
+
+In `advise` and `enforce` mode, also compare each tool the project already has, and its configuration, with the standard, and report each difference as a finding in the category **Deviation from Daily-Dev standard**: name the project's choice, the standard's choice, and what moving would take. A stricter project or organization policy is not a deviation. In `greenfield` mode, report no deviations: the project's own choices stand.
 
 Present the findings in the output format below.
 
@@ -121,7 +134,7 @@ Return findings as a numbered list. For each finding:
 ```
 ### [P<N>] <title (imperative, <=80 chars)>
 
-**Category:** <Linters | Formatters | Pre-commit Hooks | Test Runners | CI/CD>
+**Category:** <Linters | Formatters | Pre-commit Hooks | Test Runners | CI/CD | Deviation from Daily-Dev standard>
 
 <one paragraph: what is missing or misconfigured and why it matters for this project>
 ```
@@ -143,6 +156,8 @@ After all findings, add:
 
 **Tooling:** <well-equipped | gaps found>
 
+**Deviations from the standard:** <count, or none> (only in `advise` and `enforce` mode)
+
 <1-3 sentence summary>
 ```
 
@@ -154,3 +169,4 @@ If all categories are adequately covered, report that and highlight what the pro
 - **P1** — No linter for the primary language, or CI/CD pipeline exists but skips tests
 - **P2** — No formatter, no pre-commit hooks, or linter/formatter not wired into hooks
 - **P3** — No CI/CD pipeline, or minor config gaps
+- **Deviations from the standard** — P3 in `advise` mode, where each is a suggestion; P2 in `enforce` mode, where each counts as a finding

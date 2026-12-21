@@ -152,7 +152,7 @@ Notes go stale as the code moves on. [`/dd-refresh-knowledge`](claude/skills/dd-
 
 ## Out-of-Loop Pipelines
 
-Two pipelines run alongside the main loop instead of inside it. They are not part of plan-implement-finalize, but they share the same composition style.
+Three pipelines run alongside the main loop instead of inside it. They are not part of plan-implement-finalize, but they share the same composition style.
 
 ### Project-Wide Audit
 
@@ -167,6 +167,10 @@ Two pipelines run alongside the main loop instead of inside it. They are not par
 The guide covers both traditional onboarding (setup, build commands, tooling) and agentic onboarding (what CLAUDE.md/AGENTS.md cover, installed skills, MCP servers, Claude Code vs Codex CLI compatibility). If a [threat model](#project-wide-audit) exists, security considerations are included too.
 
 [`/dd-map-codebase`](claude/skills/dd-map-codebase/SKILL.md) also works standalone when you just need the architecture report without the full onboarding guide.
+
+### Project Setup
+
+[`/dd-setup-project`](claude/skills/dd-setup-project/SKILL.md) scaffolds a new repository's tooling, or fills the gaps in an existing one, from [`/dd-dev-standards`](claude/skills/dd-dev-standards/SKILL.md): linters, formatters, type checking, tests with a coverage gate, prek pre-commit hooks, gitleaks secret scanning, Dependabot, GitHub Actions CI checked by actionlint and zizmor, and a task runner. It shows the plan first, changes no existing file without your yes for that file, looks up current versions instead of writing remembered ones, and runs the new checks before it reports. [`/dd-review-tooling`](claude/skills/dd-review-tooling/SKILL.md) reports the same gaps without changing anything, and with `standards.mode` set to `advise` or `enforce` it also lists where the project's tooling differs from the standard.
 
 ## Browser and UI Testing
 
@@ -207,7 +211,7 @@ Setup also offers optional guard rails that keep the agent on uv in uv projects:
 
 ## Permission Presets
 
-Outside auto mode, Claude Code asks before most shell commands. Setup can add two optional presets for the Claude Code edition: [`dd-readonly`](claude/presets/dd-readonly.json) allows read-only git inspection and directory listing and asks before git commands that write output files, force-pushing, hard resets, and `git clean`; [`dd-dev-tools`](claude/presets/dd-dev-tools.json) allows test, lint, format, and type-check commands and asks before script runners, `make`, and package installs. Codex needs no equivalent, because it already runs sandboxed commands without prompting. See [Claude setup](claude/SETUP.md#step-8-permission-presets).
+Outside auto mode, Claude Code asks before most shell commands. Setup can add two optional presets for the Claude Code edition: [`dd-readonly`](claude/presets/dd-readonly.json) allows read-only git inspection and directory listing and asks before git commands that write output files, force-pushing, hard resets, and `git clean`; [`dd-dev-tools`](claude/presets/dd-dev-tools.json) allows test, lint, format, type-check, and workflow-check commands and asks before script runners, task runners such as `make` and `just`, and package installs. Codex needs no equivalent, because it already runs sandboxed commands without prompting. See [Claude setup](claude/SETUP.md#step-8-permission-presets).
 
 ## Settings
 

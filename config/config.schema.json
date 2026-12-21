@@ -65,10 +65,10 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "test": {"type": ["string", "null"], "default": null, "x-usedBy": ["dd-optimize", "dd-polish-code", "dd-rebase", "dd-simplify-code", "dd-tdd", "dd-update-dependencies"], "description": "Command that runs the whole test suite. Unset: skills work it out from the project's docs and manifests. A team value runs on every contributor's machine."},
+        "test": {"type": ["string", "null"], "default": null, "x-usedBy": ["dd-optimize", "dd-polish-code", "dd-rebase", "dd-setup-project", "dd-simplify-code", "dd-tdd", "dd-update-dependencies"], "description": "Command that runs the whole test suite. Unset: skills work it out from the project's docs and manifests. A team value runs on every contributor's machine."},
         "testSingle": {"type": ["string", "null"], "pattern": "\\{target\\}", "default": null, "x-usedBy": ["dd-simplify-code", "dd-tdd"], "description": "Command that runs one test file or test, with {target} where the file or test name goes."},
-        "build": {"type": ["string", "null"], "default": null, "x-usedBy": ["dd-update-dependencies"], "description": "Command that builds the project."},
-        "lint": {"type": ["string", "null"], "default": null, "x-usedBy": ["dd-polish-code", "dd-simplify-code", "dd-update-dependencies"], "description": "Command that lints the project."},
+        "build": {"type": ["string", "null"], "default": null, "x-usedBy": ["dd-setup-project", "dd-update-dependencies"], "description": "Command that builds the project."},
+        "lint": {"type": ["string", "null"], "default": null, "x-usedBy": ["dd-polish-code", "dd-setup-project", "dd-simplify-code", "dd-update-dependencies"], "description": "Command that lints the project."},
         "devServer": {"type": ["string", "null"], "default": null, "x-usedBy": ["dd-create-test-plan", "dd-exploratory-test", "dd-polish-ui", "dd-preview", "dd-smoke-test"], "description": "Command that starts the development server."},
         "devServerPort": {"type": ["integer", "null"], "minimum": 1, "maximum": 65535, "default": null, "x-usedBy": ["dd-exploratory-test", "dd-polish-ui", "dd-preview", "dd-smoke-test"], "description": "Port the development server listens on."}
       }
@@ -78,8 +78,8 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "mode": {"type": "string", "enum": ["greenfield", "advise", "enforce"], "default": "greenfield", "x-usedBy": ["dd-dev-standards"], "description": "How the Daily-Dev development standards meet a project's own choices: greenfield applies them only where the project has made no choice, advise also suggests changes for deviations, enforce also makes deviations review findings."},
-        "taskRunner": {"type": "string", "enum": ["make", "just", "none"], "default": "make", "x-usedBy": ["dd-dev-standards"], "description": "Task-runner file a project gets when it has none: a Makefile, a justfile, or none."}
+        "mode": {"type": "string", "enum": ["greenfield", "advise", "enforce"], "default": "greenfield", "x-usedBy": ["dd-dev-standards", "dd-review-tooling", "dd-setup-project"], "description": "How the Daily-Dev development standards meet a project's own choices: greenfield applies them only where the project has made no choice, advise also suggests changes for deviations, enforce also makes deviations review findings."},
+        "taskRunner": {"type": "string", "enum": ["make", "just", "none"], "default": "make", "x-usedBy": ["dd-dev-standards", "dd-setup-project"], "description": "Task-runner file a project gets when it has none: a Makefile, a justfile, or none."}
       }
     },
     "reports": {
