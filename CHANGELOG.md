@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.19](https://github.com/AndreHahm/daily-dev/compare/v0.2.18...v0.2.19) (2026-12-21)
+
+
+### Features
+
+* **hooks:** add opt-in Python shims for uv projects ([#147](https://github.com/AndreHahm/daily-dev/issues/147)) ([284b7e2](https://github.com/AndreHahm/daily-dev/commit/284b7e233eee3937edca2acb8945f3825ebbb203))
+
 ## [0.2.18](https://github.com/AndreHahm/daily-dev/compare/v0.2.17...v0.2.18) (2026-12-21)
 
 
