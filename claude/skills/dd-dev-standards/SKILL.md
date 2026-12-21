@@ -30,6 +30,10 @@ Read the reference for each kind of file in scope, each with its own read at the
 | Pre-commit configuration, CI workflows, Dependabot configuration, secret scanning, or task-runner files, and any new project or newly added language | [references/shared-gates.md](references/shared-gates.md) |
 | Python files (`*.py`, `*.pyi`), `pyproject.toml`, `uv.lock`, `.python-version`, or an older Python manifest (`requirements*.txt`, `setup.py`, `setup.cfg`, `Pipfile`, `poetry.lock`) | [references/python.md](references/python.md) |
 | JavaScript or TypeScript files (`*.js`, `*.jsx`, `*.mjs`, `*.cjs`, `*.ts`, `*.tsx`, `*.mts`, `*.cts`), `package.json`, `tsconfig*.json`, a lockfile (`pnpm-lock.yaml`, `bun.lock`, `bun.lockb`, `package-lock.json`, `yarn.lock`), `pnpm-workspace.yaml`, `bunfig.toml`, `.node-version`, `.oxlintrc.json`, or `.oxfmtrc.json` | [references/js-ts-common.md](references/js-ts-common.md), plus the profile's reference from JavaScript and TypeScript Profiles below |
+| Go files (`*.go`), `go.mod`, `go.sum`, `go.work`, or `.golangci.yml` | [references/go.md](references/go.md) |
+| Rust files (`*.rs`), `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml`, `clippy.toml`, `rustfmt.toml`, or `.cargo/config.toml` | [references/rust.md](references/rust.md) |
+| Shell scripts (`*.sh`, `*.bash`, `*.zsh`, `*.ps1`, `*.psm1`, `*.psd1`, a file with a shell shebang), Bats tests (`*.bats`), or Pester tests (`*.Tests.ps1`) | [references/shell.md](references/shell.md) |
+| GitHub Actions workflows (`.github/workflows/*.yml` or `*.yaml`) or action metadata (`action.yml` or `action.yaml`) | [references/github-actions.md](references/github-actions.md) |
 
 For a change that spans several rows, read each matching reference.
 
@@ -60,7 +64,7 @@ For a new project, or when the repository does not decide, use `AskUserQuestion`
 
 - Prefer the standard library or an existing dependency when it fits.
 - Before adding or upgrading a dependency, confirm its supported release and compatibility, and check the lockfile for the version already resolved and for duplicate or conflicting copies. Run the language's audit after the lockfile changes and before committing it, so the audit covers the new version.
-- Applications and services pin direct dependencies exactly. Libraries declare compatible ranges. Both commit the lockfile.
+- Applications and services pin direct dependencies exactly. Libraries declare compatible ranges. Both commit the lockfile. Where the ecosystem's lockfile is the pin and exact requirements fight its resolver, as in Rust and Go, the lockfile alone pins, and the language's reference says how.
 - Pin a tool whose output can change between minor releases, such as a formatter before 1.0, exactly in every project, so that its changes arrive only through a reviewed update.
 
 ## Code
