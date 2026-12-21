@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.21](https://github.com/AndreHahm/daily-dev/compare/v0.2.20...v0.2.21) (2026-12-21)
+
+
+### Features
+
+* **skills:** wire dd-dev-standards into code-changing skills ([#151](https://github.com/AndreHahm/daily-dev/issues/151)) ([95efcc9](https://github.com/AndreHahm/daily-dev/commit/95efcc9a563c592c4125fcc76138097a75f3c788))
+
 ## [0.2.20](https://github.com/AndreHahm/daily-dev/compare/v0.2.19...v0.2.20) (2026-12-21)
 
 
