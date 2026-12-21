@@ -584,7 +584,11 @@ def _target_plan(ctx: Context, p: Plan, report: Report) -> dict[str, Any]:
             "so each installed skill counts as a collision"
         )
     if old_ref is not None and old_ref != head:
-        out["changelog"] = changelog.build(ctx.clone, ctx.edition.source, old_ref, head)
+        log = changelog.build(ctx.clone, ctx.edition.source, old_ref, head)
+        # An excluded skill is left out of every update, so its upstream changes are not this install's.
+        skip = set(record.excluded(ctx))
+        log["skills"] = [s for s in log["skills"] if s["name"] not in skip and s.get("from") not in skip]
+        out["changelog"] = log
     if not current and p.copies(ctx):
         out["matrix"] = [
             {**e.to_json(), "choice": ctx.answers.get(f"{ctx.prefix}.skill.{e.name}")} for e in p.entries(ctx)
