@@ -38,6 +38,8 @@ Step 3's record is the user's work in progress and stays as it was taken; do not
 
 Likewise, when an Open Questions entry marked **For the user:** that is still open bears on a unit in any parallel set, put it to the user with `AskUserQuestion` now, before the first wave, because no worker can ask it. When `AskUserQuestion` is unavailable, that unit leaves its parallel set and runs serially, where Step 3 holds the step that depends on the entry.
 
+When Step 2 loaded `/dd-dev-standards` and a unit in any parallel set touches JavaScript or TypeScript files whose profile the repository does not settle, settle the profile now as the standard says, before the first wave, because no worker can ask it.
+
 Run the layers in order. A wave is the parallel set of one layer, at most five workers; a larger set runs as several waves. Units of the layer outside its set run serially in this session after its waves are integrated, and the next layer starts only after that.
 
 ## 5. Pick Each Wave's Workspace
@@ -66,6 +68,7 @@ Launch one Agent tool call per unit, all in one message, with no `subagent_type`
 - The files it owns, the hidden write surfaces it owns, and the files other units own, which it must leave alone.
 - Its workspace: isolated with the base commit, or shared with the repository root.
 - The user's limits from this run that bear on the unit, in the user's words, including limits the plan does not record.
+- When Step 2 loaded `/dd-dev-standards`: the `standards.mode` value it used, the settled JavaScript profile when the unit touches JavaScript or TypeScript, and the absolute path of each of its references that applies to the unit's files (`<standards-dir>/references/<name>.md`, with `<standards-dir>` the folder it was loaded from), with the instruction to read each with its own call, follow it under that mode, and list under **Not as briefed** anything the standard asks a final report to name.
 
 Each worker builds exactly one unit; never send a worker a second unit. Wait for every worker in the wave to finish before integrating.
 
@@ -78,7 +81,7 @@ Never trust a worker's report alone; inspect the tree it left.
 3. **Integrate in plan order.** For each unit: review its diff against its step and owned files. For an isolated worker, apply its work to this repository with `git -C <worktree> add -A` and `git -C <worktree> diff --cached --binary --no-renames HEAD | git -C "<repo-root>" apply`, with `<repo-root>` resolved once with `git rev-parse --show-toplevel`; this leaves this repository's index untouched, and pinning the root keeps a run from a subdirectory from dropping the paths outside it. Run the unit's focused tests here, and fix any failure before the next unit. When the apply fails, or two results conflict in meaning even though their files are disjoint, do not force it: build that unit again serially on the integrated tree.
 4. **Remove finished worktrees.** Before removing a worktree, run `git -C <worktree> status --porcelain --ignored`: `add -A` skips ignored paths, so the apply never carried them, and removing the worktree deletes them (git 2.56.1, checked 2026-12-20). When an ignored path (`!!`) is one of the unit's owned files or outputs, copy it to the same path in this repository explicitly, or build the unit again serially, and name it in the final summary; mention other discarded ignored paths in the final summary only when they are not dependency or build caches. Only after a unit's work is applied and its tests pass, remove its worktree with `git worktree remove --force <worktree>`, and delete its branch with `git branch -D <branch>`, when the Agent result names them; the docs do not say that it does. When git refuses because the worktree is locked, run `git worktree unlock <worktree>` first. When the result names no worktree, leave it to the harness's own cleanup and say so.
 5. **Keep open steps open.** A step a worker held, was refused, or left unverified keeps its unit open. Finish it in this session when your permissions and the user's limits allow, without the route the worker was told not to take; otherwise report it as a blocker in the final summary.
-6. **Keep the evidence.** Carry each worker's test evidence into Step 4 and the final summary. Where a worker left it out, say what is unverified rather than reconstructing a failing-test observation nobody made.
+6. **Keep the evidence.** Carry each worker's test evidence into Step 4 and the final summary, and each item the standard asked a worker's report to name into the closing message. Where a worker left it out, say what is unverified rather than reconstructing a failing-test observation nobody made.
 
 Start the next wave or layer only after every unit of this one is integrated. When results collide or a worker edits broadly beyond its unit, launch no further waves and finish the rest serially.
 

@@ -78,7 +78,7 @@
       "patternProperties": {"^(//|\\$)": {}},
       "additionalProperties": false,
       "properties": {
-        "mode": {"type": "string", "enum": ["greenfield", "advise", "enforce"], "default": "greenfield", "x-usedBy": ["dd-dev-standards", "dd-review-tooling", "dd-setup-project"], "description": "How the Daily-Dev development standards meet a project's own choices: greenfield applies them only where the project has made no choice, advise also suggests changes for deviations, enforce also makes deviations review findings."},
+        "mode": {"type": "string", "enum": ["greenfield", "advise", "enforce"], "default": "greenfield", "x-usedBy": ["dd-dev-standards", "dd-review-code", "dd-review-tooling", "dd-setup-project"], "description": "How the Daily-Dev development standards meet a project's own choices: greenfield applies them only where the project has made no choice, advise also suggests changes for deviations, enforce also makes deviations review findings."},
         "taskRunner": {"type": "string", "enum": ["make", "just", "none"], "default": "make", "x-usedBy": ["dd-dev-standards", "dd-setup-project"], "description": "Task-runner file a project gets when it has none: a Makefile, a justfile, or none."}
       }
     },
