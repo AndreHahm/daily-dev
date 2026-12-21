@@ -106,6 +106,7 @@ Actively try to break the feature. Explore boundary conditions and unexpected in
 - Interrupting operations midway (cancel, disconnect, close)
 - Resource limits (very large files, deep structures, long names)
 - Permission and access edge cases
+- Security probes, when the change touches who may call or see something, or what a client may send: read [references/security-probes.md](references/security-probes.md), which decides per probe whether it applies and holds its steps and the expected outcome to write
 
 ### Level 4: Cross-Cutting Scenarios
 
