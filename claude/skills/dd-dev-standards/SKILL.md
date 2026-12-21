@@ -28,6 +28,7 @@ Read the reference for each kind of file in scope, each with its own read at the
 | When the work touches | Reference |
 |---|---|
 | Pre-commit configuration, CI workflows, Dependabot configuration, secret scanning, or task-runner files, and any new project or newly added language | [references/shared-gates.md](references/shared-gates.md) |
+| Python files (`*.py`, `*.pyi`), `pyproject.toml`, `uv.lock`, `.python-version`, or an older Python manifest (`requirements*.txt`, `setup.py`, `setup.cfg`, `Pipfile`, `poetry.lock`) | [references/python.md](references/python.md) |
 
 For a change that spans several rows, read each matching reference.
 
@@ -40,7 +41,7 @@ For a change that spans several rows, read each matching reference.
 ## Dependencies
 
 - Prefer the standard library or an existing dependency when it fits.
-- Before adding or upgrading a dependency, confirm its supported release and compatibility, check the lockfile for the version already resolved and for duplicate or conflicting copies, and run the language's audit.
+- Before adding or upgrading a dependency, confirm its supported release and compatibility, and check the lockfile for the version already resolved and for duplicate or conflicting copies. Run the language's audit after the lockfile changes and before committing it, so the audit covers the new version.
 - Applications and services pin direct dependencies exactly. Libraries declare compatible ranges. Both commit the lockfile.
 - Pin a tool whose output can change between minor releases, such as a formatter before 1.0, exactly in every project, so that its changes arrive only through a reviewed update.
 
