@@ -4,7 +4,7 @@ Substitute only at **system boundaries**:
 
 - External services and remote APIs
 - Time and randomness
-- Databases and the file system, when a real test instance is impractical
+- Databases and the file system, when a real test instance is impractical. Look for one first: the project's existing test services (a compose file, a container setup, a local service the test command already starts), then a disposable instance of the same product, such as a container or an embedded engine. Until a setup the project does not have yet is approved, a substitute may stand in.
 
 Use the real thing for:
 

@@ -35,6 +35,10 @@ Record the exact reproduction command and its output for verification. For inter
 
 Narrow from "something is wrong" to "the problem is in this area." Read [references/problem-type-playbooks.md](references/problem-type-playbooks.md) for type-specific first moves and tool sequences.
 
+### Minimal Reproduction
+
+When the reproduction from Step 1 carries more than the failure needs (a large input, many steps, several services, a long configuration), shrink it before tracing code. Skip this when the reproduction is already one focused test or call. Work on copies in a temporary directory (`mktemp -d "${TMPDIR:-/tmp}/daily-dev-investigate.XXXXXX"`), not on the project's own inputs or configuration. Remove one piece at a time (part of the input, a step, an environment variable, a configuration entry, a service the check uses) and rerun the check after each removal. Remove a service by running the check without it, and stop only a service this investigation started. Keep a removal only when the exact symptom from Step 1 still appears; undo it when the failure goes away or turns into a different one, and note that piece, since it points at the area to isolate. For an intermittent failure, judge each removal over the same number of runs that measured its rate. Stop when every remaining piece is needed. The minimal check becomes the reproduction command; keep the original scenario's command for the report.
+
 ### Git Archeology
 
 For all problem types, check what changed recently near the failure point:
@@ -44,7 +48,23 @@ git log --oneline -20 -- <file>
 git blame -L <start>,<end> <file>
 ```
 
-If a known-good state exists (e.g., "this worked yesterday"), consider `git bisect` to pinpoint the breaking commit.
+### Automated Bisection
+
+When a known good commit exists (a release, tag, or commit where the behavior worked) and the current commit fails, find the commit that introduced the failure with `git bisect run`. Skip this when no good commit is known or the check cannot be made deterministic.
+
+1. **Resolve both ends** to commit hashes with `git rev-parse --verify --end-of-options "<ref>^{commit}"`, and stop on a ref that does not resolve.
+2. **Create a temporary worktree** to bisect in, inside a temporary directory outside the repository (`<tmp-dir>`: `mktemp -d "${TMPDIR:-/tmp}/daily-dev-investigate.XXXXXX"`, or the one Minimal Reproduction made): `git worktree add --detach "<tmp-dir>/bisect" HEAD`. Bisecting there leaves the user's branch, uncommitted work, ignored build output, and any bisect of their own untouched. Below, `<bisect-tree>` is `<tmp-dir>/bisect`; run every git command of this subsection as `git -C "<bisect-tree>" ...`, because a `cd` into a folder outside the project does not carry over to the next shell call.
+3. **Write the check** as a script at `<tmp-dir>/check.sh`, outside both trees, so checking out older commits does not change it, and pass it by its absolute path: a script `sh` cannot find exits 127, which bisection counts as bad. It runs the reproduction in its current directory, which is the tree bisect checked out, never by the project's own path. It rebuilds and sets up dependencies at each commit, since build output from another commit is a false lead and a fresh worktree has none. It exits 0 when the commit is good, 1 when it shows the exact symptom, and 125 when the commit cannot be tested for a reason unrelated to the symptom (it does not build while the symptom is something else, or the check fails some other way). Any such failure exits 125, never 1, or bisection blames the wrong commit; a build failure that is itself the symptom exits 1. The check must be deterministic: for an intermittent failure, have it repeat the reproduction enough times that, at the measured rate, a bad commit fails at least once, or do not bisect.
+4. **Confirm both ends** in `<bisect-tree>` before bisecting: the check exits 1 at the bad commit and 0 at the good one. When either is wrong, fix the check first.
+5. **Bisect** in one shell call, so the reset runs even when `git bisect run` fails. Run it via the Bash tool with `run_in_background: true`, since each step may rebuild, and wait for the notification that it exited before doing anything else in `<bisect-tree>`:
+
+```bash
+git -C "<bisect-tree>" bisect start "<bad-hash>" "<good-hash>" && git -C "<bisect-tree>" bisect run sh "<tmp-dir>/check.sh"; git -C "<bisect-tree>" bisect log; git -C "<bisect-tree>" bisect reset
+```
+
+The call's exit status does not show whether bisection worked, since the reset runs last: take the result only from the output line that names the first bad commit (`<hash> is the first 'bad' commit` in git 2.56.1; older releases print `bad` without the quotes), and when that line is missing, report that bisection failed, with its output. When the call was interrupted before its reset ran, run `git -C "<bisect-tree>" bisect reset` once that process has exited. Remove the worktree with `git worktree remove "<tmp-dir>/bisect"`, adding `--force` only for that worktree when the check's setup left files in it, and confirm that `git status` in the repository shows the same branch and changes as before. Record the first bad commit and the bisect log as evidence. The first bad commit is where the symptom appeared, which can be a change that exposed an older mistake, so trace from it as Scope Narrowing says rather than naming it the root cause.
+
+Delete the temporary directories this step and Minimal Reproduction made before writing the report, since copied inputs and configuration can hold secrets.
 
 ### Prior Work
 

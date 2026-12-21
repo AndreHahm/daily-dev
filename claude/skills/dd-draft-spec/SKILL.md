@@ -73,7 +73,7 @@ Interview the user relentlessly about every aspect of the project until you reac
 |---|---|
 | **Users and personas** | Who uses this? Goals, pain points, technical sophistication |
 | **Core behaviors** | Primary capabilities and user-facing workflows — the behaviors the system must exhibit |
-| **Non-functional requirements** | Performance, security, accessibility, i18n, compliance |
+| **Non-functional requirements** | Performance, security, accessibility, i18n, compliance. Before asking about them, read [references/nfr-questions.md](references/nfr-questions.md), which holds questions for the operational ones (scale, latency, availability, recovery, retention and privacy, compliance, cost, observability) and how to turn each target into a measurable requirement; explore security, accessibility, and i18n as the discussion needs |
 
 ### Design (gather after requirements are clear)
 
@@ -83,6 +83,7 @@ Interview the user relentlessly about every aspect of the project until you reac
 | **Tech stack** | Languages, frameworks, databases, hosting — preferences and constraints |
 | **Data model** | Key entities, relationships, storage strategy |
 | **Integrations** | Third-party APIs, auth providers, external data sources |
+| **Failure modes** | What happens when a dependency, the network, storage, or a deploy fails at runtime: what users see, how operators notice, and whether the system handles it or the failure is tolerated. Recommend handling the user did not ask for only when it meets the bar the Discussion Guidelines set for additions |
 
 ### Cross-cutting
 
@@ -169,6 +170,14 @@ Technical approach that satisfies the requirements above. Cover the elements tha
 
 State decisions, not options. Where a decision was deferred, move it to Open Questions. When the user made a decision with the trade-off in view, by choosing between shown options or approving a proposal shown with its trade-off, write it as a self-contained line: `<decision> — chosen over <alternative> because <reason>. *Settled by the user.*` A directive nobody examined is not settled.
 
+## System Failure Modes
+
+<How the system behaves when the things it depends on fail at runtime. Omit this section if it would be empty.>
+
+| Failure | Impact | Detection | Mitigation |
+|---|---|---|---|
+| <what fails: a dependency, the network, storage, a deploy> | <what users or operators see, and which data is at risk> | <the signal that shows it: an alert, a health check, a log field, a user report; `R<N>` for one the system must add> | <the requirement that handles it (`R<N>`), or `accepted: <why>`> |
+
 ## Non-Goals
 
 <What this project must not do or require, and which concerns belong to other work. Omit this section if there are none.>
@@ -184,12 +193,13 @@ State decisions, not options. Where a decision was deferred, move it to Open Que
 
 ### Drafting Rules
 
-- `## Overview`, `## Requirements`, and `## Design` are mandatory. `## Users`, `## Non-Goals`, `## MVP Scope`, and `## Open Questions` are omitted when they would be empty. Non-Goals rules things out entirely; MVP Scope stages work that will still happen.
+- `## Overview`, `## Requirements`, and `## Design` are mandatory. `## Users`, `## System Failure Modes`, `## Non-Goals`, `## MVP Scope`, and `## Open Questions` are omitted when they would be empty. Non-Goals rules things out entirely; MVP Scope stages work that will still happen.
 - State the Overview's objective as the outcome, what is true for users or operators afterwards, phrased so it would still read as the goal under a different implementation. If a reader who does not know the changed component's internals could not tell whether it was met, it is stated at the wrong level, and the objective is whatever depended on that component. When the request supplies an approach ("move X to Y"), record it on its own line as the means, and take the objective from the dialogue or the project's stated problem.
 - Use concrete details from the discussion, not vague generalizations.
 - Every Design element must trace to at least one requirement. If a design element has no requirement to justify it, either add the requirement or drop the element.
 - Every specified component (data model entity, API endpoint, utility, service) must trace to a consumer in the spec. If a component exists only to "support future work," either spec the future work as a requirement or defer the component.
 - Keep the spec mutually exclusive and collectively exhaustive. Together, the requirements must cover every part of the Overview's goal, with no gaps; add a requirement or narrow the Overview where they do not. Requirements, Design sections, and components must not overlap: each behavior is specified in one place, so merge or split entries that describe the same thing twice.
+- List in System Failure Modes only the failures the Step 3 discussion found for this design. A mitigation the system must carry is a requirement, usually in the EARS `If ... then` form, and the table names its ID. A detection signal the system must add is a requirement as well, named the same way in the Detection cell. A failure the user chose to tolerate is `accepted` with the reason. A failure whose handling is still undecided goes to Open Questions.
 - Where the user deferred a decision, capture it in Open Questions.
 - Where recommendations were accepted, state them in Design with brief rationale.
 

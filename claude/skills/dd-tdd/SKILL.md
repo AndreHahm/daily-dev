@@ -46,8 +46,8 @@ Run the full suite once to record the baseline. If tests already fail, note whic
 Read the code the change touches and its existing tests. Then draft, as text:
 
 - **Interface** — the public functions, methods, or endpoints the change adds or modifies. Prefer a small interface over a deep implementation; see [references/interface-design.md](references/interface-design.md).
-- **Behaviors** — an ordered list of observable behaviors to test, stated as capabilities ("rejects an expired token"), not implementation steps. Put the tracer bullet first: the simplest behavior that exercises the path end to end. Prioritize critical paths and complex logic over exhaustive edge cases.
-- **Boundaries** — any external systems (network, clock, randomness, third-party services) that tests will need to substitute; see [references/mocking.md](references/mocking.md).
+- **Behaviors** — an ordered list of observable behaviors to test, stated as capabilities ("rejects an expired token"), not implementation steps. Put the tracer bullet first: the simplest behavior that exercises the whole path from the public interface to the result. Prioritize critical paths and complex logic over exhaustive edge cases. Name the layer (unit, integration, or end-to-end) whose test proves each behavior: read [references/test-layers.md](references/test-layers.md), which holds how to pick the lowest layer that proves it and when an integration test needs a real dependency.
+- **Boundaries** — any external systems (network, clock, randomness, third-party services) that tests will need to substitute; see [references/mocking.md](references/mocking.md). When an integration test needs a real dependency the project cannot yet run in tests, name the test setup the project would need here, so it is approved with the behaviors.
 
 Then use `AskUserQuestion` to get approval: **Approve** (Recommended) first, then **Adjust behaviors** and **Adjust interface**. Revise and ask again until approved. Skip the question if the user already approved a plan with these behaviors in this conversation.
 
@@ -95,7 +95,7 @@ Make one refactor at a time and run the full suite after each. Refactor only whi
 
 ## Step 6: Report
 
-Output, as text: the behaviors covered (one line each, with the test name), the files changed, the final full-suite result against the Step 1 baseline (run the full suite now if the last run covered only the affected tests), any behaviors deferred from the plan, any missing seam (what the trigger needs), and anything the development standard asked the final report to name.
+Output, as text: the behaviors covered (one line each, with the test name), the files changed, the final full-suite result against the Step 1 baseline (run the full suite now if the last run covered only the affected tests), any behaviors deferred from the plan, any missing seam (what the trigger needs), what any substitute left unproven where an integration test called for a real dependency, and anything the development standard asked the final report to name.
 
 Then use the TaskList tool and proceed to any remaining task.
 
