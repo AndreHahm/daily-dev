@@ -288,6 +288,9 @@ show me three layouts for the settings page, /dd-prototype  ← static HTML vari
 # Writing down review rules
 /dd-draft-standards  ← drafts CODING_STANDARDS.md and REVIEW.md from your PR history; you see each rule's evidence first
 
+# Documenting code
+/dd-document-code src/api  ← docstrings in your project's own style, and every example in them is run
+
 # Learning from past sessions
 /dd-retro  ← finds friction that repeats across the last 10 sessions; you approve each fix
 
@@ -308,6 +311,9 @@ remove the AI tells from this draft, /dd-plain-prose  ← edits only the sentenc
 
 # Settling a hard design fork
 /dd-bakeoff how should sync handle conflicts  ← three independent proposals, a blind judge, a verified pick
+
+# Recording a decision
+we chose a message queue over polling, /dd-write-adr  ← a numbered ADR with the options weighed; the index stays current
 
 # Writing down the product strategy
 /dd-draft-strategy  ← interview for STRATEGY.md; every answer is yours

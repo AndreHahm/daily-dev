@@ -212,7 +212,7 @@ Files to read in full before starting implementation:
 
 ## Step 7: Present Summary and Finalize
 
-Present a brief summary of the drafted plan: the essence of what it builds and the key decisions behind it, short enough to read at a glance so the user does not have to read the full plan file. When the plan delivers user-facing value, also present a short list of user stories capturing what someone gains from it. Skip the stories for changes with no user-facing gain, such as internal refactors or infrastructure work. Fit both to the plan rather than a fixed template. Then list each "For the user" entry under the plan's Open Questions, so the user sees what stays open before approving.
+Present a brief summary of the drafted plan: the essence of what it builds and the key decisions behind it, short enough to read at a glance so the user does not have to read the full plan file. When the plan delivers user-facing value, also present a short list of user stories capturing what someone gains from it. Skip the stories for changes with no user-facing gain, such as internal refactors or infrastructure work. Fit both to the plan rather than a fixed template. Then list each "For the user" entry under the plan's Open Questions, so the user sees what stays open before approving. When a Key Decision is durable, hard to reverse or one that later work builds on, say that `$dd-write-adr` can record it.
 
 Then use `request_user_input` to offer two paths:
 
