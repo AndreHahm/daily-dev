@@ -5,14 +5,23 @@ on:
   push:
     branches: [main]
 
-permissions:
-  contents: read
+permissions: {}
+
+# Cancel superseded pull request runs; a run on main always finishes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Repository consistency
         run: python3 scripts/check-dd-repo.py
       - name: Hook and preset tests
@@ -25,16 +34,39 @@ jobs:
         run: scripts/test-dd-pr-watch.py
       - name: Retro script tests
         run: scripts/test-dd-retro.py
-      - name: Shellcheck
-        run: shellcheck claude/hooks/*.sh codex/hooks/*.sh scripts/*.sh claude/skills/*/scripts/*.sh codex/skills/*/scripts/*.sh
+
+  hooks:
+    # The prek hooks of .pre-commit-config.yaml on the whole tree: file checks, gitleaks, actionlint, zizmor,
+    # Ruff, ShellCheck, and shfmt. Their versions live in that file, where Dependabot updates them.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          working-directory: cli
+      # The token lets zizmor's online audits look up action refs and known vulnerable actions.
+      - name: prek
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uvx prek@0.6.2 run --all-files --show-diff-on-failure
 
   cli:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: cli
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # setup-uv publishes only immutable full-version tags. With this working directory it installs the uv
       # version that cli/pyproject.toml pins in [tool.uv] required-version.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -49,15 +81,23 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run ty check --output-format github
       - run: uv run pytest -n auto --cov
+      - name: Dependency audit
+        run: |
+          uv export --locked --format requirements-txt --no-emit-project -q -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/requirements.txt" --require-hashes --disable-pip
 
   cli-install:
     # Install the tool the way users get it, then install Daily-Dev from this checkout twice in a scratch home.
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
     steps:
       # Full history with tags, so the scratch clone below has the release tags a real clone has.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           working-directory: cli
@@ -74,7 +114,8 @@ jobs:
         run: python3 scripts/test-dd-setup-blocks.py
       - name: Smoke install in a scratch home
         run: |
-          export HOME="$(mktemp -d "${RUNNER_TEMP}/daily-dev-home.XXXXXX")" GIT_CONFIG_GLOBAL=/dev/null
+          HOME="$(mktemp -d "${RUNNER_TEMP}/daily-dev-home.XXXXXX")"
+          export HOME GIT_CONFIG_GLOBAL=/dev/null
           git clone --quiet "$GITHUB_WORKSPACE" "$HOME/.daily-dev/repo"
           git -C "$HOME/.daily-dev/repo" remote set-head origin main
           daily-dev --version

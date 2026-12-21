@@ -661,4 +661,3 @@ Uninstall removes one install at a time. The User install is recorded in `~/.dai
 7. **Daily-Dev home:** keep `~/.daily-dev` while another install remains: a `claude` or `codex` object in `~/.daily-dev/config.json`, or any file in `~/.daily-dev/projects/`. An object that holds only a claim from step 6, and a file that holds nothing else, is no install. Both editions share `~/.daily-dev/bin`, the clone, and the `settings` object. When no install remains, ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups); when a claim remains, say that removing it drops the claim, so no later run can remove those settings.
 8. Tell the user what was removed, and that the `.daily-dev` entry in the global gitignore, or in the repository's exclude file or `.gitignore`, was left in place because project folders may still exist.
 9. Remove `~/.daily-dev/target-codex.sh`.
-

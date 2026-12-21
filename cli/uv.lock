@@ -161,7 +161,7 @@ dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "pytest-xdist", specifier = ">=3.9.0" },
-    { name = "ruff", specifier = ">=0.17.7" },
+    { name = "ruff", specifier = "==0.17.7" },
     { name = "syrupy", specifier = ">=7.0.4" },
     { name = "ty", specifier = ">=1.4.0" },
 ]

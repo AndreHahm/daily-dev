@@ -13,8 +13,11 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 PASS=0
 FAIL=0
 
-ok()   { PASS=$((PASS + 1)); }
-fail() { FAIL=$((FAIL + 1)); echo "FAIL: $*"; }
+ok() { PASS=$((PASS + 1)); }
+fail() {
+  FAIL=$((FAIL + 1))
+  echo "FAIL: $*"
+}
 
 pre_input() { jq -cn --arg c "$1" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}'; }
 post_input() { jq -cn --arg o "$1" '{hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: {command: "x"}, tool_response: {stdout: $o, stderr: "", interrupted: false}}'; }
@@ -23,8 +26,8 @@ post_input() { jq -cn --arg o "$1" '{hook_event_name: "PostToolUse", tool_name: 
 for edition in claude codex; do
   guard="$ROOT/$edition/hooks/dd-secret-guard.sh"
   for cmd in 'env' 'printenv' 'set' 'export -p' 'compgen -v' 'echo $GITHUB_TOKEN' 'printf "%s" "${OPENAI_API_KEY}"' \
-             'cat /proc/self/environ' 'ps eww' 'curl -H "Authorization: Bearer $API_TOKEN" https://x' \
-             'set -e; env' 'cd /tmp && printenv' 'false || export -p' $'ls\nenv'; do
+    'cat /proc/self/environ' 'ps eww' 'curl -H "Authorization: Bearer $API_TOKEN" https://x' \
+    'set -e; env' 'cd /tmp && printenv' 'false || export -p' $'ls\nenv'; do
     pre_input "$cmd" | "$guard" >/dev/null 2>&1
     [ $? -eq 2 ] && ok || fail "$edition guard should block: $cmd"
   done
@@ -79,16 +82,22 @@ echo 'not json' | "$scrub" >/dev/null 2>&1
 
 # --- Claude task continuation (Stop) ---
 cont="$ROOT/claude/hooks/dd-task-continuation.sh"
-CFG=$(mktemp -d "${TMPDIR:-/tmp}/daily-dev-hooks.XXXXXX") && [ -d "$CFG" ] || { echo "FAIL: cannot create a temporary folder"; exit 1; }
+CFG=$(mktemp -d "${TMPDIR:-/tmp}/daily-dev-hooks.XXXXXX") && [ -d "$CFG" ] || {
+  echo "FAIL: cannot create a temporary folder"; exit 1
+}
 trap 'rm -rf "$CFG"' EXIT
-task() { mkdir -p "$CFG/tasks/$1"; jq -cn --arg id "$2" --arg s "$3" '{id: $id, subject: ("task " + $id), status: $s, blocks: [], blockedBy: []}' > "$CFG/tasks/$1/$2.json"; }
+task() {
+  mkdir -p "$CFG/tasks/$1"
+  jq -cn --arg id "$2" --arg s "$3" '{id: $id, subject: ("task " + $id), status: $s, blocks: [], blockedBy: []}' >"$CFG/tasks/$1/$2.json"
+}
 stop_input() { jq -cn --arg sid "$1" --argjson active "$2" '{hook_event_name: "Stop", session_id: $sid, stop_hook_active: $active}'; }
 stop_run() { stop_input "$1" "$2" | CLAUDE_CONFIG_DIR="$CFG" "$cont" 2>&1; }
 task done-session 1 completed
 task open-session 1 completed
 task open-session 2 pending
 task open-session 3 in_progress
-out=$(stop_run open-session false); rc=$?
+out=$(stop_run open-session false)
+rc=$?
 [ $rc -eq 2 ] && grep -q '2 task(s)' <<<"$out" && grep -q 'task 2' <<<"$out" && ok || fail "continuation should block with the open tasks listed, got rc=$rc: $out"
 out=$(stop_run open-session true)
 [ $? -eq 0 ] && [ -z "$out" ] && ok || fail "continuation must not block twice in a row (stop_hook_active)"
@@ -98,9 +107,12 @@ out=$(stop_run no-such-session false)
 [ $? -eq 0 ] && [ -z "$out" ] && ok || fail "continuation should allow the stop without a task folder"
 out=$(stop_run '../open-session' false)
 [ $? -eq 0 ] && [ -z "$out" ] && ok || fail "continuation should ignore a session id with path characters"
-mkdir -p "$CFG/tasks/bad-session"; echo 'not json' > "$CFG/tasks/bad-session/1.json"
-task odd-session 1 pending; jq '.subject = 42' "$CFG/tasks/odd-session/1.json" > "$CFG/x" && mv "$CFG/x" "$CFG/tasks/odd-session/1.json"
-out=$(stop_run odd-session false); rc=$?
+mkdir -p "$CFG/tasks/bad-session"
+echo 'not json' >"$CFG/tasks/bad-session/1.json"
+task odd-session 1 pending
+jq '.subject = 42' "$CFG/tasks/odd-session/1.json" >"$CFG/x" && mv "$CFG/x" "$CFG/tasks/odd-session/1.json"
+out=$(stop_run odd-session false)
+rc=$?
 [ $rc -eq 2 ] && grep -q -- '- 42' <<<"$out" && ok || fail "continuation should list a non-string subject, got rc=$rc: $out"
 out=$(stop_run bad-session false)
 [ $? -eq 0 ] && [ -z "$out" ] && ok || fail "continuation should fail open on unreadable task files"
@@ -121,13 +133,23 @@ grep -q '^SessionStart .*update_plan' <<<"$out" && ok || fail "codex compact rem
 
 # --- Python policy (identical in both editions) ---
 cmp -s "$ROOT/claude/hooks/dd-python-policy.sh" "$ROOT/codex/hooks/dd-python-policy.sh" && ok || fail "dd-python-policy.sh must be identical in both editions"
-PROJ="$CFG/uvproj"; OUTSIDE="$CFG/outside"
+PROJ="$CFG/uvproj"
+OUTSIDE="$CFG/outside"
 mkdir -p "$PROJ/.git" "$PROJ/src" "$PROJ/.daily-dev/bin" "$PROJ/.claude/skills/dd-x/scripts" "$PROJ/.agents/skills/dd-x/scripts" "$OUTSIDE"
 touch "$PROJ/pyproject.toml" "$PROJ/src/app.py" "$OUTSIDE/tool.py" "$PROJ/.claude/skills/dd-x/scripts/s.py" "$PROJ/.agents/skills/dd-x/scripts/s.py"
-printf '# /// script\n# dependencies = []\n# ///\nprint(1)\n' > "$PROJ/src/inline.py"
+printf '# /// script\n# dependencies = []\n# ///\nprint(1)\n' >"$PROJ/src/inline.py"
 policy="$ROOT/claude/hooks/dd-python-policy.sh"
-refuses() { local want=$1; shift; out=$(cd "$PROJ" && "$policy" "$@" 2>&1); rc=$?; [ $rc -eq 1 ] && grep -qF -- "$want" <<<"$out" && ok || fail "policy should refuse '$*' suggesting '$want', got rc=$rc: $out"; }
-allows() { out=$(cd "$PROJ" && "$policy" "$@" 2>&1); rc=$?; [ $rc -eq 0 ] && [ -z "$out" ] && ok || fail "policy should allow silently: $*, got rc=$rc: $out"; }
+refuses() {
+  local want=$1; shift
+  out=$(cd "$PROJ" && "$policy" "$@" 2>&1)
+  rc=$?
+  [ $rc -eq 1 ] && grep -qF -- "$want" <<<"$out" && ok || fail "policy should refuse '$*' suggesting '$want', got rc=$rc: $out"
+}
+allows() {
+  out=$(cd "$PROJ" && "$policy" "$@" 2>&1)
+  rc=$?
+  [ $rc -eq 0 ] && [ -z "$out" ] && ok || fail "policy should allow silently: $*, got rc=$rc: $out"
+}
 refuses 'uv add <package>' pip install requests
 refuses 'uv remove <package>' pip3 uninstall requests
 refuses 'uv export' pip freeze
@@ -147,7 +169,8 @@ refuses "uv run python $(printf '%q' 'my app.py')" python3 'my app.py'
 refuses 'uv run --script src/inline.py' python3 src/inline.py
 out=$(cd "$PROJ" && "$policy" python3 src/app.py 2>&1)
 grep -qF 'uv run python3' <<<"$out" && fail "policy must suggest python, never python3: $out" || ok
-out=$(cd "$PROJ/src" && "$policy" python3 app.py 2>&1); [ $? -eq 1 ] && ok || fail "policy should find the uv project above the working folder, got: $out"
+out=$(cd "$PROJ/src" && "$policy" python3 app.py 2>&1)
+[ $? -eq 1 ] && ok || fail "policy should find the uv project above the working folder, got: $out"
 allows python3
 allows python3 -c 'print(1)'
 allows python3 -cprint
@@ -168,19 +191,28 @@ allows uv pip install --target=/tmp/x requests
 allows uv pip install --python /tmp/env/bin/python requests
 allows uv pip install -p /tmp/env/bin/python requests
 allows git status
-out=$("$policy" 2>&1); [ $? -eq 0 ] && ok || fail "policy should allow without arguments"
+out=$("$policy" 2>&1)
+[ $? -eq 0 ] && ok || fail "policy should allow without arguments"
 for case in plain:none poetry:poetry.lock pdm:pdm.lock pipenv:Pipfile.lock; do
-  dir="$CFG/other-${case%%:*}"; mkdir -p "$dir/.git"
+  dir="$CFG/other-${case%%:*}"
+  mkdir -p "$dir/.git"
   [ "${case#*:}" = none ] || { touch "$dir/pyproject.toml" "$dir/${case#*:}"; }
   out=$(cd "$dir" && "$policy" pip install x 2>&1)
   [ $? -eq 0 ] && [ -z "$out" ] && ok || fail "policy should leave a ${case%%:*} project alone, got: $out"
 done
-dir="$CFG/other-poetry1"; mkdir -p "$dir/.git"; printf '[tool.poetry]\nname = "x"\n' > "$dir/pyproject.toml"
-out=$(cd "$dir" && "$policy" pip install x 2>&1); [ $? -eq 0 ] && ok || fail "policy should leave a [tool.poetry] project alone, got: $out"
+dir="$CFG/other-poetry1"
+mkdir -p "$dir/.git"
+printf '[tool.poetry]\nname = "x"\n' >"$dir/pyproject.toml"
+out=$(cd "$dir" && "$policy" pip install x 2>&1)
+[ $? -eq 0 ] && ok || fail "policy should leave a [tool.poetry] project alone, got: $out"
 mkdir -p "$PROJ/vendored/.git"
-out=$(cd "$PROJ/vendored" && "$policy" pip install x 2>&1); [ $? -eq 0 ] && ok || fail "policy should not look past a git top level, got: $out"
-dir="$CFG/lockonly"; mkdir -p "$dir"; touch "$dir/uv.lock"
-out=$(cd "$dir" && "$policy" pip install x 2>&1); [ $? -eq 1 ] && ok || fail "policy should treat a folder with uv.lock as a uv project, got: $out"
+out=$(cd "$PROJ/vendored" && "$policy" pip install x 2>&1)
+[ $? -eq 0 ] && ok || fail "policy should not look past a git top level, got: $out"
+dir="$CFG/lockonly"
+mkdir -p "$dir"
+touch "$dir/uv.lock"
+out=$(cd "$dir" && "$policy" pip install x 2>&1)
+[ $? -eq 1 ] && ok || fail "policy should treat a folder with uv.lock as a uv project, got: $out"
 
 # --- Claude Python shims (SessionStart and PATH shims) ---
 shimhook="$ROOT/claude/hooks/dd-python-shims.sh"
@@ -188,32 +220,42 @@ shims="$ROOT/claude/hooks/dd-python-shims"
 for name in pip pip3 pipx python uv; do
   cmp -s "$shims/python3" "$shims/$name" && [ -x "$shims/$name" ] && ok || fail "shim $name must be an executable copy of python3"
 done
-FAKE="$CFG/fakebin"; mkdir -p "$FAKE"
-printf '#!/usr/bin/env bash\necho "real uv $*"\n' > "$FAKE/uv"
-printf '#!/usr/bin/env bash\necho "real python3 $*"\n' > "$FAKE/python3"
-printf '#!/usr/bin/env bash\necho "real pip $*"\n' > "$FAKE/pip"
+FAKE="$CFG/fakebin"
+mkdir -p "$FAKE"
+printf '#!/usr/bin/env bash\necho "real uv $*"\n' >"$FAKE/uv"
+printf '#!/usr/bin/env bash\necho "real python3 $*"\n' >"$FAKE/python3"
+printf '#!/usr/bin/env bash\necho "real pip $*"\n' >"$FAKE/pip"
 chmod +x "$FAKE/uv" "$FAKE/python3" "$FAKE/pip"
-envf="$CFG/env-file"; : > "$envf"
+envf="$CFG/env-file"
+: >"$envf"
 CLAUDE_ENV_FILE="$envf" PATH="$FAKE:$PATH" "$shimhook" </dev/null
 grep -qF "dd-python-shims" "$envf" && ok || fail "shims hook should write the PATH export, got: $(cat "$envf")"
 CLAUDE_ENV_FILE="$envf" PATH="$FAKE:$PATH" "$shimhook" </dev/null
 [ "$(grep -c 'dd-python-shims' "$envf")" -eq 1 ] && ok || fail "shims hook should not add the PATH line twice"
 shell_in() { (cd "$1" && env -i HOME="$HOME" PATH="$FAKE:/usr/bin:/bin" bash -c ". '$envf'; $2" 2>&1); }
-out=$(shell_in "$PROJ" 'python3 src/app.py'); rc=$?
+out=$(shell_in "$PROJ" 'python3 src/app.py')
+rc=$?
 [ $rc -eq 1 ] && grep -qF 'uv run python src/app.py' <<<"$out" && ok || fail "sourced env file should make python3 refuse a project script, got rc=$rc: $out"
 out=$(shell_in "$PROJ" "python3 '$OUTSIDE/tool.py'")
 [ "$out" = "real python3 $OUTSIDE/tool.py" ] && ok || fail "python3 shim should run the real python3 for a script outside the project, got: $out"
 out=$(shell_in "$PROJ" 'uv sync --frozen')
 [ "$out" = "real uv sync --frozen" ] && ok || fail "uv shim should pass uv sync through, got: $out"
-out=$(shell_in "$PROJ" 'pip install requests'); rc=$?
+out=$(shell_in "$PROJ" 'pip install requests')
+rc=$?
 [ $rc -eq 1 ] && grep -qF 'uv add' <<<"$out" && ok || fail "pip shim should refuse, got rc=$rc: $out"
 out=$(shell_in "$CFG/other-plain" 'pip install requests')
 [ "$out" = "real pip install requests" ] && ok || fail "pip shim should run the real pip outside a uv project, got: $out"
-ONLYBASH="$CFG/only-bash"; mkdir -p "$ONLYBASH"; ln -sf "$(command -v bash)" "$ONLYBASH/bash"; ln -sf "$(command -v env)" "$ONLYBASH/env"
-out=$(cd "$PROJ" && PATH="$shims:$ONLYBASH" "$shims/python3" -c 'print(1)' 2>&1); rc=$?
+ONLYBASH="$CFG/only-bash"
+mkdir -p "$ONLYBASH"
+ln -sf "$(command -v bash)" "$ONLYBASH/bash"
+ln -sf "$(command -v env)" "$ONLYBASH/env"
+out=$(cd "$PROJ" && PATH="$shims:$ONLYBASH" "$shims/python3" -c 'print(1)' 2>&1)
+rc=$?
 [ $rc -eq 127 ] && grep -qF 'no python3 found' <<<"$out" && ok || fail "python3 shim should exit 127 without a real python3, got rc=$rc: $out"
-NOUV="$CFG/nouv"; mkdir -p "$NOUV"; for t in bash env git cat grep; do ln -sf "$(command -v "$t")" "$NOUV/$t"; done
-: > "$envf"
+NOUV="$CFG/nouv"
+mkdir -p "$NOUV"
+for t in bash env git cat grep; do ln -sf "$(command -v "$t")" "$NOUV/$t"; done
+: >"$envf"
 CLAUDE_ENV_FILE="$envf" PATH="$NOUV" "$shimhook" </dev/null
 [ ! -s "$envf" ] && ok || fail "shims hook should do nothing without uv"
 out=$(PATH="$FAKE:$PATH" "$shimhook" </dev/null 2>&1)
@@ -223,18 +265,20 @@ out=$(PATH="$FAKE:$PATH" "$shimhook" </dev/null 2>&1)
 guard="$ROOT/codex/hooks/dd-python-guard.sh"
 guard_input() { jq -cn --arg c "$1" --arg d "$2" '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $d, tool_input: {command: $c}}'; }
 for cmd in 'pip install requests' 'cd src && pip3 install x' 'FOO=1 python3 src/app.py' 'uv pip install x' 'python -m pip install x' 'ls | pipx install y' "python3 'src/app.py'" \
-           'python3 src/app.py > out.txt 2>&1' 'cd src && python3 app.py' "cd '$PROJ' && pip install x"; do
-  out=$(guard_input "$cmd" "$PROJ" | PATH="$FAKE:$PATH" "$guard" 2>&1); rc=$?
+  'python3 src/app.py > out.txt 2>&1' 'cd src && python3 app.py' "cd '$PROJ' && pip install x"; do
+  out=$(guard_input "$cmd" "$PROJ" | PATH="$FAKE:$PATH" "$guard" 2>&1)
+  rc=$?
   [ $rc -eq 2 ] && grep -q '^Blocked by Daily-Dev Python guard: ' <<<"$out" && ok || fail "codex python guard should block: $cmd, got rc=$rc: $out"
 done
 for cmd in 'uv run python src/app.py' 'python3 -c "print(1)"' "python3 $OUTSIDE/tool.py" 'python3 .daily-dev/bin/dd-config get x' 'git status' 'uv sync' \
-           "python3 -c 'print(\";\"); pip install x'" 'echo "a | pip install x"' "echo 'pip install x'" 'grep -r "python3 src/app.py" .' \
-           'python3 < src/app.py' 'python3 <<EOF' 'cd /tmp && pip install x' "cd '$CFG/other-plain' && pip install x" 'cd "$X" && pip install x' \
-           'python3 ~/.agents/skills/dd-x/scripts/a.py' 'python3 "$HOME/.agents/skills/dd-x/scripts/a.py"' 'python3 "$(git rev-parse --show-toplevel)/.daily-dev/bin/dd-config"'; do
+  "python3 -c 'print(\";\"); pip install x'" 'echo "a | pip install x"' "echo 'pip install x'" 'grep -r "python3 src/app.py" .' \
+  'python3 < src/app.py' 'python3 <<EOF' 'cd /tmp && pip install x' "cd '$CFG/other-plain' && pip install x" 'cd "$X" && pip install x' \
+  'python3 ~/.agents/skills/dd-x/scripts/a.py' 'python3 "$HOME/.agents/skills/dd-x/scripts/a.py"' 'python3 "$(git rev-parse --show-toplevel)/.daily-dev/bin/dd-config"'; do
   out=$(guard_input "$cmd" "$PROJ" | PATH="$FAKE:$PATH" "$guard" 2>&1)
   [ $? -eq 0 ] && [ -z "$out" ] && ok || fail "codex python guard should allow silently: $cmd, got: $out"
 done
-out=$(guard_input 'python3 "src/my app.py" --flag' "$PROJ" | PATH="$FAKE:$PATH" "$guard" 2>&1); rc=$?
+out=$(guard_input 'python3 "src/my app.py" --flag' "$PROJ" | PATH="$FAKE:$PATH" "$guard" 2>&1)
+rc=$?
 [ $rc -eq 2 ] && grep -qF "uv run python $(printf '%q' 'src/my app.py') --flag" <<<"$out" && ok || fail "codex python guard should keep a quoted script path whole, got rc=$rc: $out"
 out=$(guard_input $'cd src && \\\n  pip install x' "$PROJ" | PATH="$FAKE:$PATH" "$guard" 2>&1)
 [ $? -eq 2 ] && ok || fail "codex python guard should block a pip command after a line continuation, got: $out"
