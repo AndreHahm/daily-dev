@@ -79,11 +79,12 @@ EDITION_ONLY_SKILLS = {
     "codex": {"dd-claude-print", "dd-consult-claude"},
 }
 EDITION_ONLY_HOOKS = {
-    "claude": {"dd-task-continuation.sh"},  # Codex keeps no task state a hook can check
-    "codex": set(),
+    # Codex keeps no task state a hook can check, and its hooks cannot change the session's PATH.
+    "claude": {"dd-task-continuation.sh", "dd-python-shims.sh", "dd-python-shims"},
+    "codex": {"dd-python-guard.sh"},  # the Codex stand-in for the Python shims
 }
 # Shared hooks whose behavior is identical, so the files must match.
-IDENTICAL_HOOKS = {"dd-secret-guard.sh"}
+IDENTICAL_HOOKS = {"dd-secret-guard.sh", "dd-python-policy.sh"}
 
 CONTINUATION = {
     "claude": "Then use the TaskList tool and proceed to any remaining task.",

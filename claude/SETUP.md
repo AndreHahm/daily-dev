@@ -33,7 +33,7 @@ The shell tool has no terminal, so run it as `daily-dev install --edition claude
 
 When install exits 1 or 3, show its `problems` to the user and stop. Otherwise run `daily-dev doctor`: it changes nothing and names the fix for each finding. When it exits 1, offer `daily-dev repair`, which puts back what install writes and asks before anything riskier.
 
-When the user chose **Automated**, run these commands and stop following the manual steps: skip Task Tracking and Steps 1 to 10, except that for each prerequisite `daily-dev install` warns is missing, follow its subsection in [Step 3](#step-3-install-prerequisites). End with [Step 11](#step-11-quick-onboarding), which changes nothing.
+When the user chose **Automated**, run these commands and stop following the manual steps: skip Task Tracking and Steps 1 to 11, except that for each prerequisite `daily-dev install` warns is missing, follow its subsection in [Step 3](#step-3-install-prerequisites). End with [Step 12](#step-12-quick-onboarding), which changes nothing.
 
 ### Manual
 
@@ -53,7 +53,8 @@ At the start, use `TaskCreate` to create a task for each step:
 8. Permission presets
 9. Oracle setup
 10. MCP servers
-11. Quick onboarding
+11. Python shims
+12. Quick onboarding
 
 ## Step 1: Install Daily-Dev Skills
 
@@ -159,7 +160,7 @@ CLI: [`cli/src/daily_dev/core/target.py`](../cli/src/daily_dev/core/target.py) r
 **Repository scope and git.** Daily-Dev is MIT-licensed, so the user may commit it with the repository. Use `AskUserQuestion` to ask whether to commit the installed skills and hook scripts, with **Keep them out of git** (Recommended) and **Commit them with the repository**. Record the answer as `claude.skillsTracked` (`false` or `true`) in `$cfg`. Then add the ignore lines, skipping lines already present, with `mkdir -p "$(dirname "$ex")"` first:
 
 - Always, in `$ex`: `/.claude/settings.local.json`, which holds personal settings.
-- To keep them out, also in `$ex`: `/.claude/skills/dd-*/` and `/.claude/hooks/dd-*.sh`. Excluded files exist only in the checkout that has them: the exclude file is shared by every worktree of the repository, but a linked worktree or a teammate's clone has no copies, so its skills are missing and its hooks do nothing until setup runs there too.
+- To keep them out, also in `$ex`: `/.claude/skills/dd-*/`, `/.claude/hooks/dd-*.sh`, and `/.claude/hooks/dd-*/`. Excluded files exist only in the checkout that has them: the exclude file is shared by every worktree of the repository, but a linked worktree or a teammate's clone has no copies, so its skills are missing and its hooks do nothing until setup runs there too.
 
 `settings.json` holds the shared settings and is committed like any other project file. Setup and updates leave every change to a tracked file uncommitted (`settings.json`, a tracked `CLAUDE.md`, the `.gitignore`, and committed skills and scripts), and tell the user to commit them.
 
@@ -647,7 +648,46 @@ Tell the user:
 
 CLI: [`cli/src/daily_dev/ops/mcp.py`](../cli/src/daily_dev/ops/mcp.py).
 
-## Step 11: Quick Onboarding
+## Step 11: Python Shims
+
+Optional command shims that keep the agent on uv in uv projects. `dd-python-shims.sh` runs as a `SessionStart` hook. When uv is installed, it puts the shims in `dd-python-shims/` first on `PATH` for the session's shell commands. The shims are `pip`, `pip3`, `pipx`, `python`, `python3`, and `uv`, and each asks `dd-python-policy.sh` whether its command may run. A uv project is the nearest folder at or above the command's working folder, not past the git top level, that holds `uv.lock` or `pyproject.toml`, unless that folder belongs to Poetry, PDM, or Pipenv (`poetry.lock`, `pdm.lock`, `Pipfile.lock`, or a `[tool.poetry]` or `[tool.pdm]` table). Outside a uv project, every command runs unchanged.
+
+- Refused, with the uv command to use instead: `pip` and `pip3`, `pipx`, `uv pip` (except for a tool that names its own environment with `--project`, `--directory`, `--target`, `--prefix`, or `--python`), `python -m pip`, and `python <script>` for a script inside the project. A script with inline script metadata gets `uv run --script` as the suggestion.
+- Run unchanged: `python -c`, `python -m <module>`, a program on stdin (`python`, `python -`, or interpreter options alone such as `--version`), a script outside the project, and a script under the project's `.daily-dev/`, `.claude/`, `.agents/`, or `.codex/`, so Daily-Dev's settings resolver and skill scripts keep working. Every other `uv` command runs unchanged.
+
+The shims only change what a bare command name runs: a call by path, such as `.venv/bin/python`, bypasses them, and a script with a `#!/usr/bin/env python3` line inside the project reaches the `python3` shim.
+
+Use `AskUserQuestion` to ask whether to enable them, with **Skip** (Recommended) and **Enable** as options. If the user skips, set `claude.pythonShims` to `{"enabled": false}` in `$cfg` and continue with the next step.
+
+1. Install the hook scripts with the commands from Step 6, item 1, then the shims folder. The folder is Daily-Dev's: updates overwrite its files and remove files it no longer ships, so local edits and added files are not kept. A link in its place is left as it is:
+
+   ```bash
+   . ~/.daily-dev/target-claude.sh || exit 1
+   mkdir -p "$hooks/dd-python-shims"
+   cp ~/.daily-dev/repo/claude/hooks/dd-python-shims/* "$hooks/dd-python-shims/"
+   chmod +x "$hooks/dd-python-shims"/*
+   ```
+
+2. Register the hook in `$s`, unless it is already registered:
+
+   ```bash
+   . ~/.daily-dev/target-claude.sh || exit 1; mkdir -p "$(dirname "$s")"; [ -f "$s" ] || echo '{}' > "$s"
+   jq --arg p "$hookcmd/dd-python-shims.sh$hooktail" '
+     .hooks.SessionStart = ((.hooks.SessionStart // []) | if any(.[]; any(.hooks[]?; .command == $p)) then . else . + [{hooks: [{type: "command", command: $p, timeout: 10}]}] end)' "$s" > "$s.dd-tmp" && mv "$s.dd-tmp" "$s"
+   ```
+
+3. Record the choice:
+
+   ```bash
+   . ~/.daily-dev/target-claude.sh || exit 1
+   jq '.claude.pythonShims = {enabled: true}' "$cfg" > "$cfg.dd-tmp" && mv "$cfg.dd-tmp" "$cfg"
+   ```
+
+4. Tell the user the shims take effect in new sessions.
+
+CLI: [`cli/src/daily_dev/ops/hooks.py`](../cli/src/daily_dev/ops/hooks.py).
+
+## Step 12: Quick Onboarding
 
 Present the user with a summary of how to get started:
 
@@ -672,7 +712,7 @@ To uninstall manually, confirm the plan with `AskUserQuestion` before removing a
 Uninstall removes one install at a time. The User install is recorded in `~/.daily-dev/config.json`, and each Repository install in a file in `~/.daily-dev/projects/` that has a `claude` object. Ask which to remove when there are several, and run the [Install Target](#install-target) block for it. Removals from tracked files (`settings.json`, a tracked `CLAUDE.md`, committed skills and scripts) show up as changes in the repository: leave them uncommitted and tell the user to commit them.
 
 1. **Skills:** for each name in `claude.installed.skills` of the record (each must match `dd-[a-z0-9-]+`; stop on any other), or for a record without it each name in `~/.daily-dev/repo/claude/skills/`, remove `"$skills/<name>"` (a folder, or a link that points into `~/.daily-dev/repo/claude/skills/`; leave a link that points elsewhere, since it is the user's own). Before removing a copied folder, compare it with `diff -rq` against `~/.daily-dev/trees/<ref>/claude/skills/<name>`, the skill in a `git archive` of the recorded `ref` (when that folder is missing and `~/.daily-dev/repo` has the commit, extract the skill into a new temporary folder with `t=$(mktemp -d "${TMPDIR:-/tmp}/daily-dev-skill.XXXXXX") && git -C ~/.daily-dev/repo archive <ref> claude/skills/<name> | tar -x -C "$t"` and compare with `$t/claude/skills/<name>`, never writing into `~/.daily-dev/trees/`; the repository's checkout may be at another commit), and ask about any skill the user customized. A link-mode install, or a record without a `ref`, compares with `~/.daily-dev/repo/claude/skills/<name>`. With nothing to compare with, ask once whether to keep every copied skill (recommended), move them all to the trash, or ask about each.
-2. **Hooks:** remove every hook registration that starts with `$hookcmd/`, dropping groups and events that end up empty, then remove the Daily-Dev scripts in `$hooks` (`dd-*.sh`) and the folder if it is empty:
+2. **Hooks:** remove every hook registration that starts with `$hookcmd/`, dropping groups and events that end up empty, then remove the Daily-Dev scripts and folders in `$hooks` (`dd-*.sh` and `dd-python-shims/`) and the folder if it is empty:
 
    ```bash
    . ~/.daily-dev/target-claude.sh || exit 1
@@ -699,7 +739,7 @@ Uninstall removes one install at a time. The User install is recorded in `~/.dai
 
 5. **Instructions:** remove the sections that `claude.installed.sections` of the record names (each `file` must be `$instr`, the only instructions file the Claude edition records; stop on any other), or for a record without it the `$instr` sections whose headings match the `##` sections of `~/.daily-dev/repo/claude/ADDITIONS.md`, after showing them to the user.
 6. **Shared settings:** ask before removing `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` from `$s`, the `Skill(dd-...)` entries in `permissions.allow` of `$sl` that `claude.skillRules` records, and the `statusLine` in `$sl`; other tools may rely on the first. On remove, remove each setting only while it holds the value setup writes (`"1"`, and the status line from Step 4), since a changed one is the user's.
-7. **Install record:** for a Repository install, remove the `claude` object from `$cfg`, and the file once it holds nothing else, then remove `/.claude/skills/dd-*/` and `/.claude/hooks/dd-*.sh` from `$ex`, unless another install record in `~/.daily-dev/projects/` belongs to a worktree of the same repository (the exclude file is shared). Keep `/.daily-dev/`, `/.claude/settings.local.json`, and `/CLAUDE.local.md`, because those files stay behind and can hold personal data. For the User install, remove the `claude` object from `~/.daily-dev/config.json`. When the user kept the shared settings in step 6, keep their claim instead of removing the whole object: keep in it only `settingsAdded`, listing those of `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` and `statusLine` that stay with Daily-Dev's value (write `[]` when neither does), `skillRules`, listing the recorded rules still in `permissions.allow` of `$sl`, and in Repository scope `root`, so the Repository record file stays. A later uninstall finds that claim and asks about those settings again. When none of them is left, remove the object as above.
+7. **Install record:** for a Repository install, remove the `claude` object from `$cfg`, and the file once it holds nothing else, then remove `/.claude/skills/dd-*/`, `/.claude/hooks/dd-*.sh`, and `/.claude/hooks/dd-*/` from `$ex`, unless another install record in `~/.daily-dev/projects/` belongs to a worktree of the same repository (the exclude file is shared). Keep `/.daily-dev/`, `/.claude/settings.local.json`, and `/CLAUDE.local.md`, because those files stay behind and can hold personal data. For the User install, remove the `claude` object from `~/.daily-dev/config.json`. When the user kept the shared settings in step 6, keep their claim instead of removing the whole object: keep in it only `settingsAdded`, listing those of `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` and `statusLine` that stay with Daily-Dev's value (write `[]` when neither does), `skillRules`, listing the recorded rules still in `permissions.allow` of `$sl`, and in Repository scope `root`, so the Repository record file stays. A later uninstall finds that claim and asks about those settings again. When none of them is left, remove the object as above.
 8. **Daily-Dev home:** keep `~/.daily-dev` while another install remains: a `claude` or `codex` object in `~/.daily-dev/config.json`, or any file in `~/.daily-dev/projects/`. An object that holds only a claim from step 7, and a file that holds nothing else, is no install. Both editions share `~/.daily-dev/bin`, the clone, and the `settings` object. When no install remains, ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups); when a claim remains, say that removing it drops the claim, so no later run can remove those settings.
 9. Tell the user what was removed, and that the `.daily-dev` entry in the global gitignore, or in the repository's exclude file or `.gitignore`, was left in place because project folders may still exist. In Repository scope, also name what setup's companion step may have added there (the agent-browser skill and `skills-lock.json`), which Uninstall leaves alone.
 10. Remove `~/.daily-dev/target-claude.sh`.

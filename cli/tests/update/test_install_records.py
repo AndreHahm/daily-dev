@@ -28,6 +28,13 @@ from tests.update.conftest import FULL, config, load, migrate, save
 STATE = ".daily-dev/update-state.json"
 SKILLS = {"claude": ".claude/skills", "codex": ".agents/skills"}
 TITLE = "Record the install's ref and what it installed"
+RECORD_REF = {"claude": 12, "codex": 8}  # the version of the migration these tests cover
+
+
+def ref_step(out, edition: str = "claude") -> dict:
+    """The record-the-ref migration's step; later migrations may follow it."""
+    (found,) = [s for s in out.steps if s["version"] == RECORD_REF[edition]]
+    return found
 
 
 def installed(install, home: Path, *args: str) -> dict:
@@ -43,7 +50,7 @@ def to_legacy(path: Path, edition: str, *, ref: str | None = None) -> dict:
     head = obj.pop("ref")
     obj.pop("installed")
     obj["lastUpdateHead"] = ref or head
-    obj["configVersion"] = EDITIONS[edition].config_version - 1
+    obj["configVersion"] = RECORD_REF[edition] - 1
     save(path, data)
     return obj
 
@@ -107,8 +114,8 @@ def test_the_migration_converts_a_user_record_from_the_source_tree_at_its_ref(ho
     git(clone, "commit", "-q", "-m", "later")
     (folder / "dd-later").mkdir()
     out, _ = migrate(home, clone, edition, {})
-    assert out.blocked is None and out.steps[-1] == {
-        "version": EDITIONS[edition].config_version,
+    assert out.blocked is None and ref_step(out, edition) == {
+        "version": RECORD_REF[edition],
         "title": TITLE,
         "status": "run",
     }
@@ -130,7 +137,8 @@ def test_the_migration_converts_a_repository_record(home, install, clone, editio
     t = InstallTarget(EDITIONS[edition], Scope.repository, home, record, root)
     out = plan.migrate(Context(ws, t, clone, {}, "clone"), head)
     ws.apply()
-    assert [s["status"] for s in out.steps] == ["run"]
+    assert ref_step(out, edition)["status"] == "run"
+    assert all(s["status"] == "skipped" for s in out.steps if s["version"] != RECORD_REF[edition])
     rec = load(record)[edition]
     assert rec["ref"] == head and "lastUpdateHead" not in rec and rec["installed"] == expected
     assert rec["configVersion"] == EDITIONS[edition].config_version
@@ -141,7 +149,7 @@ def test_the_migration_keeps_going_when_the_clone_lacks_the_commit(home, upstrea
     missing = "1" * 40
     to_legacy(config(home), "claude", ref=missing)
     out, _ = migrate(home, clone, "claude", {}, dry_run=True)
-    assert out.blocked is None and out.steps[-1]["status"] == "run"
+    assert out.blocked is None and ref_step(out)["status"] == "run"
     rec = load(config(home))["claude"]
     assert rec["lastUpdateHead"] == missing  # a dry run writes nothing
     code, out = update("--dry-run", "--yes")
@@ -161,7 +169,7 @@ def test_a_migration_without_the_commit_leaves_installed_unset(home, clone):
     out, _ = migrate(home, clone, "claude", {})
     assert out.blocked is None
     rec = load(config(home))["claude"]
-    assert rec == {"configVersion": 12, "ref": "1" * 40}
+    assert rec == {"configVersion": EDITIONS["claude"].config_version, "ref": "1" * 40}
 
 
 def _cli_release(work: Path) -> None:
@@ -330,7 +338,7 @@ def test_a_failed_extraction_does_not_stop_the_migration(home, install, clone, m
 
     monkeypatch.setattr(source_tree, "extract", fail)
     out, ws = migrate(home, clone, "claude", {})
-    assert out.blocked is None and out.steps[-1]["status"] == "run"
+    assert out.blocked is None and ref_step(out)["status"] == "run"
     rec = load(config(home))["claude"]
     assert rec["ref"] == head and "installed" not in rec and "lastUpdateHead" not in rec
     assert any("could not extract the source tree" in w for w in ws.warnings)

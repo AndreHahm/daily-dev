@@ -141,9 +141,18 @@ def record_ref(version: int) -> Migration:
 
 
 def offer(
-    version: int, feature: str, ask: Callable[[Context], list[Question]], value: Callable[[Context], Any]
+    version: int,
+    feature: str,
+    ask: Callable[[Context], list[Question]],
+    value: Callable[[Context], Any],
+    *,
+    scopes: frozenset[Scope] = frozenset({Scope.user}),
 ) -> Migration:
-    """Offer a feature an install has never answered; record the answer, which the refresh then applies."""
+    """Offer a feature an install has never answered; record the answer, which the refresh then applies.
+
+    An offer for a feature that came after Repository scope also reaches a Repository install, which
+    records every feature it knew when it was installed.
+    """
 
     def run(step: Step) -> None:
         step.ctx.ws.record(step.ctx.target.record, [step.ctx.edit((feature,), value(step.ctx))])
@@ -155,6 +164,7 @@ def offer(
         run,
         lambda s: ask(s.ctx),
         note=f"{feature} takes effect once the update refreshes the hooks and rules, in new sessions",
+        scopes=scopes,
     )
 
 

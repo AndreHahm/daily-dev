@@ -30,6 +30,7 @@ def test_a_legacy_claude_record_is_nested_and_migrated_to_the_current_version(ho
         "claude.tripwires": "no",
         "claude.taskContinuation": "enable",
         "claude.permissionPresets": "readonly",
+        "claude.pythonShims": "enable",
     }
     out, _ = migrate(home, clone, "claude", answers)
     assert out.version == 2 and out.blocked is None
@@ -44,15 +45,16 @@ def test_a_legacy_claude_record_is_nested_and_migrated_to_the_current_version(ho
         10: "run",
         11: "run",
         12: "run",
+        13: "run",
     }
     c = load(config(home))
     assert set(c) == {"repoMode", "oracle", "claude"}  # the top-level keys moved, the shared ones stayed
     assert c["oracle"] == {"chromeProfile": "Default"}
     rec = c["claude"]
-    assert rec["ref"] == HEAD and rec["excludeSkills"] == ["dd-help"] and rec["configVersion"] == 12
+    assert rec["ref"] == HEAD and rec["excludeSkills"] == ["dd-help"] and rec["configVersion"] == 13
     assert "lastUpdateHead" not in rec and "installed" not in rec  # the clone lacks HEAD, so nothing to rebuild
     assert rec["secretProtection"] == {"enabled": True, "presets": ["dd-security-baseline"], "managedDeny": []}
-    assert rec["taskContinuation"] == {"enabled": True}
+    assert rec["taskContinuation"] == {"enabled": True} and rec["pythonShims"] == {"enabled": True}
     assert rec["permissionPresets"] == {"presets": ["dd-readonly"], "managed": {"allow": [], "ask": [], "deny": []}}
     # Version 5 set the task tools; the backfill records it as added, since it holds Daily-Dev's value.
     assert rec["settingsAdded"] == [f"env.{claude_settings.TASK_TOOLS}"]
@@ -93,9 +95,14 @@ def test_an_excluded_skill_gets_no_rule(home, clone):
 def test_a_recorded_offer_is_not_asked_again(home, clone):
     rec = {"ref": HEAD, "configVersion": 6, "secretProtection": {"enabled": False}}
     save(config(home), {"repoMode": "clone", "claude": rec})
-    out, _ = migrate(home, clone, "claude", {"claude.taskContinuation": "skip", "claude.permissionPresets": "skip"})
+    answers = {"claude.taskContinuation": "skip", "claude.permissionPresets": "skip", "claude.pythonShims": "skip"}
+    out, _ = migrate(home, clone, "claude", answers)
     assert statuses(out)[7] == "skipped"
-    assert {q.id for q in out.questions} == {"claude.taskContinuation", "claude.permissionPresets"}
+    assert {q.id for q in out.questions} == {
+        "claude.taskContinuation",
+        "claude.permissionPresets",
+        "claude.pythonShims",
+    }
     c = load(config(home))["claude"]
     assert c["secretProtection"] == {"enabled": False}
     assert c["taskContinuation"] == {"enabled": False}
@@ -105,11 +112,20 @@ def test_a_recorded_offer_is_not_asked_again(home, clone):
 def test_an_unanswered_offer_waits_and_the_rest_still_run(home, clone):
     save(config(home), {"repoMode": "clone", "claude": {"ref": HEAD, "configVersion": 6}})
     out, ws = migrate(home, clone, "claude", {}, dry_run=True)
-    assert statuses(out) == {7: "waiting", 8: "waiting", 9: "waiting", 10: "run", 11: "run", 12: "skipped"}
+    assert statuses(out) == {
+        7: "waiting",
+        8: "waiting",
+        9: "waiting",
+        10: "run",
+        11: "run",
+        12: "skipped",
+        13: "waiting",
+    }
     assert [q.id for q in out.questions] == [
         "claude.secretProtection",
         "claude.taskContinuation",
         "claude.permissionPresets",
+        "claude.pythonShims",
     ]
     assert load(config(home))["claude"] == {"ref": HEAD, "configVersion": 6}  # a dry run writes nothing
     assert any(c.key == "claude.configVersion" for c in ws.changes)
@@ -163,10 +179,12 @@ def test_a_repository_install_starts_at_the_current_version(home, clone):
     target = InstallTarget(EDITIONS["claude"], Scope.repository, home, record, home / "r")
     out = plan.migrate(Context(ws, target, clone, {}, "clone"), HEAD)
     ws.apply()
+    # The Python shims came after Repository scope, so their offer reaches a Repository install too.
     assert out.steps == [
-        {"version": 12, "title": "Record the install's ref and what it installed", "status": "skipped"}
+        {"version": 12, "title": "Record the install's ref and what it installed", "status": "skipped"},
+        {"version": 13, "title": "Offer pythonShims", "status": "waiting"},
     ]
-    assert load(record)["claude"]["configVersion"] == 12
+    assert load(record)["claude"]["configVersion"] == 13
 
 
 # Codex
@@ -177,11 +195,21 @@ def test_codex_migrations_from_zero(home, clone):
     toml = home / ".codex/config.toml"
     toml.parent.mkdir(parents=True)
     toml.write_text('model = "x"\n\n[features]\ndefault_mode_request_user_input = true\n', encoding="utf-8")
-    answers = {"codex.secretProtection": "enable", "codex.taskContinuation": "skip"}
+    answers = {"codex.secretProtection": "enable", "codex.taskContinuation": "skip", "codex.pythonShims": "enable"}
     out, _ = migrate(home, clone, "codex", answers)
-    assert statuses(out) == {1: "run", 2: "run", 3: "run", 4: "run", 5: "run", 6: "run", 7: "run", 8: "skipped"}
+    assert statuses(out) == {
+        1: "run",
+        2: "run",
+        3: "run",
+        4: "run",
+        5: "run",
+        6: "run",
+        7: "run",
+        8: "skipped",
+        9: "run",
+    }
     rec = load(config(home))["codex"]
-    assert rec["excludeSkills"] == ["dd-help"] and rec["configVersion"] == 8
+    assert rec["excludeSkills"] == ["dd-help"] and rec["configVersion"] == 9 and rec["pythonShims"] == {"enabled": True}
     assert rec["secretProtection"] == {"enabled": True} and rec["taskContinuation"] == {"enabled": False}
     # The plan tool is Version 4's; the backfill claims it and the feature the user already had at that value.
     assert rec["settingsAdded"] == ["features.default_mode_request_user_input", "tools.update_plan.enabled"]
@@ -199,7 +227,12 @@ def test_codex_plan_tool_set_where_it_is_already_defined(home, clone):
 
 
 def _offers_declined() -> dict[str, str]:
-    return {"claude.secretProtection": "skip", "claude.taskContinuation": "skip", "claude.permissionPresets": "skip"}
+    return {
+        "claude.secretProtection": "skip",
+        "claude.taskContinuation": "skip",
+        "claude.permissionPresets": "skip",
+        "claude.pythonShims": "skip",
+    }
 
 
 def test_version_4_allows_skills_still_under_their_old_names(home, clone):

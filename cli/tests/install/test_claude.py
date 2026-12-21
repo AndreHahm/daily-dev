@@ -73,7 +73,7 @@ def test_user_entries_survive_a_repeated_install(home, clone, install):
     assert sp["enabled"] is True and c["claude"]["taskContinuation"] == {"enabled": True}
     assert s["model"] == "opus" and all(c.get(k) == v for k, v in other.items())
     assert re.fullmatch(r"[0-9a-f]{40}", c["claude"]["ref"])
-    assert c["claude"]["configVersion"] == 12
+    assert c["claude"]["configVersion"] == 13
     assert s["env"] == {"CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"} and "statusLine" in s
     assert "Skill(dd-help)" not in allow, "auto mode adds no skill permissions"
 

@@ -25,6 +25,8 @@ class Hook:
     script: str
     matcher: str | None
     timeout: int = 10
+    # The files and folders beside the script that it runs, installed and removed with it.
+    files: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -104,11 +106,14 @@ CLAUDE = Edition(
         Hook("secretProtection", "PostToolUse", "dd-secret-scrub.sh", "Bash|mcp__.*"),
         Hook("taskContinuation", "Stop", "dd-task-continuation.sh", None),
         Hook("taskContinuation", "SessionStart", "dd-compact-reminder.sh", "compact"),
+        Hook(
+            "pythonShims", "SessionStart", "dd-python-shims.sh", None, files=("dd-python-policy.sh", "dd-python-shims")
+        ),
     ),
     user_skills="skills",
     presets="claude/presets",
     exclude_always=("/.claude/settings.local.json",),
-    exclude_untracked=("/.claude/skills/dd-*/", "/.claude/hooks/dd-*.sh"),
+    exclude_untracked=("/.claude/skills/dd-*/", "/.claude/hooks/dd-*.sh", "/.claude/hooks/dd-*/"),
     instruction_choices=(
         ("CLAUDE.local.md", "CLAUDE.local.md, personal and kept out of git"),
         ("CLAUDE.md", "CLAUDE.md, tracked and shared with the team"),
@@ -116,7 +121,7 @@ CLAUDE = Edition(
     personal_instructions="CLAUDE.local.md",
     peer=("codex", "npm install -g @openai/codex"),
     companion=True,
-    config_version=12,
+    config_version=13,
     legacy_top_level=True,
 )
 
@@ -138,6 +143,7 @@ CODEX = Edition(
         Hook("secretProtection", "PreToolUse", "dd-secret-guard.sh", "^Bash$"),
         Hook("secretProtection", "PreToolUse", "dd-secret-scrub.sh", "^Bash$"),
         Hook("taskContinuation", "SessionStart", "dd-compact-reminder.sh", "compact"),
+        Hook("pythonShims", "PreToolUse", "dd-python-guard.sh", "^Bash$", files=("dd-python-policy.sh",)),
     ),
     hooks_file="h",
     hooks_skeleton='{"hooks": {}}',
@@ -150,7 +156,7 @@ CODEX = Edition(
     repository_config_home=True,
     positional_hook_trust=True,
     peer=("claude", "curl -fsSL https://claude.ai/install.sh | bash"),
-    config_version=8,
+    config_version=9,
 )
 
 EDITIONS: dict[str, Edition] = {edition.name: edition for edition in (CLAUDE, CODEX)}

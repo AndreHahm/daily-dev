@@ -122,17 +122,18 @@ def test_a_new_unrecorded_choice_is_the_only_question(home, clone, install):
     assert [q["id"] for q in out["questions"]] == ["claude.taskContinuation"]
 
 
-def test_reconfigure_turns_secret_protection_off_and_task_continuation_stays(home, clone, install):
+def test_reconfigure_turns_secret_protection_and_the_python_shims_off_and_task_continuation_stays(home, clone, install):
     code, out = install(*ARGS, answers=FULL)
     assert code == 0, out["problems"]
     settings = home / ".claude/settings.json"
     denied = set(load(config(home))["claude"]["secretProtection"]["managedDeny"])
     assert denied
-    off = {**FULL, "claude.secretProtection": "skip"}
+    folder = home / ".daily-dev/hooks/claude"
+    assert (folder / "dd-python-shims/python3").is_file() and (folder / "dd-python-policy.sh").is_file()
+    off = {**FULL, "claude.secretProtection": "skip", "claude.pythonShims": "skip"}
     code, out = install("--edition", "claude", "--scope", "user", "--yes", "--reconfigure", answers=off)
     assert code == 0, out["problems"]
     hooks = load(settings)["hooks"]
-    folder = home / ".daily-dev/hooks/claude"
     assert commands(hooks, "Stop") == [f"{folder}/dd-task-continuation.sh"]
     assert commands(hooks, "SessionStart") == [f"{folder}/dd-compact-reminder.sh"]
     assert "PreToolUse" not in hooks and "PostToolUse" not in hooks
@@ -140,7 +141,7 @@ def test_reconfigure_turns_secret_protection_off_and_task_continuation_stays(hom
     assert not denied & set(load(settings).get("permissions", {}).get("deny", [])), "the managed deny rules go"
     rec = load(config(home))["claude"]
     assert rec["secretProtection"] == {"enabled": False, "presets": [], "managedDeny": []}
-    assert rec["taskContinuation"] == {"enabled": True}
+    assert rec["taskContinuation"] == {"enabled": True} and rec["pythonShims"] == {"enabled": False}
     assert rec["permissionPresets"]["presets"] == ["dd-dev-tools", "dd-readonly"], "other features stay as they are"
     code, again = install("--edition", "claude", "--scope", "user", "--yes", answers=off)
     assert code == 0 and again["changes"] == []

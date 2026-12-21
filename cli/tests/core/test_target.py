@@ -280,7 +280,7 @@ def test_hook_commands_per_scope(home, tmp_path):
 def test_selected_editions():
     assert [e.name for e in editions.selected("all")] == ["claude", "codex"]
     assert [e.name for e in editions.selected("codex")] == ["codex"]
-    assert editions.CLAUDE.features() == ("secretProtection", "taskContinuation")
+    assert editions.CLAUDE.features() == ("secretProtection", "taskContinuation", "pythonShims")
 
 
 def test_a_record_without_a_root_yet_belongs_to_the_repository(home, tmp_path):

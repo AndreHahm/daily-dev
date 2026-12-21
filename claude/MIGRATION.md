@@ -187,3 +187,13 @@ Needs the daily-dev CLI, which runs it as part of `daily-dev update`. Implemente
 **Condition:** the install's `claude` object has `lastUpdateHead`.
 
 **Effect:** renames `claude.lastUpdateHead` to `claude.ref`, the commit the install is at; its release version is derived from that commit and the release tags, never stored. When the clone has that commit, it also records `claude.installed` from the source tree of the commit: the skills (`skills`, without the excluded ones) that the install's skills folder still holds, and the instruction sections (`sections`, each a `file` and a `title`) that the install's instruction files still hold. When the clone lacks the commit, `claude.ref` keeps the recorded value, `claude.installed` stays unset, and the update goes on, treating each installed skill as a collision.
+
+## Version 13: Offer the Python Shims
+
+Daily-Dev now ships optional Python shims: in a uv project, they refuse `pip`, `pipx`, `uv pip`, and running a project script with a bare `python`, and name the uv command to use instead. Needs the daily-dev CLI, which runs it as part of `daily-dev update`. Implemented by `offer(13, "pythonShims", ...)` in [`claude.py`](../cli/src/daily_dev/update/migrations/claude.py), with `offer` in [`base.py`](../cli/src/daily_dev/update/migrations/base.py). It applies to User and Repository scope.
+
+**Condition:** the install's `claude` object has no `pythonShims` object.
+
+**Skip if:** `claude.pythonShims` already exists (the user enabled or declined it before).
+
+**Effect:** asks whether to enable the shims, recommending **Skip**, and records the answer as `claude.pythonShims`: `{"enabled": true}` or `{"enabled": false}`. The update's refresh then installs and registers the `SessionStart` hook from Step 11 of [`SETUP.md`](SETUP.md), which takes effect in new sessions.

@@ -16,7 +16,7 @@ from daily_dev.core.editions import Hook
 from daily_dev.core.result import Action
 from daily_dev.ops.base import EXECUTABLE, Context
 
-FEATURES = ("secretProtection", "taskContinuation")
+FEATURES = ("secretProtection", "taskContinuation", "pythonShims")
 
 
 def enabled(ctx: Context, feature: str) -> bool:
@@ -35,23 +35,50 @@ def register(data: dict[str, Any], hook: Hook, command: str) -> bool:
 
 
 def scripts(ctx: Context, features: list[str]) -> list[str]:
-    """The hook scripts ``features`` run."""
-    return sorted({hook.script for hook in ctx.edition.hooks if hook.feature in features})
+    """The hook scripts ``features`` run, with the files and folders beside them that the scripts run."""
+    return sorted(
+        {name for hook in ctx.edition.hooks if hook.feature in features for name in (hook.script, *hook.files)}
+    )
 
 
 def _scripts(ctx: Context, features: list[str]) -> None:
-    ws, folder = ctx.ws, ctx.target.hooks
+    folder = ctx.target.hooks
     for name in scripts(ctx, features):
-        src, dest = ctx.source("hooks", name), folder / name
-        if not src.is_file():
-            continue
-        text = src.read_text(encoding="utf-8")
-        current = ws.read_text(dest)
-        if ctx.add_only and current is not None:
-            continue  # a script that is there stays as it is; repair puts back a changed one
-        if current != text or not dest.is_file() or not dest.stat().st_mode & stat.S_IXUSR:
-            ws.write_text(dest, text, root=ctx.root_for(dest), mode=EXECUTABLE)
-            ws.change(dest, "", Action.added if current is None else Action.changed)
+        src = ctx.source("hooks", name)
+        if src.is_dir():
+            _folder(ctx, src, folder / name)
+        elif src.is_file():
+            _copy(ctx, src, folder / name)
+
+
+def _copy(ctx: Context, src: Path, dest: Path) -> None:
+    ws = ctx.ws
+    text = src.read_text(encoding="utf-8")
+    current = ws.read_text(dest)
+    if ctx.add_only and current is not None:
+        return  # a script that is there stays as it is; repair puts back a changed one
+    if current != text or not dest.is_file() or not dest.stat().st_mode & stat.S_IXUSR:
+        ws.write_text(dest, text, root=ctx.root_for(dest), mode=EXECUTABLE)
+        ws.change(dest, "", Action.added if current is None else Action.changed)
+
+
+def _folder(ctx: Context, src: Path, dest: Path) -> None:
+    """Each file of the source folder, and a file the folder no longer ships goes: the folder is Daily-Dev's.
+
+    A link in its place is the user's, so nothing is written through it.
+    """
+    if dest.is_symlink():
+        ctx.ws.warnings.append(f"{dest} is a link, so Daily-Dev left it as it is; remove it to get Daily-Dev's copy")
+        return
+    shipped = {p.relative_to(src) for p in src.rglob("*") if p.is_file()}
+    for rel in sorted(shipped):
+        _copy(ctx, src / rel, dest / rel)
+    if ctx.add_only or not dest.is_dir():
+        return
+    for path in sorted(dest.rglob("*")):
+        if (path.is_file() or path.is_symlink()) and path.relative_to(dest) not in shipped:
+            ctx.ws.remove(path, root=ctx.root_for(path))
+            ctx.ws.change(path, "", Action.removed)
 
 
 def _record(ctx: Context, feature: str, on: bool) -> None:
@@ -137,7 +164,7 @@ def remove_feature(ctx: Context, feature: str) -> None:
     keep = set(scripts(ctx, rest))
     for name in scripts(ctx, [feature]):
         script = t.hooks / name
-        if name not in keep and (script.is_file() or script.is_symlink()):
+        if name not in keep and (script.exists() or script.is_symlink()):
             ws.remove(script, root=ctx.root_for(script))
             ws.change(script, "", Action.removed)
 
@@ -182,7 +209,11 @@ def remove(ctx: Context) -> None:
     prefix = t.hook_prefix + "/dd-"  # a user script there stays
     _unregister(ctx, lambda command: command.startswith(prefix))
     folder = t.hooks
-    for script in sorted(folder.glob("dd-*.sh")):
+    shipped = {name for hook in ctx.edition.hooks for name in (hook.script, *hook.files)}
+    found = {p for p in folder.glob("dd-*.sh")} | {
+        folder / n for n in shipped if (folder / n).exists() or (folder / n).is_symlink()
+    }
+    for script in sorted(found):
         ws.remove(script, root=ctx.root_for(script))
         ws.change(script, "", Action.removed)
     stop = ctx.home / ".daily-dev" if not ctx.repository else t.base

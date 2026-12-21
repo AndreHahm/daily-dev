@@ -122,3 +122,13 @@ Needs the daily-dev CLI, which runs it as part of `daily-dev update`. Implemente
 **Condition:** the install's `codex` object has `lastUpdateHead`.
 
 **Effect:** renames `codex.lastUpdateHead` to `codex.ref`, the commit the install is at; its release version is derived from that commit and the release tags, never stored. When the clone has that commit, it also records `codex.installed` from the source tree of the commit: the skills (`skills`, without the excluded ones) that the install's skills folder still holds, and the instruction sections (`sections`, each a `file` and a `title`) that the install's instruction files still hold. When the clone lacks the commit, `codex.ref` keeps the recorded value, `codex.installed` stays unset, and the update goes on, treating each installed skill as a collision.
+
+## Version 9: Offer the Python Guard
+
+Daily-Dev now ships an optional Python guard: in a uv project, it refuses `pip`, `pipx`, `uv pip`, and running a project script with a bare `python`, and names the uv command to use instead. Needs the daily-dev CLI, which runs it as part of `daily-dev update`. Implemented by `offer(9, "pythonShims", ...)` in [`codex.py`](../cli/src/daily_dev/update/migrations/codex.py), with `offer` in [`base.py`](../cli/src/daily_dev/update/migrations/base.py). It applies to User and Repository scope.
+
+**Condition:** the install's `codex` object has no `pythonShims` object.
+
+**Skip if:** `codex.pythonShims` already exists (the user enabled or declined it before).
+
+**Effect:** asks whether to enable the guard, recommending **Skip**, and records the answer as `codex.pythonShims`: `{"enabled": true}` or `{"enabled": false}`. The update's refresh then installs and registers the `PreToolUse` hook from Step 11 of [`SETUP.md`](SETUP.md). Tell the user to trust it in `/hooks` in the next Codex session; Codex skips it until then.

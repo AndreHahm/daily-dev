@@ -47,7 +47,7 @@ def test_an_update_brings_every_install_to_the_latest_release(home, upstream, in
     assert not (skills / "dd-config").exists() and not (skills / "dd-consult-oracle").exists()
     c = load(config(home))
     assert c["claude"]["ref"] == head and c["codex"]["ref"] == head
-    assert c["claude"]["configVersion"] == 12 and c["codex"]["configVersion"] == 8
+    assert c["claude"]["configVersion"] == 13 and c["codex"]["configVersion"] == 9
     allow = load(home / SETTINGS)["permissions"]["allow"]
     assert "Skill(dd-new)" in allow and "Skill(dd-settings *)" in allow  # Converge: the new skills' rules
     assert not (home / STATE).exists()
@@ -129,7 +129,7 @@ def test_a_preset_a_migration_recorded_is_installed_by_the_update(home, upstream
     hooks = [h["command"] for group in s["hooks"]["PreToolUse"] for h in group["hooks"]]
     assert any(cmd.endswith("dd-secret-guard.sh") for cmd in hooks)
     assert (home / ".daily-dev/hooks/claude/dd-secret-guard.sh").is_file()
-    assert c["configVersion"] == 12 and c["settingsAdded"] == ["env.CLAUDE_CODE_ENABLE_TODO_TOOLS"]
+    assert c["configVersion"] == 13 and c["settingsAdded"] == ["env.CLAUDE_CODE_ENABLE_TODO_TOOLS"]
 
 
 def test_an_interrupted_apply_resumes_at_the_step_that_failed(home, upstream, install, update, push, monkeypatch):
