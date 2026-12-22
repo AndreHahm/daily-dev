@@ -132,7 +132,7 @@ Paths under `.daily-dev/` below name the default artifact root; a team can move 
 
 | Skill | What It Does | Uses |
 |---|---|---|
-| [`$dd-self-improve`](skills/dd-self-improve/SKILL.md) | Extract session learnings to CLAUDE.md/AGENTS.md, memory, or skills | [`$dd-note-improvement`](skills/dd-note-improvement/SKILL.md), [`$dd-create-skill`](skills/dd-create-skill/SKILL.md), [`$dd-contribute-daily-dev`](skills/dd-contribute-daily-dev/SKILL.md) |
+| [`$dd-self-improve`](skills/dd-self-improve/SKILL.md) | Extract session learnings to CLAUDE.md/AGENTS.md, memory, or skills | [`$dd-note-improvement`](skills/dd-note-improvement/SKILL.md), [`$dd-create-skill`](skills/dd-create-skill/SKILL.md), [`$dd-contribute-daily-dev`](skills/dd-contribute-daily-dev/SKILL.md), [`$dd-playbook`](skills/dd-playbook/SKILL.md) |
 | [`$dd-refresh-knowledge`](skills/dd-refresh-knowledge/SKILL.md) | Audit AGENTS.md, project memory, and project skills against the current tree: one outcome per note (Keep, Update, Consolidate, Replace, Delete), edits applied after approval | [`$dd-create-skill`](skills/dd-create-skill/SKILL.md) |
 | [`$dd-retro`](skills/dd-retro/SKILL.md) | Retrospective over several past sessions: find friction that repeats, propose the few fixes worth making, commit each approved one alone, and grade earlier fixes through a ledger | [`$dd-commit-staged`](skills/dd-commit-staged/SKILL.md), [`$dd-note-improvement`](skills/dd-note-improvement/SKILL.md) |
 | [`$dd-note-improvement`](skills/dd-note-improvement/SKILL.md) | Capture out-of-scope improvement ideas to `.daily-dev/improvements.md` | |
