@@ -7,6 +7,8 @@ description: "Apply Daily-Dev's development standards (toolchains, linting, type
 
 Defaults for toolchains, checks, and dependencies, applied where the project has not made its own choice.
 
+Durable files this skill reads live in the artifact root. Read it first: run `.daily-dev/bin/dd-config get artifactRoot` from the repository root, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If the command is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again. The setting fails closed: on any non-zero exit, or when the command is still missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line.
+
 ## Settings
 
 Read the settings first: run `.daily-dev/bin/dd-config get standards.mode standards.taskRunner` from the repository root, using `standards.mode` (default `greenfield`) and `standards.taskRunner` (default `make`). Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If it is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again; if the restore is missing or fails, as it does outside a git repository, use the defaults; if it exits 1, use the defaults and say that the project copy needs `~/.daily-dev/bin/dd-config bin sync` or Daily-Dev needs updating; on exit 2, stop and report its error. Mention any `warnings` it prints in one line. A request in the prompt for this run overrides either setting.
@@ -20,6 +22,8 @@ Read the settings first: run `.daily-dev/bin/dd-config get standards.mode standa
 - `enforce`: as `advise`, and a review counts each deviation in the files in scope as a finding.
 
 In every mode, replace a project's existing tool (its linter, formatter, package manager, test runner, or type checker) only when the user asks for it. A stricter project or organization policy always wins over the standard.
+
+When `<artifacts>/playbook/PLAYBOOK.md` exists and its `implement` rules for the files in scope are not loaded yet, read it and follow its loading section for the `implement` stage with those files; when a review already read it as it stands on the change's base, use that copy. Its rules count as the project's own choices, so the standard fills only what the playbook and the project leave open, and a stricter playbook rule is never a deviation.
 
 ## Routing
 

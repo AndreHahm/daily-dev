@@ -7,6 +7,8 @@ description: "Launch the app and hands-on verify that it works by interacting wi
 
 Launch the app and hands-on verify that it works by interacting with it. Every smoke test is a concrete interaction with the running app: navigating a screen, clicking a control, filling a form, running a CLI command, and observing the result.
 
+Durable files this skill reads live in the artifact root. Read it first: run `.daily-dev/bin/dd-config get artifactRoot` from the repository root, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If the command is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again. The setting fails closed: on any non-zero exit, or when the command is still missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line.
+
 ## Step 1: Determine Scope
 
 Resolve scope using the first match:
@@ -22,6 +24,8 @@ Resolve scope using the first match:
 4. **App-level discovery** — fresh context with no prior work. Examine the project (entry points, routes, commands, README) to identify the app's core user-facing flows. Design tests that verify the app launches and its primary functionality works end-to-end.
 
 ## Step 2: Determine Testing Approach
+
+When `<artifacts>/playbook/PLAYBOOK.md` exists, read it and follow its loading section for the `test` stage with the files in scope, so the team's test rules shape the approach, the interactions Step 3 plans, and the checks they require; they are the project's own choices, which no Daily-Dev default overrides. A check an active `must` rule requires gets its own interaction in the plan, citing the rule ID.
 
 Always check for project-specific testing skills or MCP tools first. Use the fallbacks below when nothing project-specific is available:
 

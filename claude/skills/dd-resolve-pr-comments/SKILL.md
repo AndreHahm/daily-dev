@@ -215,4 +215,5 @@ Then use the TaskList tool and proceed to any remaining task.
 - Process inline threads in file order to minimize context switching. Handle review-body and issue-comment findings after inline threads.
 - Stale references and default-to-skip policy are handled by the `/dd-evaluate-findings` skill.
 - When a thread has multiple comments (discussion), read the full thread before deciding.
+- When a comment, or the verdict on it from Step 5, rests on a playbook rule, name the rule ID in that item's payload for Steps 10 and 11: in the skip reasoning or the answer, or in a short note after a fix's commit SHA when the comment did not cite it already, so the reply shows which team rule the fix or the decline rests on.
 - The first comment in each thread is the original review comment; subsequent comments are replies.

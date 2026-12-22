@@ -7,6 +7,8 @@ description: "Apply findings by making the suggested code changes. Applies accep
 
 Apply evaluated findings from the conversation context. Findings must have been through `$dd-evaluate-findings` first.
 
+Durable files this skill reads live in the artifact root. Read it first: run `.daily-dev/bin/dd-config get artifactRoot` from the repository root, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If the command is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again. The setting fails closed: on any non-zero exit, or when the command is still missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line.
+
 ## Step 1: Identify Findings
 
 Collect all findings from the conversation context. Findings should have Verdict columns (Apply, Skip, Escalate) from `$dd-evaluate-findings`.
@@ -14,6 +16,8 @@ Collect all findings from the conversation context. Findings should have Verdict
 If findings are unevaluated (raw output without verdicts), stop and say to run `$dd-evaluate-findings` first.
 
 ## Step 2: Apply in File Order
+
+When `<artifacts>/playbook/PLAYBOOK.md` exists, read it before the first fix and follow its loading section for the `implement` stage with the files the Apply findings will touch, and again before editing a file outside that set, so the team's rules for this stage bind the fixes; they are the project's own choices, which no Daily-Dev default overrides.
 
 Group Apply findings by file path and apply in file order to minimize context switching. For each finding:
 

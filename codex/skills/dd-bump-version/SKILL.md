@@ -7,6 +7,8 @@ description: "Bump the project version: find the version files, propose a semant
 
 Bump the project's version for a release. The result is a set of uncommitted file changes; committing, tagging, and publishing stay with the user or a shipping workflow.
 
+Durable files this skill reads live in the artifact root. Read it first: run `.daily-dev/bin/dd-config get artifactRoot` from the repository root, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If the command is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again. The setting fails closed: on any non-zero exit, or when the command is still missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line.
+
 Optional: the invocation input (the text after the skill name, from the user or a calling skill) names a bump level (`major`, `minor`, `patch`) or an exact version.
 
 ## Task Tracking
@@ -34,6 +36,8 @@ If none exists, tell the user there is nothing to bump, call `update_plan` with 
 ## Step 2: Choose the New Version
 
 If the invocation input gives an exact version, use it. Otherwise find the changes since the last release: the latest tag (`git describe --tags --abbrev=0`) and the commits after it (`git log --oneline <tag>..HEAD`), plus the changelog's Unreleased section if one exists. Without a tag, use the whole history.
+
+When `<artifacts>/playbook/PLAYBOOK.md` exists, read it and follow its loading section for the `ship` stage with the version files from Step 1 and the changelog, so the team's rules for this stage bind the proposed version and the file changes in Step 4. They supplement the conventions in this skill and the changelog rules and win where they conflict, because they are the project's own choices, apart from the Rules below, which keep committing, tagging, and publishing with the user.
 
 Propose a level by Semantic Versioning: breaking changes bump the major version (the minor version while the major version is 0), new features bump the minor version, and fixes bump the patch version. Present the current version, the proposed version, and the changes that drove the choice. Then use `request_user_input` to confirm, listing the proposed level first as (Recommended) and the other two levels as alternatives; a pre-release or exact version can come through the free-form option.
 

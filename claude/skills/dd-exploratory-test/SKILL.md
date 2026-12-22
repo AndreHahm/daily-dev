@@ -25,6 +25,8 @@ Read `url`, `author`, `headRefName`, `headRefOid`, and `isCrossRepository` with 
 
 ## Step 2: Determine Testing Approach
 
+When `<artifacts>/playbook/PLAYBOOK.md` exists, read it and follow its loading section for the `test` stage with the files the plan's scope covers, so the team's test rules shape the levels the run covers and the checks it requires; they are the project's own choices, which no Daily-Dev default overrides. When the plan lacks a check an active `must` rule requires, add it to the matching level as a scenario that cites the rule ID before running that level.
+
 Use the approach specified in the test plan. If the plan does not specify one, determine it using the same logic as `/dd-create-test-plan` Step 3.
 
 ## Step 3: Execute Tests by Level

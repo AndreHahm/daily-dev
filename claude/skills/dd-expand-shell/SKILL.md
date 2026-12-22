@@ -49,6 +49,8 @@ Parse these body fields:
 
 Read the spec at the shell's `spec` path and collect the Design lines marked *Settled by the user* that bear on the shell's Covers. If the spec is missing, mark nothing settled and say so.
 
+When `<artifacts>/playbook/PLAYBOOK.md` exists, read it and follow its loading section for the `plan` stage with the files the shell's work will touch, and again when the expansion reaches a file outside that set, so the team's rules for this stage bind the plan; they are the project's own choices, which no Daily-Dev default overrides.
+
 Compute the shell slug from the filename (basename without `.md`). The expanded plan will be written to `<artifacts>/plans/<shell-slug>.md`.
 
 **Verify Consumes are present in the current codebase.** For each Consumes entry:
