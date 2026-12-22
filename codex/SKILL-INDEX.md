@@ -132,7 +132,7 @@ Paths under `.daily-dev/` below name the default artifact root; a team can move 
 
 | Skill | What It Does | Uses |
 |---|---|---|
-| [`$dd-self-improve`](skills/dd-self-improve/SKILL.md) | Extract session learnings to CLAUDE.md/AGENTS.md, memory, or skills | [`$dd-note-improvement`](skills/dd-note-improvement/SKILL.md), [`$dd-create-skill`](skills/dd-create-skill/SKILL.md), [`$dd-contribute-daily-dev`](skills/dd-contribute-daily-dev/SKILL.md) |
+| [`$dd-self-improve`](skills/dd-self-improve/SKILL.md) | Extract session learnings to CLAUDE.md/AGENTS.md, memory, or skills | [`$dd-note-improvement`](skills/dd-note-improvement/SKILL.md), [`$dd-create-skill`](skills/dd-create-skill/SKILL.md), [`$dd-contribute-daily-dev`](skills/dd-contribute-daily-dev/SKILL.md), [`$dd-playbook`](skills/dd-playbook/SKILL.md) |
 | [`$dd-refresh-knowledge`](skills/dd-refresh-knowledge/SKILL.md) | Audit AGENTS.md, project memory, and project skills against the current tree: one outcome per note (Keep, Update, Consolidate, Replace, Delete), edits applied after approval | [`$dd-create-skill`](skills/dd-create-skill/SKILL.md) |
 | [`$dd-retro`](skills/dd-retro/SKILL.md) | Retrospective over several past sessions: find friction that repeats, propose the few fixes worth making, commit each approved one alone, and grade earlier fixes through a ledger | [`$dd-commit-staged`](skills/dd-commit-staged/SKILL.md), [`$dd-note-improvement`](skills/dd-note-improvement/SKILL.md) |
 | [`$dd-note-improvement`](skills/dd-note-improvement/SKILL.md) | Capture out-of-scope improvement ideas to `.daily-dev/improvements.md` | |
@@ -144,6 +144,7 @@ Paths under `.daily-dev/` below name the default artifact root; a team can move 
 | [`$dd-understand-change`](skills/dd-understand-change/SKILL.md) | Teach the user to deeply understand a change through interactive tutoring: restate, drill why/what/how, and quiz until mastery | |
 | [`$dd-create-skill`](skills/dd-create-skill/SKILL.md) | Create or update a skill with proper structure | [`$dd-evaluate-findings`](skills/dd-evaluate-findings/SKILL.md), [`$dd-apply-findings`](skills/dd-apply-findings/SKILL.md) |
 | [`$dd-draft-standards`](skills/dd-draft-standards/SKILL.md) | Draft or update `CODING_STANDARDS.md` and `REVIEW.md` from the repository's PR history and fix commits, admitting a rule only on evidence | [`$dd-plain-prose`](skills/dd-plain-prose/SKILL.md) |
+| [`$dd-playbook`](skills/dd-playbook/SKILL.md) | Create and maintain the repository's playbook: team rules grouped by development stage in `<artifacts>/playbook/`, readable by every agent and person, with shipped common rules, optional packs, and pointers from `CLAUDE.md` and `AGENTS.md` | |
 | [`$dd-create-project-skills`](skills/dd-create-project-skills/SKILL.md) | Scan the codebase and generate project-specific skills that capture inferred conventions | [`$dd-create-skill`](skills/dd-create-skill/SKILL.md) |
 | [`$dd-update-daily-dev`](skills/dd-update-daily-dev/SKILL.md) | Update Daily-Dev Codex skills with always-latest instructions fetched from GitHub | |
 | [`$dd-help`](skills/dd-help/SKILL.md) | Recommend the next Daily-Dev skill from where the work stands or a stated goal, tell apart skills that sound alike, and point to fixes for common problems; never runs anything | |

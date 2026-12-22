@@ -44,6 +44,9 @@ Checks:
      MIGRATION.md equals the CLI's config_version for that edition
      (cli/src/daily_dev/core/editions.py) and the "**Current version: N**"
      line in that edition's UPDATE.md.
+ 11b. Ignore template: config/daily-dev.gitignore lists no durable artifact path
+     (plans/, specs/, playbook/, and the others in DURABLE_NAMES), so it cannot hide
+     files the team shares.
  12. Releases: release-please-config.json bumps the patch for a feat below
      1.0, carries no release-as, writes CHANGELOG.md, and bumps
      cli/pyproject.toml and cli/uv.lock; the release workflow hands
@@ -381,7 +384,12 @@ def check_invocation_and_size():
 
 
 SETTING_REF = re.compile(r"`([a-z][A-Za-z]*(?:\.[A-Za-z]+)*)`\s+\(default:?\s+(?:`([^`]*)`|(unset))\)")
-DURABLE = re.compile(r"(?<![~\w/])\.daily-dev/(plans|specs|shells|ideas|improvements\.md|understand|threat-model\.md|audit\.(?:md|html)|onboarding\.(?:md|html)|swot\.(?:md|html)|codebase-map\.(?:md|html)|test-plan\.md|prototypes|issues|bakeoffs|recaps|optimize-reports)")
+# Durable artifact names in the artifact root: skills name them through <artifacts>, and
+# config/daily-dev.gitignore must never list them.
+DURABLE_NAMES = {"plans", "specs", "shells", "ideas", "playbook", "understand", "prototypes", "issues", "bakeoffs", "recaps",
+                 "optimize-reports", "improvements.md", "threat-model.md", "test-plan.md", "audit.md", "audit.html",
+                 "onboarding.md", "onboarding.html", "swot.md", "swot.html", "codebase-map.md", "codebase-map.html"}
+DURABLE = re.compile(r"(?<![~\w/])\.daily-dev/(" + "|".join(re.escape(n) for n in sorted(DURABLE_NAMES)) + ")")
 # Skills run the project copy; the user copy only restores it (dd-config bin sync).
 RESOLVER_GET = re.compile(r"(?<![~\w/])\.daily-dev/bin/dd-config get ([^`\n&|;>]+)")
 USER_COPY_GET = re.compile(r"~/\.daily-dev/bin/dd-config (?:get|show|validate|set|unset|example)\b")
@@ -509,6 +517,11 @@ def check_resolver_files():
             digest = hashlib.sha256(f.read()).hexdigest()
         if sums.get(name) != digest:
             problem(f"config/SHA256SUMS: {name} does not match; run (cd config && sha256sum dd-config config.schema.json daily-dev.gitignore > SHA256SUMS)")
+    # The template is what keeps files out of git, so it must never list a durable artifact, which teammates share.
+    for n, line in enumerate(read("config/daily-dev.gitignore").splitlines(), 1):
+        entry = line.strip()
+        if entry and not entry.startswith("#") and entry.strip("/").split("/")[0] in DURABLE_NAMES:
+            problem(f"config/daily-dev.gitignore:{n}: '{entry}' is a durable artifact path; ignoring it hides shared files")
     out = subprocess.run([sys.executable, os.path.join(ROOT, "config", "dd-config"), "example"],
                          capture_output=True, text=True, cwd=ROOT)
     example = os.path.join(".daily-dev", "config.example.json")
