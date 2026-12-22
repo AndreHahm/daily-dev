@@ -44,16 +44,17 @@ Pin golangci-lint to one version for contributors and CI, and install it as the 
 
 ## Commands
 
-| Step | Command |
-|---|---|
-| Install the dependencies | `go mod download` |
-| Format | `golangci-lint fmt` |
-| Check formatting | `golangci-lint fmt --diff` |
-| Lint | `golangci-lint run ./...` (`--fix` applies the fixes linters offer) |
-| Vet | `go vet ./...` |
-| Build | `go build ./...` |
-| Test | `go test -race -shuffle=on ./...`, with the coverage gate below on the `test` target and in CI |
-| Audit | `govulncheck ./...` |
+| Step | Command | Target |
+|---|---|---|
+| Install the dependencies | `go mod download` | `setup` |
+| Format | `golangci-lint fmt` | `format` |
+| Check formatting | `golangci-lint fmt --diff` | `lint` |
+| Lint | `golangci-lint run ./...` (`--fix` applies the fixes linters offer) | `lint` |
+| Vet | `go vet ./...` | `lint` |
+| Check that the module files are tidy | `go mod tidy -diff` | `lint` |
+| Build | `go build ./...` | `build` |
+| Test | `go test -race -shuffle=on ./...`, with the coverage gate below | `test` |
+| Audit | `govulncheck ./...` | `audit` |
 
 `-race` needs cgo and a C compiler, which the standard CI runners have. `-shuffle=on` runs tests in a random order and prints the seed, so `-shuffle=<seed>` repeats a failing order.
 
@@ -95,4 +96,4 @@ Leave the tests and govulncheck out of the hooks; they run in CI and in the task
 
 ## CI
 
-Set Go up with `actions/setup-go`, pinned by SHA, with `go-version-file: go.mod`. Run golangci-lint through `golangci/golangci-lint-action`, pinned by SHA, with its `version` input set to the pinned golangci-lint version. Then check that the module files are tidy with `go mod tidy -diff`, and run the vet, the build, the tests with the coverage gate, and govulncheck.
+Set Go up with `actions/setup-go`, pinned by SHA, with `go-version-file: go.mod`, and install govulncheck at a pinned version. Run golangci-lint through `golangci/golangci-lint-action`, pinned by SHA, with its `version` input set to the pinned golangci-lint version, because the action caches its results and annotates the pull request with each finding. Go is the one exception to CI running `check`: the action takes the place of the `lint` target's golangci-lint commands, so after the `setup` target the job runs `go mod tidy -diff` and `go vet ./...`, the rest of Go's lint, directly, then the `lint-<language>` target of each other language in the repository, and then the `build`, `test`, and `audit` targets. The action leaves golangci-lint on the `PATH`, so the `hooks` target that follows can run its golangci-lint hooks. Without a task runner, it runs `go mod download`, `go mod tidy -diff`, the vet, the build, the tests with the coverage gate, and govulncheck after the action.

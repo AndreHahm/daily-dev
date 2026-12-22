@@ -93,16 +93,25 @@ testpaths = ["tests"]
 
 ## Commands
 
-| Step | Command |
-|---|---|
-| Install the environment | `uv sync --locked` |
-| Format | `uv run ruff format` |
-| Check formatting | `uv run ruff format --check` |
-| Lint | `uv run ruff check` (`--fix` applies safe fixes) |
-| Check types | `uv run ty check` |
-| Test | `uv run pytest -q --cov-fail-under=<percent>` |
-| Audit | The export and pip-audit commands under Dependencies |
-| Build (packages only) | `uv build` |
+| Step | Command | Target |
+|---|---|---|
+| Install the environment | `uv sync --locked` | `setup` |
+| Format | `uv run ruff format` | `format` |
+| Check formatting | `uv run ruff format --check` | `lint` |
+| Lint | `uv run ruff check` (`--fix` applies safe fixes) | `lint` |
+| Check types | `uv run ty check` | `lint` |
+| Test | `uv run pytest -q --cov-fail-under=<percent>` | `test` |
+| Audit | The export and pip-audit commands under Dependencies | `audit` |
+| Build (packages only) | `uv build` | `build` |
+
+The audit needs its temporary file across two commands, so a `Makefile` keeps it on one line and removes the folder on exit:
+
+```makefile
+audit: ## Audit the dependencies
+	tmp="$$(mktemp -d "$${TMPDIR:-/tmp}/pip-audit.XXXXXX")" && trap 'rm -rf "$$tmp"' EXIT && uv export --locked --format requirements-txt --no-emit-project -o "$$tmp/requirements.txt" && uvx pip-audit==<version> -r "$$tmp/requirements.txt" --require-hashes --disable-pip
+```
+
+A `justfile` recipe takes the same line with single `$` signs.
 
 ## Pre-Commit Hooks
 
@@ -135,7 +144,7 @@ prek and pre-commit both accept `language: system`; pre-commit 4 also calls it `
 
 ## CI
 
-Set uv up with `astral-sh/setup-uv`, pinned by SHA, and pin the uv version it installs with the action's `version` input. Then run `uv sync --locked`, the format check, the lint, the type check, the tests with the coverage gate, and the audit, in that order.
+Set uv up with `astral-sh/setup-uv`, pinned by SHA, and pin the uv version it installs with the action's `version` input. Then run the `setup` and `check` targets, and `build` for a package. Without a task runner, run `uv sync --locked`, the format check, the lint, the type check, the tests with the coverage gate, the audit, and, for a package, the build, in that order.
 
 ## Migrating Existing Projects
 

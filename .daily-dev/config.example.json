@@ -50,7 +50,7 @@
   "standards": {
     "//mode": "How the Daily-Dev development standards meet a project's own choices: greenfield applies them only where the project has made no choice, advise also suggests changes for deviations, enforce also makes deviations review findings. Values: greenfield, advise, enforce. Read by: dd-dev-standards, dd-review-code, dd-review-tooling, dd-setup-project.",
     "mode": "greenfield",
-    "//taskRunner": "Task-runner file a project gets when it has none: a Makefile, a justfile, or none. Values: make, just, none. Read by: dd-dev-standards, dd-setup-project.",
+    "//taskRunner": "Task-runner file a project gets when it has none: a Makefile, a justfile, or none. Values: make, just, none. Read by: dd-dev-standards, dd-review-tooling, dd-setup-project.",
     "taskRunner": "make"
   },
   "reports": {

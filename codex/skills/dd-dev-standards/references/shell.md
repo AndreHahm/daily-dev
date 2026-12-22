@@ -35,7 +35,17 @@ Keep a script in the shell it is written for. Rewrite POSIX `sh` as Bash, or the
 - Name functions with approved verbs (`Get-Verb` lists them), give them `[CmdletBinding()]`, and declare typed parameters with validation attributes such as `[Parameter(Mandatory)]` and `[ValidateNotNullOrEmpty()]`.
 - Write output to the pipeline, not with `Write-Host`.
 - Check with PSScriptAnalyzer: `Invoke-ScriptAnalyzer -Path <path> -Severity Warning,Error -EnableExit`. Without `-Severity`, an information-level hint fails the exit status too. `Invoke-Formatter` returns the formatted text of a script.
-- Test with Pester: `<Name>.Tests.ps1` files that dot-source the script in `BeforeAll` and assert with `Should`. Run them with `Invoke-Pester`.
+- Test with Pester: `<Name>.Tests.ps1` files that dot-source the script in `BeforeAll` and assert with `Should`. Run them with `Run.Exit` set, as the `test` target below does, so a failing test fails the run.
+
+## Task-Runner Targets
+
+| Target | Commands, for the shells the repository uses |
+|---|---|
+| `lint` | `shfmt -d -i 2` and `shellcheck -x --source-path=SCRIPTDIR` on the Bash files, `zsh -n` on each Zsh file, and `pwsh -NoProfile -Command "Invoke-ScriptAnalyzer -Path . -Recurse -Severity Warning,Error -EnableExit"` |
+| `format` | `shfmt -w -i 2` on the Bash files |
+| `test` | `bats test` and `pwsh -NoProfile -Command '$c = New-PesterConfiguration; $c.Run.Exit = $true; Invoke-Pester -Configuration $c'` |
+
+List the files with `git ls-files`, filtered by extension or shebang, rather than a glob that misses nested folders, and skip a command whose list is empty: `shfmt` with no files reads standard input and waits. A shell-only project has no `setup`, `audit`, or `build` step, so its `check` runs `lint` and `test`. Plain `Invoke-Pester` exits 0 even when a test fails, and `-CI` also writes a `testResults.xml`, so the `test` target sets `Run.Exit` instead; in a `Makefile`, write its `$` signs as `$$`.
 
 ## Pre-Commit Hooks
 
@@ -71,4 +81,4 @@ Keep only the hooks for the shells the repository uses.
 
 ## CI
 
-Run the same checks and the tests: ShellCheck and shfmt in check mode (`shfmt -d`) on the Bash files, `zsh -n` on the Zsh files, PSScriptAnalyzer, Bats, and Pester. GitHub's Ubuntu image includes Bash, PowerShell, and the distribution's ShellCheck, which lags behind its releases, and no Zsh. Install Zsh, shfmt, Bats, a pinned ShellCheck, and the PowerShell modules at pinned versions.
+Run the same checks and the tests: ShellCheck and shfmt in check mode (`shfmt -d`) on the Bash files, `zsh -n` on the Zsh files, PSScriptAnalyzer, Bats, and Pester. GitHub's Ubuntu image includes Bash, PowerShell, and the distribution's ShellCheck, which lags behind its releases, and no Zsh. Install Zsh, shfmt, Bats, a pinned ShellCheck, and the PowerShell modules at pinned versions, then run the `check` target, or without a task runner the commands of its `lint` and `test` rows.

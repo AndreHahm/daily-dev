@@ -65,19 +65,24 @@ Put tests next to the code they cover, as `<name>.test.ts`. The profile names th
 
 ## Package Scripts
 
-Give `package.json` these scripts, and run them instead of calling the tools directly:
+Give `package.json` these scripts, and run them instead of calling the tools directly. `<manager>` is the project's package manager:
 
 | Script | Command |
 |---|---|
-| `lint` | `oxlint` |
+| `setup` | The profile's frozen-lockfile install |
+| `lint` | `<manager> run format:check && oxlint && <manager> run typecheck` |
 | `lint:fix` | `oxlint --fix` |
 | `format` | `oxfmt` |
 | `format:check` | `oxfmt --check` |
 | `typecheck` | `tsc --noEmit` |
 | `test` | The profile's test runner with its coverage gate |
+| `audit` | The profile's audit command |
+| `check` | `<manager> run lint && <manager> run test && <manager> run audit` |
+| `hooks` | `prek run --all-files` |
+| `hooks:install` | `prek install` |
 | `build` | `tsc -p tsconfig.build.json` (libraries only) |
 
-In a repository whose only language is JavaScript or TypeScript, these scripts are the task runner, and no task-runner file is added. In a repository with other languages as well, the task-runner targets call `<manager> run <script>`.
+In a repository whose only language is JavaScript or TypeScript, these scripts are the task runner, and no task-runner file is added. They carry the shared gates' targets (`hooks-install` is `hooks:install`), and `lint` covers the format check, the linter, and the type checker, as the `lint` target does. Run the install as `<manager> run setup`: `pnpm setup` is pnpm's own command, which installs pnpm itself. In a repository with other languages as well, the task-runner targets call `<manager> run <script>`.
 
 ## Dependencies
 
@@ -116,7 +121,7 @@ Replace `<manager>` with the project's package manager. Leave the tests out of t
 
 ## CI
 
-Set up the runtime and the manager with their official actions, pinned by SHA, at the versions the project declares. Then install with the frozen lockfile and run `format:check`, `lint`, `typecheck`, `test`, the audit, and, for a library, `build`, in that order.
+Set up the runtime and the manager with their official actions, pinned by SHA, at the versions the project declares. Then run the `setup` and `check` scripts, and `build` for a library, as `<manager> run <script>`, followed by the hooks as the shared CI skeleton says.
 
 ## Migrating Existing Projects
 
