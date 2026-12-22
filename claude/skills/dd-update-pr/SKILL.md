@@ -7,6 +7,8 @@ description: "Update an existing GitHub pull request's title and description to 
 
 Read the current PR title and body, analyze what changed in the session, and draft an updated title and description that preserves the original writing style.
 
+Durable files this skill reads live in the artifact root. Read it first: run `.daily-dev/bin/dd-config get artifactRoot` from the repository root, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If the command is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again. The setting fails closed: on any non-zero exit, or when the command is still missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line.
+
 ## Step 1: Fetch Current PR
 
 Fetch the current PR details:
@@ -69,6 +71,8 @@ Derive the PR description from the full diff, not from individual commits. The d
 ## Step 5: Draft Updated Title and Description
 
 Run `/dd-github-voice` to load writing style rules before drafting.
+
+When `<artifacts>/playbook/PLAYBOOK.md` exists, read it and follow its loading section for the `ship` stage with the files the full diff changes, so the team's rules for this stage bind the updated title and description. They supplement the rules in this skill and win where they conflict, because they are the project's own choices.
 
 Write an updated title and body that:
 

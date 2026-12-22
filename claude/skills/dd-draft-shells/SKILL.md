@@ -46,6 +46,8 @@ Read the spec and identify:
 
 If the spec has no `## Requirements` section or contains no `R<N>`-numbered items, use `AskUserQuestion` with two options: re-run `/dd-draft-spec` (then restart Step 1 with the resulting spec) or stop so the user can add a `## Requirements` section with enumerated `R<N>` IDs manually. Shells depend on stable R-ids for coverage tracking.
 
+When `<artifacts>/playbook/PLAYBOOK.md` exists, read it and follow its loading section for the `plan` stage with the files the spec's work will touch, as far as they are known, and again when the decomposition reaches a file outside that set, so the team's rules for this stage bind the decomposition; they are the project's own choices, which no Daily-Dev default overrides.
+
 ## Step 2: Decompose Into Shells
 
 Split the spec into shells, each a unit of work for a separate Claude Code session. The user sets the final count in the gate at the end of this step. The analysis here makes that choice informed: find where the work can be cut, name what must stay together, then recommend a count with options.

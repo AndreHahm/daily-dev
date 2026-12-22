@@ -54,6 +54,8 @@ Then read the existing coverage: find the tests that import the changed files or
 
 ## Step 3: Determine Testing Approach
 
+When `<artifacts>/playbook/PLAYBOOK.md` exists, read it and follow its loading section for the `test` stage with the changed files in scope, so the team's test rules shape which levels the plan covers and which checks it requires; they are the project's own choices, which no Daily-Dev default overrides. Write each check an active `must` rule requires into the plan as a scenario that cites the rule ID, and do not mark a level N/A while such a rule requires a check at it.
+
 Always check for project-specific testing skills or MCP tools first. Use the fallbacks below when nothing project-specific is available:
 
 - **Web app** → `$agent-browser` skill if available, otherwise Codex browser automation

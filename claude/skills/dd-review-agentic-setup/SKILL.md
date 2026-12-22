@@ -1,11 +1,13 @@
 ---
 name: dd-review-agentic-setup
-description: "Detect agentic coding infrastructure in a project: CLAUDE.md, AGENTS.md, installed skills, MCP servers, hooks, permission rules, and cross-tool compatibility (Claude Code and Codex CLI). Returns structured findings about agentic readiness without applying changes. Use when the user asks to \"review agentic setup\", \"check agentic setup\", \"agentic readiness\", \"is this project set up for AI coding\", or \"review AI coding setup\"."
+description: "Detect agentic coding infrastructure in a project: CLAUDE.md, AGENTS.md, the team playbook, installed skills, MCP servers, hooks, permission rules, and cross-tool compatibility (Claude Code and Codex CLI). Returns structured findings about agentic readiness without applying changes. Use when the user asks to \"review agentic setup\", \"check agentic setup\", \"agentic readiness\", \"is this project set up for AI coding\", or \"review AI coding setup\"."
 ---
 
 # Review Agentic Setup
 
 Detect agentic coding infrastructure and flag gaps across Claude Code and Codex CLI conventions. Analysis only. Does not install or configure anything.
+
+Durable files this skill reads live in the artifact root. Read it first: run `.daily-dev/bin/dd-config get artifactRoot` from the repository root, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If the command is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again. The setting fails closed: on any non-zero exit, or when the command is still missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line.
 
 ## Scope
 
@@ -26,6 +28,7 @@ Search for agentic coding configuration in the project. Classify findings into s
 | `AGENTS.md` (root and subdirectories) | Codex | Exists? Content areas (setup, conventions, testing, architecture)? |
 | `AGENTS.override.md` | Codex | Exists? Overrides AGENTS.md at the same directory level. |
 | `README.md` | Both | Mentions AI-assisted development, agent workflows, or prompting guidance? |
+| `<artifacts>/playbook/PLAYBOOK.md` | Both | Exists? Which stages have rule files? Does each root instruction file point to it? |
 
 Read each file that exists and summarize its coverage areas. Note which tools can use it.
 
@@ -35,6 +38,8 @@ Claude Code does not read AGENTS.md directly. Projects share instructions across
 - **Symlink**: `CLAUDE.md` symlinked to `AGENTS.md` (or vice versa) so both tools read the same file
 
 Check for both patterns when the project has agent instruction files.
+
+When the playbook exists, check the root `CLAUDE.md` and `AGENTS.md` for its `## Playbook` section, which names the playbook's folder and tells agents to read its `PLAYBOOK.md` and follow the loading section before each stage; in `CLAUDE.md` the section also ends with the import line `@<playbook>/PLAYBOOK.md`, with `<playbook>` the playbook's folder from the repository root. When `CLAUDE.md` is a link to `AGENTS.md`, one section with the import serves both. A pointer that names a folder other than the playbook's is stale.
 
 ### Installed Skills
 
@@ -122,6 +127,9 @@ After detection, assess which agentic tools the project supports:
 | Has `.agents/skills/` but no `.claude/skills/` | Skills available to Codex only. |
 | Skill directories are symlinked | Both tools supported. Shared skill set. |
 | MCP configured in one tool's config only | MCP servers available to that tool only. |
+| Has a playbook, but `AGENTS.md` is missing or lacks its pointer | Codex never learns the team's stage rules. Cross-tool gap. |
+| Has a playbook, but `CLAUDE.md` lacks its pointer or import | Claude Code does not load the playbook index at the start of a session. |
+| Has a playbook, and both files point to it | Both tools follow the team's stage rules. |
 
 ### Permission Promotion
 
@@ -179,5 +187,5 @@ If all categories are adequately covered, report that and highlight what the pro
 
 - **P0** — No agent instruction files (CLAUDE.md, AGENTS.md) in a project with meaningful source code
 - **P1** — CLAUDE.md exists but missing build/test commands or project structure
-- **P2** — No installed skills, or agent instructions don't reference available documentation
+- **P2** — No installed skills, agent instructions don't reference available documentation, or a root instruction file without a current pointer to the playbook
 - **P3** — No MCP servers, no hooks, reusable permission rules kept only in local settings, or minor coverage gaps

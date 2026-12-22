@@ -5,9 +5,12 @@ description: "Shared commit message rules and technical constraints, loaded befo
 
 # Commit Rules
 
+Durable files this skill reads live in the artifact root. Read it first: run `.daily-dev/bin/dd-config get artifactRoot` from the repository root, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If the command is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again. The setting fails closed: on any non-zero exit, or when the command is still missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line.
+
 ## Commit Message Rules
 
 - Match the style from `git log -n 10 --oneline`, unless the project instructions state a commit-message convention: then follow that convention, because it is the project's stated decision and the log can hold commits from before it or from contributors who ignored it
+- When `<artifacts>/playbook/PLAYBOOK.md` exists, read it and follow its loading section for the `ship` stage with the files the commit holds before writing the message, so the team's rules for this stage bind it. They supplement the rules in this skill and win where they conflict, because they are the project's own choices, apart from the rules that keep vulnerabilities, machine-local paths, and credentials out of a message the rule that a breaking-change marker needs the user's confirmation, and the signing, sign-off, and hook rules under Technical Constraints.
 - Concise and descriptive
 - Imperative mood, present tense
 - With type prefixes (Conventional Commits), prefer `fix:` over `feat:` when both fit. Never mark a commit as breaking, with `!` after the type or a `BREAKING CHANGE:` footer, unless the user confirms it: release tooling that reads Conventional Commits can treat the marker as a breaking change and raise the version for it: to a new major version, or, in projects still before 1.0, depending on how the tool is configured, to a new minor one.

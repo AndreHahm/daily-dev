@@ -37,6 +37,7 @@ Read [references/state-map.md](references/state-map.md). Match the question agai
 - **A next-step question:** place the work with the "Where the Work Stands" table.
 - **A capability question:** find the skill in the catalog whose description covers it, and use the "Skills That Sound Alike" table when two could fit.
 - **A problem:** use the "Troubleshooting" table.
+- **Where team rules go:** a question about where the team's rules for planning, implementing, testing, reviewing, or shipping belong, or how to make every teammate's agent follow them, gets `/dd-playbook`: `init` when `<artifacts>/playbook/PLAYBOOK.md` does not exist, `add` when it does, and `check` when it exists but the root `CLAUDE.md` or `AGENTS.md` lacks its `## Playbook` pointer.
 
 Answer with:
 

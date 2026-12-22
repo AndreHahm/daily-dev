@@ -7,6 +7,8 @@ description: "Build a feature or fix a bug test-first with a red-green-refactor 
 
 Build the change one behavior at a time: write one failing test, make it pass with minimal code, repeat, and refactor only on green. Tests verify behavior through public interfaces, so they survive internal refactors.
 
+Durable files this skill reads live in the artifact root. Read it first: run `.daily-dev/bin/dd-config get artifactRoot` from the repository root, using `artifactRoot` (default `.daily-dev`). Below, `<artifacts>` stands for that folder, relative to the repository root. Never run it while git tracks a resolver in `.daily-dev`, that is, while `git ls-files -s ':(icase).daily-dev' | grep -Eiq '^1[26]0000 |[[:space:]]\.daily-dev/bin(/|$)'` succeeds (a tracked file under `.daily-dev/bin`, or a committed link or submodule in `.daily-dev`, in any letter case): stop and report it, because anyone who can push could change a tracked resolver. If the command is missing, restore it with `~/.daily-dev/bin/dd-config bin sync` and run it again. The setting fails closed: on any non-zero exit, or when the command is still missing while the repository has a `.daily-dev.json`, stop and report why instead of using `.daily-dev`. Mention any `warnings` it prints in one line.
+
 Optional: the invocation input (the text after the skill name, from the user or a calling skill) contains the feature or bug to build test-first.
 
 Work in vertical slices. Writing all tests first and then all the code (horizontal slicing) produces tests of imagined behavior that check the shape of things rather than what the code does:
@@ -43,7 +45,11 @@ Run the full suite once to record the baseline. If tests already fail, note whic
 
 ## Step 2: Plan the Behaviors
 
-Read the code the change touches and its existing tests. Then draft, as text:
+Read the code the change touches and its existing tests.
+
+When `<artifacts>/playbook/PLAYBOOK.md` exists, read it and follow its loading section for the `implement` and `test` stages with the files the work will touch, tests included, and again before editing a file outside that set, so the team's rules for these stages shape the behaviors, the tests, and the code; they are the project's own choices, which no Daily-Dev default overrides.
+
+Then draft, as text:
 
 - **Interface** — the public functions, methods, or endpoints the change adds or modifies. Prefer a small interface over a deep implementation; see [references/interface-design.md](references/interface-design.md).
 - **Behaviors** — an ordered list of observable behaviors to test, stated as capabilities ("rejects an expired token"), not implementation steps. Put the tracer bullet first: the simplest behavior that exercises the whole path from the public interface to the result. Prioritize critical paths and complex logic over exhaustive edge cases. Name the layer (unit, integration, or end-to-end) whose test proves each behavior: read [references/test-layers.md](references/test-layers.md), which holds how to pick the lowest layer that proves it and when an integration test needs a real dependency.

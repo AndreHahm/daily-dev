@@ -31,7 +31,7 @@ Launch one Agent tool call per row. Each agent's prompt instructs it to invoke i
 |---|---|
 | `/dd-map-codebase` | Architecture understanding: structure, tech stack, entry points, patterns, data flow, dependencies, testing |
 | `/dd-review-tooling` | Development workflow: linters, formatters, pre-commit hooks, test runners, CI/CD |
-| `/dd-review-agentic-setup` | Agentic coding: CLAUDE.md, AGENTS.md, skills, MCP servers, hooks, permissions, cross-tool compatibility |
+| `/dd-review-agentic-setup` | Agentic coding: CLAUDE.md, AGENTS.md, the team playbook, skills, MCP servers, hooks, permissions, cross-tool compatibility |
 
 ### Inline Agents
 
@@ -49,7 +49,7 @@ Each agent writes its findings as structured markdown.
 
 After all agents complete:
 
-1. Read all agent reports. Check if `<artifacts>/threat-model.md` exists; if so, read it for the Security Considerations section.
+1. Read all agent reports. Check if `<artifacts>/threat-model.md` exists; if so, read it for the Security Considerations section. When `<artifacts>/playbook/PLAYBOOK.md` exists, read it and each rule file its rules table lists for the Team Rules section, skipping retired files and rules.
 2. Reframe review skill outputs as documentation. `/dd-review-tooling` findings become "Development Workflow" (what tools are used and how to run them). `/dd-review-agentic-setup` findings become "AI-Assisted Development" (what's set up and how to use it). Focus on what exists, not what's missing. Strip severity labels, findings numbering, and gap framing from review skill outputs. Present detected tools and configurations as project conventions the new developer should know.
 3. Write a brief welcome summary (3-5 sentences) capturing what the project is, who it's for, and the fastest path to a first contribution.
 4. Write `<artifacts>/onboarding.md` using the report template. Output the welcome summary as text before writing the file.
@@ -81,6 +81,10 @@ After all agents complete:
 ## AI-Assisted Development
 
 <from /dd-review-agentic-setup: reframed as "how to use AI coding tools" — what CLAUDE.md/AGENTS.md cover, installed skills, MCP servers, cross-tool compatibility>
+
+## Team Rules
+
+<from <artifacts>/playbook/ if present: for `common` and each stage (plan, implement, test, review, ship), its rule files' summaries and its active `must` rules by ID and title, plus the enabled sections; note that `proposed` rules are advice and that agents load these rules per stage from <artifacts>/playbook/PLAYBOOK.md — or omit this section if no playbook exists>
 
 ## Security Considerations
 
