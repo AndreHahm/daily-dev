@@ -4,7 +4,7 @@ Gates the standard adds when a project gets them, whatever its language: pre-com
 
 ## Pre-Commit Hooks with prek
 
-Keep the hooks in `.pre-commit-config.yaml` at the repository root and run them with prek, which reads the pre-commit format. `prek install` installs the git hook. `prek run --all-files` checks the whole tree, which is how CI runs it. A project that already runs pre-commit keeps it, because prek reads the same format.
+Keep the hooks in `.pre-commit-config.yaml` at the repository root and run them with prek, which reads the pre-commit format. `prek install` installs the git hook. `prek run --all-files` checks the whole tree; it is the `hooks` target, which CI runs. A project that already runs pre-commit keeps it, because prek reads the same format.
 
 Start from this configuration and add the hooks of each language in the repository:
 
@@ -95,28 +95,112 @@ Point `directory` at the folder that holds each manifest. When the repository ha
 - `just`: a `justfile`.
 - `none`: no task-runner file; the README names the commands instead.
 
-A project that already has a `Makefile`, a `justfile`, or package scripts keeps them, and new targets go into the file it already uses. A repository whose only language is JavaScript or TypeScript uses its package scripts as the task runner and gets no task-runner file. Give the file whichever of these targets the project has a step for, filled with each language's commands: `setup` (install the environment), `lint` (format check, lint, and type check), `format` (apply formatting), `test`, `audit` (dependency audit), and `build`.
+A project that already has a `Makefile`, a `justfile`, or package scripts keeps them, and new targets go into the file it already uses. A repository whose only language is JavaScript or TypeScript uses its package scripts as the task runner and gets no task-runner file.
+
+### Targets
+
+Checked with GNU Make 4.3 and just 1.21.0 on 2026-12-22. Every task runner the standard writes uses these target names, so contributors, CI, and the commands recorded for other skills mean the same thing in every project:
+
+| Target | Runs |
+|---|---|
+| `help` | Lists the targets; the default goal |
+| `setup` | Installs the environment from the lockfile without changing it |
+| `lint` | The format check, the linter, and the type checker, all check-only |
+| `format` | Applies formatting |
+| `test` | The full test run with the coverage gate |
+| `audit` | The dependency audit |
+| `build` | The build, for a library, a binary, or anything else that is built |
+| `check` | `lint`, `test`, and `audit`, in that order |
+| `hooks` | `prek run --all-files` |
+| `hooks-install` | `prek install` |
+
+Give the file each of these the project has a step for, filled with each language's commands; its reference says which command fills which target. `check` depends only on the targets the file has. `setup` installs from the lockfile without updating it, as CI does, and never installs the git hook, so CI can run it; `hooks-install` does that. When the repository has several languages, each target runs every language's command, one per line, in the same language order in every target.
+
+### Makefile
 
 ```makefile
-.PHONY: setup lint format test audit build
+.DEFAULT_GOAL := help
+.PHONY: help setup lint format test audit build check hooks hooks-install
 
-setup:
+help: ## List the targets
+	@awk 'BEGIN { FS = ":.*## " } /^[a-zA-Z_-]+:.*## / { printf "  %-14s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
+setup: ## Install the environment from the lockfile
 	<install command>
 
-lint:
-	<format check> && <lint command> && <type check>
+lint: ## Check formatting, lint, and check types
+	<format check>
+	<lint command>
+	<type check>
 
-format:
+format: ## Apply formatting
 	<format command>
 
-test:
+test: ## Run the tests with the coverage gate
 	<test command>
 
-audit:
+audit: ## Audit the dependencies
 	<audit command>
 
-build:
+build: ## Build
 	<build command>
+
+check: lint test audit ## Run lint, test, and audit
+
+hooks: ## Run the pre-commit hooks on all files
+	prek run --all-files
+
+hooks-install: ## Install the git hook
+	prek install
 ```
 
-Recipe lines in a `Makefile` start with a tab, not spaces. In a `justfile`, give each recipe the same name and body, and set `set shell := ["bash", "-euo", "pipefail", "-c"]` so a failing command stops the recipe.
+Recipe lines start with a tab, not spaces. Make runs each line in its own shell and stops at the first that fails, so give each command its own line rather than chaining them with `&&`; a command that needs a variable or a temporary file from an earlier one stays on one line. Write each `$` that the shell should see as `$$`. The `## ` comment after a target is its `help` text.
+
+### justfile
+
+```just
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# List the recipes
+help:
+    @just --list --unsorted
+
+# Install the environment from the lockfile
+setup:
+    <install command>
+
+# Check formatting, lint, and check types
+lint:
+    <format check>
+    <lint command>
+    <type check>
+
+# Apply formatting
+format:
+    <format command>
+
+# Run the tests with the coverage gate
+test:
+    <test command>
+
+# Audit the dependencies
+audit:
+    <audit command>
+
+# Build
+build:
+    <build command>
+
+# Run lint, test, and audit
+check: lint test audit
+
+# Run the pre-commit hooks on all files
+hooks:
+    prek run --all-files
+
+# Install the git hook
+hooks-install:
+    prek install
+```
+
+The first recipe is just's default, so `help` runs when `just` is called without a recipe, and the comment above a recipe is its `--list` text. `set shell` makes a failing command stop the recipe. Unlike Make, just passes `$` to the shell unchanged.

@@ -72,13 +72,13 @@ Set the coverage gate first, as the standard's testing rules say: when they call
 
 When the user approved applying the new formatters and hook fixes to the existing files in Step 3, run the formatters and the pre-commit hooks over all files now. Otherwise run the pre-commit hooks, which apply fixes, only over the files this skill created or changed.
 
-Then run the check-only form of every check the new configuration defines, the forms CI runs: each language's format check, lint, type check, and tests, and the workflow checks on the CI workflows. Prefer the task-runner targets or package scripts written in Step 4.
+Then run the check-only form of every check the new configuration defines, the forms CI runs: each language's format check, lint, type check, and tests, and the workflow checks on the CI workflows. Prefer the task-runner targets or package scripts: when Step 4 wrote the standard's `check`, it runs the lint, test, and audit targets in one command, and `hooks` runs the workflow checks.
 
-Fix each failure the new configuration caused, such as a wrong path, a missing dependency, or a mismatch between CI and the local commands. Beyond what the user approved, do not change the project's own files to pass a new check: a lint, type, format, or workflow finding in an existing file goes into the report with its count. Run the checks again until each passes or fails only on such existing findings; when a fix does not change a failure, stop retrying it and report it as unresolved.
+Fix each failure the new configuration caused, such as a wrong path, a missing dependency, or a mismatch between CI and the local commands. Beyond what the user approved, do not change the project's own files to pass a new check: a lint, type, format, or workflow finding in an existing file goes into the report with its count, and so does an audit advisory in a dependency the project already had; leave its version as it is. An audit that fails because it cannot reach its advisory database is reported as unverified, not retried. Run the checks again until each passes or fails only on such existing findings; when a fix does not change a failure, stop retrying it and report it as unresolved.
 
 ## Step 6: Record the Commands
 
-Skip this step when the task runner or package scripts the project now has give no test, lint, or build command.
+Skip this step when the task runner or package scripts the project now has give no test, lint, or build command. When Step 4 wrote the standard's targets or scripts, each command is the one of that name, such as `make lint` or `pnpm run lint`; the standard's `lint` also runs the format check and the type check. A task runner the project already had gives its own commands for these.
 
 Read the commands already recorded: run `.daily-dev/bin/dd-config get commands.test commands.lint commands.build` the same way as in Step 3, using `commands.test` (default unset), `commands.lint` (default unset), and `commands.build` (default unset). When each recorded value already equals the new command, skip the rest of this step.
 

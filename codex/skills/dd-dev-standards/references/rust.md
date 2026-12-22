@@ -62,16 +62,16 @@ Clippy runs with `-D warnings`, so every lint set to `warn`, `pedantic` and `exp
 
 ## Commands
 
-| Step | Command |
-|---|---|
-| Install the toolchain | `rustup toolchain install` |
-| Format | `cargo fmt` |
-| Check formatting | `cargo fmt --check` |
-| Lint | `cargo clippy --all-targets <features> -- -D warnings` |
-| Test | `cargo test <features>` |
-| Test with the coverage gate (the `test` target and CI) | `cargo llvm-cov <features> --fail-under-lines <percent>` |
-| Audit | `cargo deny check` |
-| Build | `cargo build --release` |
+| Step | Command | Target |
+|---|---|---|
+| Install the toolchain | `rustup toolchain install` | `setup` |
+| Format | `cargo fmt` | `format` |
+| Check formatting | `cargo fmt --check` | `lint` |
+| Lint | `cargo clippy --all-targets <features> -- -D warnings` | `lint` |
+| Test without the gate, for a quick local run | `cargo test <features>` | — |
+| Test with the coverage gate | `cargo llvm-cov <features> --fail-under-lines <percent>` | `test` |
+| Audit | `cargo deny check` | `audit` |
+| Build | `cargo build --release` | `build` |
 
 `<features>` is the feature selection CI uses, usually `--all-features`. A workspace whose features exclude each other runs each supported combination instead.
 
@@ -108,4 +108,4 @@ Create `deny.toml` with `cargo deny init`, then set `[licenses] allow` to the li
 
 ## CI
 
-GitHub's runners have rustup. Run `rustup toolchain install` first, which installs the toolchain and components `rust-toolchain.toml` names. Install cargo-deny and cargo-llvm-cov at pinned versions, then run the format check, Clippy, the tests with the coverage gate, and `cargo deny check`.
+GitHub's runners have rustup. Run the `setup` target first, whose `rustup toolchain install` installs the toolchain and components `rust-toolchain.toml` names, then install cargo-deny and cargo-llvm-cov at pinned versions, and run `check` and `build`. Without a task runner, run `rustup toolchain install`, install the two tools, and run the format check, Clippy, the tests with the coverage gate, `cargo deny check`, and the build.

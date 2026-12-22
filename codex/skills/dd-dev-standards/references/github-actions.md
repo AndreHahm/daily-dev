@@ -1,6 +1,6 @@
 # GitHub Actions
 
-Workflows and actions on GitHub Actions. Checked with actionlint 1.7.12 and zizmor 1.32.0 on 2026-12-21. The organization's policy and the repository's supported runners decide where they are stricter.
+Workflows and actions on GitHub Actions. Checked with actionlint 1.7.12 and zizmor 1.32.0 on 2026-12-21, and the inputs of `j178/prek-action` v3.1.3, `extractions/setup-just` v4, and `golangci/golangci-lint-action` v10.0.0 on 2026-12-22. The organization's policy and the repository's supported runners decide where they are stricter.
 
 ## Hardening
 
@@ -41,7 +41,24 @@ jobs:
       - uses: actions/checkout@<sha> # v<version>
         with:
           persist-credentials: false
+      # Each language's setup steps: its runtime and its pinned tools
+      - uses: j178/prek-action@<sha> # v<version>
+        with:
+          prek-version: <version>
+          install-only: true
+      - run: make setup
+      - run: make check
+      - run: make hooks
 ```
+
+## Task-Runner Targets
+
+CI calls the task-runner targets instead of repeating their commands, so CI and a contributor's `make check` cannot drift apart. The language's CI section names the setup steps that come first: the runtime and every tool the targets call, at pinned versions. Then the job runs `setup`, `check`, and `build`, each only when the task runner has it (a shell-only project has no `setup`, and only a project that is built has `build`). A language's CI section states any exception, such as Go's lint action. `hooks` runs last, because the local hooks run in the environment `setup` installs; `j178/prek-action`, from prek's author, installs prek at the pinned version and, with `install-only`, leaves running it to the target.
+
+- With `standards.taskRunner` set to `just`, install just with `extractions/setup-just`, pinned by SHA, with its `just-version` input set to a pinned version, and run `just setup`, `just check`, and `just hooks`.
+- In a repository whose only language is JavaScript or TypeScript, run `<manager> run setup`, `<manager> run check`, and `<manager> run hooks`.
+- With `none`, the job runs the commands themselves, in the order the language's CI section lists them, then the build command when the project is built, and `prek run --all-files`.
+- A project that already had a task runner before the standard was applied keeps its CI as it is; when its CI repeats commands a target already runs, suggest calling the target in `advise` and `enforce` mode. CI the standard writes calls the targets.
 
 A workflow that publishes a release or deploys runs in its own job or workflow, with the extra permissions only there, and without restoring caches that pull request runs can write.
 
