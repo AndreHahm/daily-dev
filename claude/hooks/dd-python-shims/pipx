@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Daily-Dev Python shim. dd-python-shims.sh puts this folder first on the
-# session's PATH, so pip, pip3, pipx, python, python3, and uv reach this file
-# under their own names. It asks ../dd-python-policy.sh whether the command
-# may run, which refuses only inside a uv project: on a refusal it exits 1
-# with the policy's suggestion, otherwise it runs the real command, the first
-# one on PATH outside this folder. Every copy in this folder is the same file.
+# session's PATH, so pip, pip3, pipx, python, python3, uv, and the versioned
+# python3.N and pip3.N reach this file under their own names. It asks
+# ../dd-python-policy.sh whether the command may run, which refuses only
+# inside a uv project: on a refusal it exits 1 with the policy's suggestion,
+# otherwise it runs the real command, the first one on PATH outside this
+# folder. Every copy in this folder is the same file.
 #
 # Fails open: without the policy script, it runs the real command. It uses
 # only shell builtins, so it works with a PATH that holds nothing but this

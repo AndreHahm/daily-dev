@@ -28,7 +28,7 @@ Read the reference for each kind of file in scope, each with its own read at the
 | When the work touches | Reference |
 |---|---|
 | Pre-commit configuration, CI workflows, Dependabot configuration, secret scanning, or task-runner files, and any new project or newly added language | [references/shared-gates.md](references/shared-gates.md) |
-| Python files (`*.py`, `*.pyi`), `pyproject.toml`, `uv.lock`, `.python-version`, or an older Python manifest (`requirements*.txt`, `setup.py`, `setup.cfg`, `Pipfile`, `poetry.lock`) | [references/python.md](references/python.md) |
+| Python files (`*.py`, `*.pyi`), Jupyter notebooks (`*.ipynb`), `pyproject.toml`, `uv.lock`, `.python-version`, or an older Python manifest (`requirements*.txt`, `setup.py`, `setup.cfg`, `Pipfile`, `poetry.lock`) | [references/python.md](references/python.md) |
 | JavaScript or TypeScript files (`*.js`, `*.jsx`, `*.mjs`, `*.cjs`, `*.ts`, `*.tsx`, `*.mts`, `*.cts`), `package.json`, `tsconfig*.json`, a lockfile (`pnpm-lock.yaml`, `bun.lock`, `bun.lockb`, `package-lock.json`, `yarn.lock`), `pnpm-workspace.yaml`, `bunfig.toml`, `.node-version`, `.oxlintrc.json`, or `.oxfmtrc.json` | [references/js-ts-common.md](references/js-ts-common.md), plus the profile's reference from JavaScript and TypeScript Profiles below |
 | Go files (`*.go`), `go.mod`, `go.sum`, `go.work`, or `.golangci.yml` | [references/go.md](references/go.md) |
 | Rust files (`*.rs`), `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml`, `clippy.toml`, `rustfmt.toml`, or `.cargo/config.toml` | [references/rust.md](references/rust.md) |
@@ -80,4 +80,5 @@ For a new project, or when the repository does not decide, use `AskUserQuestion`
 - Test behavior through public interfaces, not implementation details. Cover boundaries, empty and malformed input, failures, and intentional error paths.
 - Mock only slow, non-deterministic, or external boundaries.
 - For a regression or an important invariant, confirm the test fails against the faulty behavior before the fix.
-- Gate coverage on the full test run and in CI, never on a focused run of one file. A new project starts at 80% of lines. An existing project keeps its own threshold; when it has none and the standard adds the gate, set it to the coverage measured now, rounded down, so the gate stops regressions without failing on the first run.
+- Never re-run a flaky test until it passes. Fix the cause now (shared state, test order, timing, or an unmocked external boundary), or quarantine the test with a skip marker that names a tracked issue for that fix.
+- Gate coverage on the full test run and in CI, never on a focused run of one file. A new project starts at 80%, counted the way the language reference's gate counts. An existing project keeps its own threshold; when it has none and the standard adds the gate, set it to the coverage measured now, rounded down, so the gate stops regressions without failing on the first run.

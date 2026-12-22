@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Daily-Dev Python shims: SessionStart hook. Puts the shims in
 # dd-python-shims/ first on PATH for the session's shell commands, so pip,
-# pip3, pipx, python, python3, and uv pass through dd-python-policy.sh, which
+# pip3, pipx, python, python3, uv, and the versioned names python3.N and
+# pip3.N (3.9 to 3.16) pass through dd-python-policy.sh, which
 # refuses the commands uv replaces inside a uv project and names the uv
 # command to use instead; everywhere else they run unchanged.
 #

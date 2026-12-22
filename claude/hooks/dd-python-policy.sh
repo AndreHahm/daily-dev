@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Daily-Dev Python policy: decides whether a pip, pip3, pipx, python, python3,
-# or uv command line may run, or names the uv command to use instead. The
+# or uv command line may run, including the versioned names python3.N and
+# pip3.N, or names the uv command to use instead. The
 # Claude Code shims in dd-python-shims/ and the Codex guard dd-python-guard.sh
 # both ask it.
 #
@@ -201,15 +202,15 @@ uv_policy() {
 }
 
 case $cmd in
-  python | python3 | pip | pip3 | pipx | uv) ;;
+  python | python3 | python3.[0-9] | python3.[0-9][0-9] | pip | pip3 | pip3.[0-9] | pip3.[0-9][0-9] | pipx | uv) ;;
   *) exit 0 ;;
 esac
 root=''
 find_root || exit 0
 
 case $cmd in
-  python | python3) python_policy "$@" ;;
-  pip | pip3) pip_policy "$@" ;;
+  python*) python_policy "$@" ;;
+  pip | pip3*) pip_policy "$@" ;;
   pipx) pipx_policy "$@" ;;
   uv) uv_policy "$@" ;;
 esac

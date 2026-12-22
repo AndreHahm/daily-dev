@@ -1,6 +1,6 @@
 # Shell Scripts
 
-Bash, Zsh, and PowerShell scripts. Checked with Bash 5.2.21, ShellCheck 0.9.0, shfmt 3.8.0, Bats 1.10.0, Zsh 5.9, PowerShell 7.7.1, PSScriptAnalyzer 1.25.0, and Pester 6.3.0 on 2026-12-21.
+Bash, Zsh, and PowerShell scripts. Checked with Bash 5.2.21, shfmt 3.8.0, Bats 1.10.0, Zsh 5.9, PowerShell 7.7.1, PSScriptAnalyzer 1.25.0, and Pester 6.3.0 on 2026-12-21, and ShellCheck 0.12.0, from shellcheck-py 0.12.0.1, on 2026-12-22.
 
 Keep a script in the shell it is written for. Rewrite POSIX `sh` as Bash, or the reverse, only when a requirement asks for it.
 
@@ -41,7 +41,7 @@ Keep a script in the shell it is written for. Rewrite POSIX `sh` as Bash, or the
 
 | Target | Commands, for the shells the repository uses |
 |---|---|
-| `lint` | `shfmt -d -i 2` and `shellcheck -x --source-path=SCRIPTDIR` on the Bash files, `zsh -n` on each Zsh file, and `pwsh -NoProfile -Command "Invoke-ScriptAnalyzer -Path . -Recurse -Severity Warning,Error -EnableExit"` |
+| `lint` | `shfmt -d -i 2` and `uvx --from shellcheck-py==<version> shellcheck -x --source-path=SCRIPTDIR` on the Bash files, `zsh -n` on each Zsh file, and `pwsh -NoProfile -Command "Invoke-ScriptAnalyzer -Path . -Recurse -Severity Warning,Error -EnableExit"` |
 | `format` | `shfmt -w -i 2` on the Bash files |
 | `test` | `bats test` and `pwsh -NoProfile -Command '$c = New-PesterConfiguration; $c.Run.Exit = $true; Invoke-Pester -Configuration $c'` |
 
@@ -50,17 +50,16 @@ List the files with `git ls-files`, filtered by extension or shebang, rather tha
 ## Pre-Commit Hooks
 
 ```yaml
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: <version>
+    hooks:
+      - id: shellcheck
+        args: [-x, --source-path=SCRIPTDIR]
   - repo: local
     hooks:
       - id: shfmt
         name: shfmt
         entry: shfmt -w -i 2
-        language: system
-        types: [shell]
-        exclude_types: [zsh]
-      - id: shellcheck
-        name: shellcheck
-        entry: shellcheck -x --source-path=SCRIPTDIR
         language: system
         types: [shell]
         exclude_types: [zsh]
@@ -77,8 +76,8 @@ List the files with `git ls-files`, filtered by extension or shebang, rather tha
         pass_filenames: false
 ```
 
-Keep only the hooks for the shells the repository uses.
+shellcheck-py ships ShellCheck as a Python wheel, so the hook pins ShellCheck by `rev`, Dependabot's `pre-commit` entry updates it, and prek installs it without a system ShellCheck. Its hook already leaves Zsh files out. The `lint` target runs the same ShellCheck version through `uvx`, with `<version>` the hook's `rev` without the leading `v`; uv fetches it, so nothing else needs to be installed. Keep only the hooks for the shells the repository uses.
 
 ## CI
 
-Run the same checks and the tests: ShellCheck and shfmt in check mode (`shfmt -d`) on the Bash files, `zsh -n` on the Zsh files, PSScriptAnalyzer, Bats, and Pester. GitHub's Ubuntu image includes Bash, PowerShell, and the distribution's ShellCheck, which lags behind its releases, and no Zsh. Install Zsh, shfmt, Bats, a pinned ShellCheck, and the PowerShell modules at pinned versions, then run the `check` target, or without a task runner the commands of its `lint` and `test` rows.
+Run the same checks and the tests: ShellCheck and shfmt in check mode (`shfmt -d`) on the Bash files, `zsh -n` on the Zsh files, PSScriptAnalyzer, Bats, and Pester. GitHub's Ubuntu image includes Bash, PowerShell, and the distribution's ShellCheck, which lags behind its releases, and no Zsh. Install uv for the ShellCheck route above, and Zsh, shfmt, Bats, and the PowerShell modules at pinned versions, then run the `check` target, or without a task runner the commands of its `lint` and `test` rows.
