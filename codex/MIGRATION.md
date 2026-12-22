@@ -140,4 +140,3 @@ Setup no longer adds `.daily-dev/` to the global gitignore, or `/.daily-dev/` to
 **Condition:** the global gitignore (`core.excludesfile`, or Git's XDG file) holds a `.daily-dev/` line, or, for a Repository install, the repository's `.gitignore` or exclude file holds a `/.daily-dev/` line.
 
 **Effect:** none on its own. The update's refresh writes or completes a Repository install's `.daily-dev/.gitignore`, and the resolver's `bin sync` does so in every other repository the first time a skill runs there. An old line stays in place: the update tells the user about it, and `daily-dev doctor` reports it and removes exactly that line after the user agrees, since the durable files in `.daily-dev/` then show up in git. That covers the global line and a `/.daily-dev/` line that an earlier Repository install put in the repository's `.gitignore` or exclude file, which hides `.daily-dev/.gitignore` itself.
-

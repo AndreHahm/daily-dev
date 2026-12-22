@@ -62,9 +62,11 @@ def repository_lines(root: Path) -> list[tuple[Path, list[str]]]:
 
     A Repository install used to add ``/.daily-dev/`` there; git then never reads ``.daily-dev/.gitignore``.
     """
-    out = []
+    out: list[tuple[Path, list[str]]] = []
     for path in (root / ".gitignore", _exclude(root)):
-        lines = _folder_lines(path) if path is not None else []
+        if path is None:
+            continue
+        lines = _folder_lines(path)
         if lines:
             out.append((path, lines))
     return out
@@ -136,7 +138,16 @@ def daily_dev_folder(ctx: Context) -> None:
     root = ctx.target.root
     if root is None:
         return
-    write_folder(ctx.ws, root, ctx.source_base.joinpath(*TEMPLATE).read_text(encoding="utf-8"))
+    # A release from before the template lacks it; the user copy or the clone then has the current list.
+    for path in (
+        ctx.source_base.joinpath(*TEMPLATE),
+        ctx.ws.home / ".daily-dev" / "bin" / TEMPLATE[1],
+        ctx.clone.joinpath(*TEMPLATE),
+    ):
+        if path.is_file():
+            write_folder(ctx.ws, root, path.read_text(encoding="utf-8"))
+            return
+    ctx.ws.warnings.append(f"no {TEMPLATE[1]} was found, so {folder_file(root)} was not written")
 
 
 def remove_lines(ws: Workspace, path: Path, lines: list[str], *, root: Path | None) -> None:

@@ -9,7 +9,15 @@ from daily_dev.core.resolver import Resolver
 from daily_dev.core.result import Action, Refused
 from daily_dev.ops.base import EXECUTABLE, StepFailed, Workspace
 
-FILES = ("dd-config", "config.schema.json", "daily-dev.gitignore", "SHA256SUMS")
+TEMPLATE = "daily-dev.gitignore"  # releases before .daily-dev/.gitignore lack it, and their resolver never reads it
+FILES = ("dd-config", "config.schema.json", TEMPLATE, "SHA256SUMS")
+
+
+def _files(ws: Workspace, folder: Path) -> list[str]:
+    """The resolver files of ``folder``: every one of ``FILES``, the template only when the folder has it."""
+    return [name for name in FILES if name != TEMPLATE or ws.exists(folder / name)]
+
+
 # What init checks git ignores: the project copy and the personal layer.
 IGNORED = (
     ".daily-dev/bin/dd-config",
@@ -24,9 +32,10 @@ def user_copy(ws: Workspace, clone: Path, *, add_only: bool = False) -> None:
     """The user copy from ``config/`` of ``clone`` (a source tree or the clone); ``add_only`` writes it only when a
     file of it is missing, and then every file, so the copy always matches its own SHA256SUMS."""
     folder = ws.home / ".daily-dev" / "bin"
-    if add_only and all(ws.exists(folder / name) for name in FILES):
+    names = _files(ws, clone / "config")
+    if add_only and all(ws.exists(folder / name) for name in names):
         return
-    for name in FILES:
+    for name in names:
         src, dest = clone / "config" / name, folder / name
         text = src.read_text(encoding="utf-8")
         mode = EXECUTABLE if name == "dd-config" else None
@@ -59,10 +68,11 @@ def init(ws: Workspace, root: Path, *, add_only: bool = False) -> None:
     if not ws.exists(user):
         msg = f"the user copy {user} is missing; run daily-dev install first"
         raise StepFailed(msg)
-    present = all((project / n).is_file() for n in FILES)
+    names = _files(ws, user.parent)
+    present = all((project / n).is_file() for n in names)
     in_sync = (add_only and present) or all(
         (project / n).is_file() and ws.read_text(user.parent / n) == (project / n).read_text(encoding="utf-8")
-        for n in FILES
+        for n in names
     )
     if not in_sync:
         ws.change(project, "", Action.changed if project.exists() else Action.added)
