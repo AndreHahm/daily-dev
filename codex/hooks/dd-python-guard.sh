@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Daily-Dev Python guard: PreToolUse hook for shell commands. Refuses the
-# pip, pip3, pipx, python, python3, and uv commands that uv replaces inside a
+# pip, pip3, pipx, python, python3, and uv commands (and the versioned names
+# python3.N and pip3.N) that uv replaces inside a
 # uv project, and names the uv command to use instead; dd-python-policy.sh
 # beside this file decides, from the folder each command runs in. Exit 0
 # allows the command; exit 2 blocks it, and the message on stderr is shown to
@@ -26,7 +27,7 @@ INPUT=$(cat)
 COMMAND=$(jq -r '.tool_input.command // empty' <<<"$INPUT" 2>/dev/null) || exit 0
 [ -n "$COMMAND" ] || exit 0
 ((${#COMMAND} <= 16384)) || exit 0
-[[ $COMMAND =~ (^|[^A-Za-z0-9_.-])(pip3?|pipx|python3?|uv)([^A-Za-z0-9_.-]|$) ]] || exit 0
+[[ $COMMAND =~ (^|[^A-Za-z0-9_.-])(pip(3(\.[0-9]+)?)?|pipx|python(3(\.[0-9]+)?)?|uv)([^A-Za-z0-9_.-]|$) ]] || exit 0
 command -v uv >/dev/null 2>&1 || exit 0
 
 CWD=$(jq -r '.cwd // empty' <<<"$INPUT" 2>/dev/null) || CWD=
@@ -72,8 +73,8 @@ check() {
     return 0
   fi
   case $name in
-    pip | pip3 | pipx | uv) ;;
-    python | python3)
+    pip | pip3 | pip3.[0-9] | pip3.[0-9][0-9] | pipx | uv) ;;
+    python | python3 | python3.[0-9] | python3.[0-9][0-9])
       for word in "${args[@]}"; do
         case $word in *'$'* | *'`'*) return 0 ;; esac # a path the guard cannot resolve
       done

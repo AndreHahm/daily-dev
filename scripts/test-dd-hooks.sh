@@ -167,6 +167,10 @@ refuses 'uv run python -u src/app.py' python3 -u src/app.py
 refuses 'uv run python src/app.py --flag' python src/app.py --flag
 refuses "uv run python $(printf '%q' 'my app.py')" python3 'my app.py'
 refuses 'uv run --script src/inline.py' python3 src/inline.py
+refuses 'uv run python src/app.py' python3.13 src/app.py
+refuses 'uv add <package>' pip3.12 install requests
+refuses 'uv add <package>' python3.9 -m pip install requests
+allows python3.13-config --includes
 out=$(cd "$PROJ" && "$policy" python3 src/app.py 2>&1)
 grep -qF 'uv run python3' <<<"$out" && fail "policy must suggest python, never python3: $out" || ok
 out=$(cd "$PROJ/src" && "$policy" python3 app.py 2>&1)
@@ -217,7 +221,7 @@ out=$(cd "$dir" && "$policy" pip install x 2>&1)
 # --- Claude Python shims (SessionStart and PATH shims) ---
 shimhook="$ROOT/claude/hooks/dd-python-shims.sh"
 shims="$ROOT/claude/hooks/dd-python-shims"
-for name in pip pip3 pipx python uv; do
+for name in pip pip3 pipx python uv python3.{9..16} pip3.{9..16}; do
   cmp -s "$shims/python3" "$shims/$name" && [ -x "$shims/$name" ] && ok || fail "shim $name must be an executable copy of python3"
 done
 FAKE="$CFG/fakebin"
@@ -265,7 +269,7 @@ out=$(PATH="$FAKE:$PATH" "$shimhook" </dev/null 2>&1)
 guard="$ROOT/codex/hooks/dd-python-guard.sh"
 guard_input() { jq -cn --arg c "$1" --arg d "$2" '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $d, tool_input: {command: $c}}'; }
 for cmd in 'pip install requests' 'cd src && pip3 install x' 'FOO=1 python3 src/app.py' 'uv pip install x' 'python -m pip install x' 'ls | pipx install y' "python3 'src/app.py'" \
-  'python3 src/app.py > out.txt 2>&1' 'cd src && python3 app.py' "cd '$PROJ' && pip install x"; do
+  'python3 src/app.py > out.txt 2>&1' 'cd src && python3 app.py' "cd '$PROJ' && pip install x" 'python3.13 src/app.py' 'pip3.12 install x'; do
   out=$(guard_input "$cmd" "$PROJ" | PATH="$FAKE:$PATH" "$guard" 2>&1)
   rc=$?
   [ $rc -eq 2 ] && grep -q '^Blocked by Daily-Dev Python guard: ' <<<"$out" && ok || fail "codex python guard should block: $cmd, got rc=$rc: $out"

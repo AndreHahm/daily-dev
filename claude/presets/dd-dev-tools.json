@@ -1,6 +1,6 @@
 {
   "name": "dd-dev-tools",
-  "description": "Daily-Dev developer tools: allows test, lint, format, type-check, and workflow-check commands without a prompt, and asks before script runners, task runners, and package installs, which run arbitrary project code or change dependencies.",
+  "description": "Daily-Dev developer tools: allows test, lint, format, type-check, workflow-check, audit, and coverage commands without a prompt, and asks before script runners, task runners, and package installs, which run arbitrary project code or change dependencies.",
   "allow": [
     "Bash(npm test *)",
     "Bash(pnpm test *)",
@@ -24,7 +24,16 @@
     "Bash(shfmt -d *)",
     "Bash(actionlint *)",
     "Bash(zizmor *)",
-    "Bash(prek run *)"
+    "Bash(prek run *)",
+    "Bash(cargo llvm-cov *)",
+    "Bash(cargo deny check *)",
+    "Bash(govulncheck *)",
+    "Bash(pnpm audit --audit-level=*)",
+    "Bash(bun audit *)",
+    "Bash(uvx pip-audit==* -r *)",
+    "Bash(gitleaks git *)",
+    "Bash(gitleaks dir *)",
+    "Bash(bats *)"
   ],
   "ask": [
     "Bash(npm run *)",
@@ -40,6 +49,10 @@
     "Bash(uv sync *)",
     "Bash(go get *)",
     "Bash(cargo add *)",
-    "Bash(pip install *)"
+    "Bash(pip install *)",
+    "Bash(pnpm audit * --fix*)",
+    "Bash(uvx pip-audit* --fix*)",
+    "Bash(cargo llvm-cov clean*)",
+    "Bash(gitleaks * --report-path*)"
   ]
 }

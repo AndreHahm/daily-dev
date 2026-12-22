@@ -213,7 +213,7 @@ Setup also offers optional guard rails that keep the agent on uv in uv projects:
 
 ## Permission Presets
 
-Outside auto mode, Claude Code asks before most shell commands. Setup can add two optional presets for the Claude Code edition: [`dd-readonly`](claude/presets/dd-readonly.json) allows read-only git inspection and directory listing and asks before git commands that write output files, force-pushing, hard resets, and `git clean`; [`dd-dev-tools`](claude/presets/dd-dev-tools.json) allows test, lint, format, type-check, and workflow-check commands and asks before script runners, task runners such as `make` and `just`, and package installs. Codex needs no equivalent, because it already runs sandboxed commands without prompting. See [Claude setup](claude/SETUP.md#step-8-permission-presets).
+Outside auto mode, Claude Code asks before most shell commands. Setup can add two optional presets for the Claude Code edition: [`dd-readonly`](claude/presets/dd-readonly.json) allows read-only git inspection and directory listing and asks before git commands that write output files, force-pushing, hard resets, and `git clean`; [`dd-dev-tools`](claude/presets/dd-dev-tools.json) allows test, lint, format, type-check, workflow-check, audit, and coverage commands and asks before script runners, task runners such as `make` and `just`, and package installs. Codex needs no equivalent, because it already runs sandboxed commands without prompting. See [Claude setup](claude/SETUP.md#step-8-permission-presets).
 
 ## Settings
 

@@ -503,7 +503,7 @@ def test_claude_repo(tmp):
     check(not os.path.exists(os.path.join(home, ".claude/skills")), "claude repo install: no user-level skills folder should appear")
     check(os.access(os.path.join(root, ".claude/hooks/dd-secret-guard.sh"), os.X_OK), "claude repo install: hook scripts should be copied into the repository")
     shims = sorted(os.listdir(os.path.join(ROOT, "claude/hooks/dd-python-shims")))
-    check(all(os.access(os.path.join(root, ".claude/hooks/dd-python-shims", n), os.X_OK) for n in shims) and len(shims) == 6,
+    check(all(os.access(os.path.join(root, ".claude/hooks/dd-python-shims", n), os.X_OK) for n in shims) and len(shims) == 22,
           "claude repo install: every Python shim should be copied into the repository and be executable")
     check(load(user_s) == {"model": "opus"}, "claude repo install: the user's settings.json should be untouched")
     s, c = load(os.path.join(root, ".claude/settings.json")), load(c_path)
