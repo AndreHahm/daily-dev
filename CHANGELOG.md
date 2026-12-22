@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.28](https://github.com/AndreHahm/daily-dev/compare/v0.2.27...v0.2.28) (2026-12-22)
+
+
+### Features
+
+* **dd-playbook:** add the playbook skill and its first consumers ([#168](https://github.com/AndreHahm/daily-dev/issues/168)) ([4432f5d](https://github.com/AndreHahm/daily-dev/commit/4432f5dd62c5eaffcbe9de3d747007edb21b8469))
+
 ## [0.2.27](https://github.com/AndreHahm/daily-dev/compare/v0.2.26...v0.2.27) (2026-12-22)
 
 
