@@ -30,7 +30,7 @@ def repo_args(root, edition="claude"):
 def test_resolver_user_copy_is_exact_and_restores_a_project_copy(home, clone, install, run):
     code, _ = install("--edition", "claude", "--scope", "user", "--yes", answers={"claude.agentBrowser": "skip"})
     assert code == 0
-    for name in ("dd-config", "config.schema.json", "SHA256SUMS"):
+    for name in ("dd-config", "config.schema.json", "daily-dev.gitignore", "SHA256SUMS"):
         assert (home / ".daily-dev/bin" / name).read_bytes() == (REPO / "config" / name).read_bytes()
     assert os.access(home / ".daily-dev/bin/dd-config", os.X_OK)
     root = make_repo(home / "work")
@@ -53,8 +53,12 @@ def test_init_reports_files_git_does_not_ignore(home, clone, install, run):
     root = make_repo(home / "plain")
     result = run("init", "--root", str(root), "--json", "--dry-run")
     assert result.exit_code == 0 and not (root / ".daily-dev").exists()
+    (home / ".config/git").mkdir(parents=True, exist_ok=True)
     (home / ".config/git/ignore").write_text("", encoding="utf-8")
     (root / ".gitignore").write_text("build/\n", encoding="utf-8")
+    # A hand-edited line that re-includes the copy stays: init finds /bin/ there and removes no line.
+    (root / ".daily-dev").mkdir()
+    (root / ".daily-dev/.gitignore").write_text("/bin/\n!/bin/\n", encoding="utf-8")
     ignores = (root / ".gitignore", root / ".git/info/exclude", home / ".config/git/ignore")
     before = {path: path.read_bytes() for path in ignores}
     result = run("init", "--root", str(root), "--json")
@@ -362,3 +366,24 @@ def test_a_new_install_recommends_no_mcp_server_as_yes_enables_none(home, clone,
     assert not (home / ".daily-dev" / "config.json").exists() or "mcpServers" not in json.dumps(
         load(home / ".daily-dev" / "config.json").get("settings", {})
     ), "--yes enables no server"
+
+
+def test_a_release_without_the_ignore_template_still_installs_its_resolver(home, tmp_path):
+    """Releases before .daily-dev/.gitignore ship no template, and their resolver never reads one."""
+    from daily_dev.ops import resolver_install
+    from daily_dev.ops.base import Workspace
+
+    old = tmp_path / "old-release"
+    (old / "config").mkdir(parents=True)
+    for name in ("dd-config", "config.schema.json"):
+        shutil.copy(REPO / "config" / name, old / "config" / name)
+    (old / "config/SHA256SUMS").write_text("old sums\n", encoding="utf-8")
+    ws = Workspace(home)
+    resolver_install.user_copy(ws, old)
+    ws.apply()
+    folder = home / ".daily-dev/bin"
+    assert (folder / "dd-config").is_file() and (folder / "SHA256SUMS").read_text(encoding="utf-8") == "old sums\n"
+    assert not (folder / "daily-dev.gitignore").exists()
+    ws = Workspace(home)
+    resolver_install.user_copy(ws, old, add_only=True)
+    assert ws.changes == [], "a copy without the template counts as complete"

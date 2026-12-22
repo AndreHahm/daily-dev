@@ -162,7 +162,7 @@
               "serena"
             ]
           },
-          "configVersion": 13,
+          "configVersion": 14,
           "ref": "<HEAD>",
           "installed": {
             "skills": [
@@ -212,7 +212,7 @@
               "serena"
             ]
           },
-          "configVersion": 9,
+          "configVersion": 10,
           "ref": "<HEAD>",
           "installed": {
             "skills": [
@@ -876,7 +876,7 @@
               "linear"
             ]
           },
-          "configVersion": 13,
+          "configVersion": 14,
           "ref": "<HEAD>",
           "installed": {
             "skills": [
@@ -924,7 +924,7 @@
               "linear"
             ]
           },
-          "configVersion": 9,
+          "configVersion": 10,
           "ref": "<HEAD>",
           "installed": {
             "skills": [

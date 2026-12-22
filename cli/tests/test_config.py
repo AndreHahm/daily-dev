@@ -257,6 +257,9 @@ def test_an_unusable_fail_closed_value_is_a_problem(config, repo):
 
 
 def test_a_restored_project_copy_that_git_does_not_ignore_is_a_warning(config, repo):
+    # A hand-edited line that re-includes the copy stays: the sync finds /bin/ there and removes no line.
+    (repo / ".daily-dev").mkdir(exist_ok=True)
+    (repo / ".daily-dev" / ".gitignore").write_text("/bin/\n!/bin/\n", encoding="utf-8")
     code, out = config("get", "peerReview.mode")
     assert code == 0
     assert (repo / ".daily-dev" / "bin" / "dd-config").is_file()

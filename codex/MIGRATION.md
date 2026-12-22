@@ -132,3 +132,11 @@ Daily-Dev now ships an optional Python guard: in a uv project, it refuses `pip`,
 **Skip if:** `codex.pythonShims` already exists (the user enabled or declined it before).
 
 **Effect:** asks whether to enable the guard, recommending **Skip**, and records the answer as `codex.pythonShims`: `{"enabled": true}` or `{"enabled": false}`. The update's refresh then installs and registers the `PreToolUse` hook from Step 11 of [`SETUP.md`](SETUP.md). Tell the user to trust it in `/hooks` in the next Codex session; Codex skips it until then.
+
+## Version 10: Keep `.daily-dev/` out of Git With Its Own `.gitignore`
+
+Setup no longer adds `.daily-dev/` to the global gitignore, or `/.daily-dev/` to a repository's `.gitignore` or exclude file. Instead each repository's `.daily-dev/.gitignore` lists the paths from [`config/daily-dev.gitignore`](../config/daily-dev.gitignore) that must stay out of git, so durable files such as plans and specs can be shared. Needs the daily-dev CLI, which runs it as part of `daily-dev update`. Implemented by `folder_ignore(10)` in [`codex.py`](../cli/src/daily_dev/update/migrations/codex.py), with `folder_ignore` in [`base.py`](../cli/src/daily_dev/update/migrations/base.py) and the ignore rules in [`gitignore.py`](../cli/src/daily_dev/ops/gitignore.py). It applies to User and Repository scope.
+
+**Condition:** the global gitignore (`core.excludesfile`, or Git's XDG file) holds a `.daily-dev/` line, or, for a Repository install, the repository's `.gitignore` or exclude file holds a `/.daily-dev/` line.
+
+**Effect:** none on its own. The update's refresh writes or completes a Repository install's `.daily-dev/.gitignore`, and the resolver's `bin sync` does so in every other repository the first time a skill runs there. An old line stays in place: the update tells the user about it, and `daily-dev doctor` reports it and removes exactly that line after the user agrees, since the durable files in `.daily-dev/` then show up in git. That covers the global line and a `/.daily-dev/` line that an earlier Repository install put in the repository's `.gitignore` or exclude file, which hides `.daily-dev/.gitignore` itself.

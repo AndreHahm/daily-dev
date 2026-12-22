@@ -4,7 +4,7 @@ import os
 import re
 import subprocess
 
-from tests.fixtures import make_repo
+from tests.fixtures import REPO, make_repo
 from tests.install.conftest import commands, load, save
 
 USER_HOOK = "/usr/local/bin/my-own-guard.sh"
@@ -73,7 +73,7 @@ def test_user_entries_survive_a_repeated_install(home, clone, install):
     assert sp["enabled"] is True and c["claude"]["taskContinuation"] == {"enabled": True}
     assert s["model"] == "opus" and all(c.get(k) == v for k, v in other.items())
     assert re.fullmatch(r"[0-9a-f]{40}", c["claude"]["ref"])
-    assert c["claude"]["configVersion"] == 13
+    assert c["claude"]["configVersion"] == 14
     assert s["env"] == {"CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"} and "statusLine" in s
     assert "Skill(dd-help)" not in allow, "auto mode adds no skill permissions"
 
@@ -87,7 +87,7 @@ def test_fresh_install_without_a_settings_file(home, clone, install):
     assert (home / ".claude/skills/dd-help/SKILL.md").is_file()
     assert not (home / ".claude/skills/dd-consult-oracle").exists() or os.uname().sysname == "Darwin"
     assert load(home / ".daily-dev/config.json")["claude"]["excludeSkills"][-1] == "dd-contribute-daily-dev"
-    assert ".daily-dev/" in (home / ".config/git/ignore").read_text(encoding="utf-8").splitlines()
+    assert not (home / ".config/git/ignore").exists(), "setup never writes the global gitignore"
 
 
 def test_repository_scope_keeps_the_user_files_alone(home, clone, install, tmp_path):
@@ -129,9 +129,10 @@ def test_repository_scope_keeps_the_user_files_alone(home, clone, install, tmp_p
         "/.claude/skills/dd-*/",
         "/.claude/hooks/dd-*.sh",
         "/CLAUDE.local.md",
-        "/.daily-dev/",
     ):
         assert exclude.count(line) == 1, line
+    assert "/.daily-dev/" not in exclude, "an uncommitted install no longer hides all of .daily-dev/"
+    assert "/handoff/" in (root / ".daily-dev/.gitignore").read_text(encoding="utf-8").splitlines()
     assert (root / ".daily-dev/bin/dd-config").is_file() and (root / ".daily-dev/config.example.json").is_file()
     assert "# Skill Loading" in (root / "CLAUDE.local.md").read_text(encoding="utf-8")
     assert out["problems"] == []
@@ -158,5 +159,11 @@ def test_committed_install_lists_the_files_to_commit(home, clone, install):
     assert code == 0, out["problems"]
     assert str(root / ".claude/settings.json") in out["commit"] and str(root / "CLAUDE.md") in out["commit"]
     assert str(root / ".claude/settings.local.json") not in out["commit"]
-    assert "/.daily-dev/" in (root / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert (
+        not (root / ".gitignore").exists()
+        or "/.daily-dev/" not in (root / ".gitignore").read_text(encoding="utf-8").splitlines()
+    )
+    ignore = (root / ".daily-dev/.gitignore").read_text(encoding="utf-8")
+    assert ignore == (REPO / "config/daily-dev.gitignore").read_text(encoding="utf-8")
+    assert str(root / ".daily-dev/.gitignore") in out["commit"]
     assert "/.claude/skills/dd-*/" not in (root / ".git/info/exclude").read_text(encoding="utf-8")

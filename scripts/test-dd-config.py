@@ -45,6 +45,9 @@ class Sandbox:
     def git(self, *args):
         subprocess.run(["git", *args], cwd=self.repo, env=self.env(), check=True, capture_output=True)
 
+    def git_out(self, *args):
+        return subprocess.run(["git", *args], cwd=self.repo, env=self.env(), capture_output=True, text=True).stdout
+
     def env(self):
         return {"HOME": self.home, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C",
                 "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
@@ -485,7 +488,7 @@ def user_bin(box):
     """A user copy installed as setup does: the resolver, its schema, and SHA256SUMS."""
     folder = os.path.join(box.home, ".daily-dev", "bin")
     os.makedirs(folder, exist_ok=True)
-    for name in ("dd-config", "config.schema.json", "SHA256SUMS"):
+    for name in ("dd-config", "config.schema.json", "daily-dev.gitignore", "SHA256SUMS"):
         shutil.copy(os.path.join(ROOT, "config", name), folder)
     return folder
 
@@ -496,7 +499,7 @@ def bin_sync_restores(box):
     code, out, err = box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
     check(code == 0 and out and out["changed"] and out["to"] == project and not out["warnings"],
           f"the user copy restores the project copy, got {code} {out} {err}")
-    for name in ("dd-config", "config.schema.json", "SHA256SUMS"):
+    for name in ("dd-config", "config.schema.json", "daily-dev.gitignore", "SHA256SUMS"):
         check(os.path.isfile(os.path.join(project, name)), f"bin sync writes {name}")
     check(os.access(os.path.join(project, "dd-config"), os.X_OK), "the restored resolver is executable")
     code, out, _ = box.run("bin", "status", resolver=os.path.join(project, "dd-config"))
@@ -529,7 +532,7 @@ def bin_sync_from_project(box):
     bindir = os.path.dirname(project)
     with open(os.path.join(bindir, "dd-config"), "a", encoding="utf-8") as f:
         f.write("\n# tampered\n")
-    subprocess.run(["sha256sum", "dd-config", "config.schema.json"], cwd=bindir, check=True,
+    subprocess.run(["sha256sum", "dd-config", "config.schema.json", "daily-dev.gitignore"], cwd=bindir, check=True,
                    stdout=open(os.path.join(bindir, "SHA256SUMS"), "w"))
     code, out, _ = box.run("bin", "sync", "--from", "project", resolver=os.path.join(user, "dd-config"))
     check(code == 2 and out and "cannot replace the user copy" in out["errors"][0],
@@ -645,6 +648,83 @@ def bin_symlinked_source_refused(box):
     os.symlink(real, os.path.join(bindir, "config.schema.json"))
     code, out, _ = box.run("bin", "sync", "--from", "project", resolver=os.path.join(user, "dd-config"))
     check(code == 2 and out and "symbolic link" in out["errors"][0], f"a symlinked project file is not promoted, got {code} {out}")
+
+
+def ignore_lines(box):
+    with open(os.path.join(box.repo, ".daily-dev", ".gitignore"), encoding="utf-8") as f:
+        return f.read().splitlines()
+
+
+def template_lines():
+    with open(os.path.join(ROOT, "config", "daily-dev.gitignore"), encoding="utf-8") as f:
+        return [line for line in f.read().splitlines() if line and not line.startswith("#")]
+
+
+def bin_sync_writes_ignore(box):
+    """An empty repository gets the whole template; git then ignores every listed path and shows the rest."""
+    with open(os.path.join(box.repo, ".git", "info", "exclude"), "w", encoding="utf-8") as f:
+        f.write("")
+    user = user_bin(box)
+    code, out, _ = box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    check(code == 0 and out and out["ignore"]["added"] == template_lines() and not out["warnings"],
+          f"sync writes .daily-dev/.gitignore from the template, got {code} {out}")
+    with open(os.path.join(ROOT, "config", "daily-dev.gitignore"), encoding="utf-8") as f:
+        check(ignore_lines(box) == f.read().splitlines(), "a new .daily-dev/.gitignore is the template as shipped")
+    box.write("repo/.daily-dev/plans/p.md", "plan", raw=True)
+    box.write("repo/.daily-dev/handoff/h.md", "secret", raw=True)
+    shown = sorted(line[3:] for line in box.git_out("status", "--porcelain", "--untracked-files=all").splitlines())
+    check(shown == [".daily-dev/.gitignore", ".daily-dev/plans/p.md"],
+          f"git shows the artifacts and none of the listed paths, got {shown}")
+    found = box.git_out("check-ignore", "-v", ".daily-dev/handoff/x")
+    check(found.startswith(".daily-dev/.gitignore:"), f"the ignore rule comes from .daily-dev/.gitignore, got {found}")
+    code, out, _ = box.run("bin", "status", resolver=os.path.join(user, "dd-config"))
+    check(code == 0 and out and not out["problems"], f"status is clean after the sync, got {code} {out}")
+    code, out, _ = box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    check(code == 0 and out and not out["changed"] and out["ignore"]["added"] == [],
+          f"a second sync adds nothing, got {code} {out}")
+
+
+def bin_sync_completes_ignore(box):
+    """A partial, hand-edited file keeps every line, counts /bin as /bin/, and gets only the missing lines."""
+    user = user_bin(box)
+    box.write("repo/.daily-dev/.gitignore", "# mine\n/bin\nhandoff/\n/notes/", raw=True)
+    code, out, _ = box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    expect = [line for line in template_lines() if line not in ("/bin/", "/handoff/")]
+    check(code == 0 and out and out["ignore"]["added"] == expect, f"sync adds only the missing lines, got {code} {out}")
+    check(ignore_lines(box) == ["# mine", "/bin", "handoff/", "/notes/", *expect],
+          f"the user's lines stay as they were, got {ignore_lines(box)}")
+
+
+def bin_status_reports_ignore(box):
+    user = user_bin(box)
+    box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    box.write("repo/.daily-dev/.gitignore", "/bin/\n", raw=True)
+    code, out, _ = box.run("bin", "status", resolver=os.path.join(user, "dd-config"))
+    check(code == 1 and out and "/handoff/" in out["project"]["ignoreMissing"]
+          and any(".gitignore lacks" in q for q in out["problems"]), f"status reports missing ignore lines, got {code} {out}")
+
+
+def bin_sync_warns_tracked_ignored(box):
+    """A tracked path the template lists is a warning; sync still writes the lines and restores the copy."""
+    user = user_bin(box)
+    box.write("repo/.daily-dev/handoff/h.md", "secret", raw=True)
+    box.git("add", "-f", ".daily-dev/handoff/h.md")
+    code, out, _ = box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    check(code == 0 and out and any("git tracks .daily-dev/handoff/h.md" in w for w in out["warnings"])
+          and os.path.isfile(os.path.join(box.repo, ".daily-dev", "bin", "dd-config")) and "/handoff/" in ignore_lines(box),
+          f"sync warns about a tracked personal file and still syncs, got {code} {out}")
+
+
+def bin_sync_ignore_link_refused(box):
+    user = user_bin(box)
+    os.makedirs(os.path.join(box.repo, ".daily-dev"))
+    outside = box.write("elsewhere.txt", "keep\n", raw=True)
+    os.symlink(outside, os.path.join(box.repo, ".daily-dev", ".gitignore"))
+    code, out, _ = box.run("bin", "sync", resolver=os.path.join(user, "dd-config"))
+    check(code == 2 and out and "not a plain file" in out["errors"][0],
+          f"sync does not write through a linked .gitignore, got {code} {out}")
+    with open(outside, encoding="utf-8") as f:
+        check(f.read() == "keep\n", "the file behind the link is unchanged")
 
 
 def retired_schema(d):
@@ -789,7 +869,8 @@ def main():
                git_unavailable, odd_files, set_null, bin_sync_restores, bin_sync_from_project,
                bin_sync_refuses_bad_sums, bin_sync_refuses_tracked, bin_status_differs, bin_usage, bin_outside_repo,
                bin_worktree, bin_symlink_refused, bin_status_missing_project,
-               bin_partial_project, bin_symlinked_source_refused, retired_registry_shipped, retired_warns,
+               bin_partial_project, bin_symlinked_source_refused, bin_sync_writes_ignore, bin_sync_completes_ignore,
+               bin_status_reports_ignore, bin_sync_warns_tracked_ignored, bin_sync_ignore_link_refused, retired_registry_shipped, retired_warns,
                retired_migrate, retired_migrate_no_overwrite, retired_shared_target, retired_relocate):
         case(fn)
     print(f"passed: {PASSED}, failed: {len(FAILURES)}")

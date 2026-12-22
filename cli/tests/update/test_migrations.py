@@ -46,12 +46,13 @@ def test_a_legacy_claude_record_is_nested_and_migrated_to_the_current_version(ho
         11: "run",
         12: "run",
         13: "run",
+        14: "skipped",
     }
     c = load(config(home))
     assert set(c) == {"repoMode", "oracle", "claude"}  # the top-level keys moved, the shared ones stayed
     assert c["oracle"] == {"chromeProfile": "Default"}
     rec = c["claude"]
-    assert rec["ref"] == HEAD and rec["excludeSkills"] == ["dd-help"] and rec["configVersion"] == 13
+    assert rec["ref"] == HEAD and rec["excludeSkills"] == ["dd-help"] and rec["configVersion"] == 14
     assert "lastUpdateHead" not in rec and "installed" not in rec  # the clone lacks HEAD, so nothing to rebuild
     assert rec["secretProtection"] == {"enabled": True, "presets": ["dd-security-baseline"], "managedDeny": []}
     assert rec["taskContinuation"] == {"enabled": True} and rec["pythonShims"] == {"enabled": True}
@@ -120,6 +121,7 @@ def test_an_unanswered_offer_waits_and_the_rest_still_run(home, clone):
         11: "run",
         12: "skipped",
         13: "waiting",
+        14: "skipped",
     }
     assert [q.id for q in out.questions] == [
         "claude.secretProtection",
@@ -183,8 +185,9 @@ def test_a_repository_install_starts_at_the_current_version(home, clone):
     assert out.steps == [
         {"version": 12, "title": "Record the install's ref and what it installed", "status": "skipped"},
         {"version": 13, "title": "Offer pythonShims", "status": "waiting"},
+        {"version": 14, "title": "Keep .daily-dev/ out of git with its own .gitignore", "status": "skipped"},
     ]
-    assert load(record)["claude"]["configVersion"] == 13
+    assert load(record)["claude"]["configVersion"] == 14
 
 
 # Codex
@@ -207,9 +210,12 @@ def test_codex_migrations_from_zero(home, clone):
         7: "run",
         8: "skipped",
         9: "run",
+        10: "skipped",
     }
     rec = load(config(home))["codex"]
-    assert rec["excludeSkills"] == ["dd-help"] and rec["configVersion"] == 9 and rec["pythonShims"] == {"enabled": True}
+    assert (
+        rec["excludeSkills"] == ["dd-help"] and rec["configVersion"] == 10 and rec["pythonShims"] == {"enabled": True}
+    )
     assert rec["secretProtection"] == {"enabled": True} and rec["taskContinuation"] == {"enabled": False}
     # The plan tool is Version 4's; the backfill claims it and the feature the user already had at that value.
     assert rec["settingsAdded"] == ["features.default_mode_request_user_input", "tools.update_plan.enabled"]

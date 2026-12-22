@@ -19,7 +19,6 @@ from daily_dev.core.resolver import ResolverError
 from daily_dev.core.result import Exit, Refused, Report, run
 from daily_dev.ops import (
     clone,
-    gitignore,
     hooks,
     missing,
     oracle,
@@ -205,8 +204,6 @@ def install_report(opts: Options, home: Path) -> Report:
         # From the commit the installs are at, never a clone checkout that moved past them.
         tree = source_tree.extract(repo, planned.built, home) if planned.built != "HEAD" else None
         self_install.plan(ws, repo, config, ref=planned.built, source=tree)
-    if any(not ctx.repository for ctx in contexts):
-        gitignore.user_scope(ws)
     oracle.plan(ws, config, answers)
     ws.apply()
     for ctx in contexts:

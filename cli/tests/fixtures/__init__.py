@@ -60,7 +60,7 @@ def install_user_resolver(home: Path) -> Path:
     """The user copy of the resolver in ``~/.daily-dev/bin``, from the real ``config/``."""
     folder = home / ".daily-dev" / "bin"
     folder.mkdir(parents=True, exist_ok=True)
-    for name in ("dd-config", "config.schema.json", "SHA256SUMS"):
+    for name in ("dd-config", "config.schema.json", "daily-dev.gitignore", "SHA256SUMS"):
         shutil.copy2(CONFIG / name, folder / name)
     return folder / "dd-config"
 

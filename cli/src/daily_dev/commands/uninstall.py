@@ -391,7 +391,7 @@ def _notes(chosen: InstallTarget, servers: list[str], claimed: bool, *, claim_ru
     if claim_run:
         return shared
     notes = []
-    kept = [".daily-dev entries in the gitignore files, since project .daily-dev folders may still exist"]
+    kept = ["each repository's .daily-dev/.gitignore, since project .daily-dev folders may still exist"]
     if chosen.root is not None:
         kept.append(f"{chosen.root}/.daily-dev, which holds your plans and notes")
         kept.append("the lines for personal files in the exclude file")
@@ -480,6 +480,12 @@ def uninstall_report(opts: Options, home: Path) -> Report:
             [f"{label(t) if was_claim[key(t)] else t.label}: {n}" for n in found_notes]
             if len(chosen) > 1
             else found_notes
+        )
+    old = gitignore.global_lines(home)
+    if old and found:
+        notes.append(
+            f"{gitignore.global_file(home)} still ignores .daily-dev/, a line an older setup added; daily-dev doctor "
+            "offers to remove it, and uninstall leaves it alone."
         )
     if not found:
         notes.insert(0, "No Daily-Dev install is recorded.")

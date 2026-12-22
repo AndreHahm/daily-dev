@@ -12,6 +12,7 @@ from daily_dev.update.migrations.base import (
     Migration,
     Step,
     backfill,
+    folder_ignore,
     has_old_excluded,
     offer,
     record_ref,
@@ -83,4 +84,5 @@ MIGRATIONS: tuple[Migration, ...] = (
         _enabled("pythonShims"),
         scopes=frozenset({Scope.user, Scope.repository}),
     ),
+    folder_ignore(10),
 )

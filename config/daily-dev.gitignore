@@ -1,0 +1,18 @@
+# What stays out of git in .daily-dev/: the resolver copy, personal files, and temporary folders.
+# Everything else here, such as plans and specs, is meant to be shared. Daily-Dev adds a missing
+# line from this list and never removes one, so lines you add stay.
+/bin/
+/config.local.json
+/handoff/
+/retro-ledger.jsonl
+/pr/
+/commit/
+/rounds/
+/watch-pr/
+/screenshots/
+/oracle/
+/optimize/
+/prototype-server/
+/prototype-overlay/
+/codex/
+/claude/

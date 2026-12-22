@@ -114,7 +114,6 @@ def test_a_ref_the_clone_lacks_puts_back_nothing_and_other_fixes_still_run(here,
     save(here / ".daily-dev/config.json", rec)
     shutil.rmtree(here / ".claude/skills/dd-help")
     shutil.rmtree(here / ".agents/skills/dd-help")
-    (here / ".config/git/ignore").write_text("", encoding="utf-8")
     _, out = doctor()
     [behind] = [f for f in out["findings"] if f["id"] == "update.behind" and f["install"].startswith("Claude")]
     assert behind["fix"] == "update" and "puts back nothing" in behind["message"]
@@ -122,8 +121,7 @@ def test_a_ref_the_clone_lacks_puts_back_nothing_and_other_fixes_still_run(here,
     [pointer] = [f for f in fixed["findings"] if f["id"] == "update.behind" and f["install"].startswith("Claude")]
     assert pointer["fix"] == "update" and "daily-dev update" in pointer["message"], "repair names update itself"
     assert not (here / ".claude/skills/dd-help").exists(), "nothing of that install is put back"
-    assert (here / ".agents/skills/dd-help/SKILL.md").is_file()
-    assert ".daily-dev/" in (here / ".config/git/ignore").read_text(encoding="utf-8")
+    assert (here / ".agents/skills/dd-help/SKILL.md").is_file(), "the other install's skill is put back"
 
 
 def test_an_ahead_install_gets_the_files_of_a_feature_it_accepted(here, clone, install, update, push, doctor, repair):  # noqa: F811

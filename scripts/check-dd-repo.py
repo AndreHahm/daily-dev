@@ -504,11 +504,11 @@ def check_resolver_files():
         m = re.fullmatch(r"([0-9a-f]{64}) [ *](\S+)", line.strip())
         if m:
             sums[m.group(2)] = m.group(1)
-    for name in ("dd-config", "config.schema.json"):
+    for name in ("dd-config", "config.schema.json", "daily-dev.gitignore"):
         with open(os.path.join(ROOT, "config", name), "rb") as f:
             digest = hashlib.sha256(f.read()).hexdigest()
         if sums.get(name) != digest:
-            problem(f"config/SHA256SUMS: {name} does not match; run (cd config && sha256sum dd-config config.schema.json > SHA256SUMS)")
+            problem(f"config/SHA256SUMS: {name} does not match; run (cd config && sha256sum dd-config config.schema.json daily-dev.gitignore > SHA256SUMS)")
     out = subprocess.run([sys.executable, os.path.join(ROOT, "config", "dd-config"), "example"],
                          capture_output=True, text=True, cwd=ROOT)
     example = os.path.join(".daily-dev", "config.example.json")

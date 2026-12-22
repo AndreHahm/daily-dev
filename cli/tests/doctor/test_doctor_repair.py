@@ -37,7 +37,9 @@ def assert_repaired(doctor, repair, fid):
 
 def test_doctor_writes_nothing(here, doctor):
     shutil.rmtree(here / ".claude" / "skills" / "dd-help")
-    (here / ".config" / "git" / "ignore").write_text("", encoding="utf-8")
+    ignore = here / ".config" / "git" / "ignore"
+    ignore.parent.mkdir(parents=True, exist_ok=True)
+    ignore.write_text(".daily-dev/\n", encoding="utf-8")
     before = sorted((str(p), p.stat().st_mtime_ns) for p in here.rglob("*") if p.is_file())
     doctor()
     after = sorted((str(p), p.stat().st_mtime_ns) for p in here.rglob("*") if p.is_file())
@@ -127,10 +129,27 @@ def test_a_missing_managed_rule_is_put_back(here, doctor, repair):
     assert rule in load(claude_settings(here))["permissions"]["deny"]
 
 
-def test_the_global_gitignore_entry_is_put_back(here, doctor, repair):
+def test_an_old_global_gitignore_entry_is_removed_only_with_consent(here, doctor, repair):
     ignore = here / ".config" / "git" / "ignore"
-    ignore.write_text("", encoding="utf-8")
-    assert_repaired(doctor, repair, "gitignore.global")
+    ignore.parent.mkdir(parents=True, exist_ok=True)
+    ignore.write_text("*.log\n.daily-dev/\n*.swp\n", encoding="utf-8")
+    code, out = doctor()
+    assert code == 1
+    [found] = [f for f in out["findings"] if f["id"] == "gitignore.global"]
+    assert found["fix"] == "consent"
+    repair()
+    assert ignore.read_text(encoding="utf-8") == "*.log\n.daily-dev/\n*.swp\n", "repair asks before it removes"
+    _, out = repair(answers={found["question"]: "fix"})
+    assert "gitignore.global" not in ids(out), out
+    assert ignore.read_text(encoding="utf-8") == "*.log\n*.swp\n", "only the .daily-dev/ line goes"
+    code, out = doctor()
+    assert "gitignore.global" not in ids(out)
+
+
+def test_no_global_gitignore_is_no_finding(here, doctor):
+    _, out = doctor()
+    assert "gitignore.global" not in ids(out)
+    assert not (here / ".config" / "git" / "ignore").exists(), "doctor never creates the global gitignore"
 
 
 def test_a_changed_user_copy_of_the_resolver_is_restored(here, doctor, repair):
@@ -304,6 +323,57 @@ def test_the_project_copy_and_the_exclude_lines_are_put_back(repository, doctor,
     assert (repository / ".daily-dev" / "bin" / "dd-config").is_file()
 
 
+def test_a_missing_line_in_the_folder_gitignore_is_added_back(repository, doctor, repair):
+    path = repository / ".daily-dev" / ".gitignore"
+    path.write_text("# ours\n/bin/\n/plans-draft/\n", encoding="utf-8")
+    code, out = doctor()
+    assert code == 1
+    [found] = [f for f in out["findings"] if f["id"] == "gitignore.daily-dev"]
+    assert found["fix"] == "auto" and "/handoff/" in found["message"]
+    code, out = repair()
+    assert code == 0, out
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines[:3] == ["# ours", "/bin/", "/plans-draft/"], "the lines already there stay"
+    assert lines.count("/bin/") == 1 and "/handoff/" in lines
+    assert git(repository, "check-ignore", "-v", ".daily-dev/handoff/x").startswith(".daily-dev/.gitignore:")
+    _, out = doctor()
+    assert "gitignore.daily-dev" not in ids(out)
+
+
+@pytest.mark.parametrize("where", ["root", "exclude"])
+def test_an_old_folder_line_in_the_repository_is_removed_only_with_consent(repository, doctor, repair, where):
+    path = repository / ".gitignore" if where == "root" else repository / ".git" / "info" / "exclude"
+    before = path.read_text(encoding="utf-8") if path.exists() else ""
+    path.write_text(before + "build/\n/.daily-dev/\n", encoding="utf-8")
+    plan = repository / ".daily-dev" / "plans" / "p.md"
+    plan.parent.mkdir(parents=True, exist_ok=True)
+    plan.write_text("plan\n", encoding="utf-8")
+    assert git(repository, "check-ignore", "-v", ".daily-dev/plans/p.md").endswith(
+        "/.daily-dev/\t.daily-dev/plans/p.md"
+    )
+    code, out = doctor()
+    assert code == 1
+    [found] = [f for f in out["findings"] if f["id"] == "gitignore.repository"]
+    assert found["fix"] == "consent" and str(path) in found["message"]
+    repair()
+    assert "/.daily-dev/" in path.read_text(encoding="utf-8").splitlines(), "repair asks before it removes"
+    _, out = repair(answers={found["question"]: "fix"})
+    assert "gitignore.repository" not in ids(out), out
+    assert path.read_text(encoding="utf-8") == before + "build/\n", "only the .daily-dev line goes"
+    assert ".daily-dev/plans/p.md" in git(repository, "status", "--porcelain", "--untracked-files=all")
+    assert git(repository, "check-ignore", "-v", ".daily-dev/handoff/x").startswith(".daily-dev/.gitignore:")
+
+
+def test_a_missing_folder_gitignore_is_written(repository, doctor, repair):
+    (repository / ".daily-dev" / ".gitignore").unlink()
+    _, out = doctor()
+    assert "gitignore.daily-dev" in ids(out) or "gitignore.missing" in ids(out)
+    repair()
+    assert "/handoff/" in (repository / ".daily-dev" / ".gitignore").read_text(encoding="utf-8").splitlines()
+    _, out = doctor()
+    assert not {"gitignore.daily-dev", "gitignore.missing"} & set(ids(out)), out["findings"]
+
+
 def test_an_untrusted_codex_project_needs_the_user(repository, home, doctor, repair):
     toml = home / ".codex" / "config.toml"
     toml.write_text("", encoding="utf-8")
@@ -328,6 +398,9 @@ def test_a_tracked_handoff_is_untracked_with_consent(repository, doctor, repair)
     assert "tracked.personal" not in ids(out)
     assert git(repository, "ls-files", ".daily-dev/handoff") == ""
     assert handoff.is_file()
+    assert "/handoff/" in (repository / ".daily-dev" / ".gitignore").read_text(encoding="utf-8").splitlines()
+    root_ignore = repository / ".gitignore"
+    assert not root_ignore.exists() or ".daily-dev" not in root_ignore.read_text(encoding="utf-8")
 
 
 def test_a_tracked_resolver_is_reported_and_untracked_with_consent(repository, doctor, repair):
