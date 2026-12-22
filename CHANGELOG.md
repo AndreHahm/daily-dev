@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.26](https://github.com/AndreHahm/daily-dev/compare/v0.2.25...v0.2.26) (2026-12-22)
+
+
+### Features
+
+* **dd-dev-standards:** adopt the triaged standards gaps ([#164](https://github.com/AndreHahm/daily-dev/issues/164)) ([5795af4](https://github.com/AndreHahm/daily-dev/commit/5795af4f689c0a458b598eebaa97ee7d18b3b695))
+
 ## [0.2.25](https://github.com/AndreHahm/daily-dev/compare/v0.2.24...v0.2.25) (2026-12-22)
 
 
