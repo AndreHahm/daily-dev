@@ -19,7 +19,7 @@ Bun installs the dependencies and runs the package scripts, Node.js runs the cod
   exact = true
   ```
 
-  `minimumReleaseAge` is in seconds and is off unless set, so set it in every bun project. A library leaves `exact` out and pins only oxfmt, with `bun add -d -E oxfmt@<version>`.
+  `minimumReleaseAge` is in seconds and is off unless set, so set it in every bun project. A library leaves `exact` out and pins only oxfmt, with `bun add -d -E oxfmt`.
 - Bun runs dependencies' install scripts only for the packages in `trustedDependencies` in `package.json`, plus a built-in list of popular packages. Add a package to `trustedDependencies` only after reviewing its script.
 - Add dependencies with `bun add <package>`, and development tools with `bun add -d <package>`. Install in CI with `bun install --frozen-lockfile`.
 - Keep the lockfile as the text `bun.lock`.

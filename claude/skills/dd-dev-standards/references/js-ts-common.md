@@ -81,7 +81,7 @@ In a repository whose only language is JavaScript or TypeScript, these scripts a
 
 ## Dependencies
 
-- Pin an application's dependencies and development tools exactly with the manager's `-E` flag. Give a library's dependencies and development tools ranges, apart from oxfmt, which is exact everywhere.
+- Pin an application's dependencies and development tools exactly. With a profile, set its save-exact option (`saveExact` for pnpm, `exact` in `bunfig.toml` for Bun) and add packages as the profile says; with npm or Yarn, pass `-E` on each add. Give a library's dependencies and development tools ranges, apart from oxfmt, which is exact everywhere.
 - Set the manager's version in the `packageManager` field of `package.json`, so contributors and CI use the same one.
 - Commit the lockfile, and install it unchanged in CI with the manager's frozen-lockfile install.
 - Audit after each change to the lockfile and before committing it, and in CI, at the `moderate` level. The profile names the command.

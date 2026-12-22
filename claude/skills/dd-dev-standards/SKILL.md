@@ -57,7 +57,7 @@ For a new project, or when the repository does not decide, use `AskUserQuestion`
 ## Versions
 
 - Floors: Python 3.13, Node.js 24, and TypeScript 7. Raise a project below a floor only when the task asks for it. A new Rust project uses the latest stable toolchain, and Go uses the version in `go.mod` (the latest stable Go for a new module).
-- Before writing any runtime version, tool version, hook `rev`, or action SHA, look up the current release in the tool's official source (its registry, releases page, or documentation). Never write one from memory, because a remembered version is usually stale. When the lookup fails, keep the project's existing pin or leave the `<version>` or `<sha>` placeholder in place, and name each unverified value in the final report.
+- Before writing any runtime version, tool version, hook `rev`, or action SHA, look up the current release in the tool's official source (its registry, releases page, or documentation). Never write one from memory, because a remembered version is usually stale. When the lookup fails, keep the project's existing pin or leave the `<version>` or `<sha>` placeholder in place, and name each unverified value in the final report. A JavaScript or TypeScript dependency is the exception: add it through its package manager the way the profile says, by name alone, and let the manager pick the version, so the release delay applies.
 - Keep the versions CI installs in step with the manifests, lockfiles, and toolchain files.
 
 ## Dependencies
