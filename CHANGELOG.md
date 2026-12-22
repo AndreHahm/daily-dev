@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.27](https://github.com/AndreHahm/daily-dev/compare/v0.2.26...v0.2.27) (2026-12-22)
+
+
+### Bug Fixes
+
+* **setup:** keep .daily-dev/ shareable with its own .gitignore ([#166](https://github.com/AndreHahm/daily-dev/issues/166)) ([e23771e](https://github.com/AndreHahm/daily-dev/commit/e23771eb93f11ef20b6d4a8b1cf97d0e0a01eef4))
+
 ## [0.2.26](https://github.com/AndreHahm/daily-dev/compare/v0.2.25...v0.2.26) (2026-12-22)
 
 
