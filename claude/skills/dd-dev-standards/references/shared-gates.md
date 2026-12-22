@@ -99,7 +99,7 @@ A project that already has a `Makefile`, a `justfile`, or package scripts keeps 
 
 ### Targets
 
-Checked with GNU Make 4.3 and just 1.21.0 on 2026-12-22. Every task runner the standard writes uses these target names, so contributors, CI, and the commands recorded for other skills mean the same thing in every project:
+Checked with GNU Make 4.3 and with just 1.21.0 and 1.60.0 on 2026-12-22. Every task runner the standard writes uses these target names, so contributors, CI, and the commands recorded for other skills mean the same thing in every project:
 
 | Target | Runs |
 |---|---|
@@ -114,7 +114,7 @@ Checked with GNU Make 4.3 and just 1.21.0 on 2026-12-22. Every task runner the s
 | `hooks` | `prek run --all-files` |
 | `hooks-install` | `prek install` |
 
-Give the file each of these the project has a step for, filled with each language's commands; its reference says which command fills which target. `check` depends only on the targets the file has. `setup` installs from the lockfile without updating it, as CI does, and never installs the git hook, so CI can run it; `hooks-install` does that. When the repository has several languages, each target runs every language's command, one per line, in the same language order in every target.
+Give the file each of these the project has a step for, filled with each language's commands; its reference says which command fills which target. `check` depends only on the targets the file has. `setup` installs from the lockfile without updating it, as CI does, and never installs the git hook, so CI can run it; `hooks-install` does that. When the repository has several languages, each target runs every language's command, one per line, in the same language order in every target. `lint` is the exception: give each language its own `lint-<language>` target (`lint-python`, `lint-go`, `lint-js`, `lint-rust`, `lint-shell`) with that language's lint commands, and make `lint` depend on them (`lint: lint-python lint-go`), so CI can run one language's lint without the others, as Go's CI does.
 
 ### Makefile
 
