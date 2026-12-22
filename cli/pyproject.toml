@@ -1,6 +1,6 @@
 [project]
 name = "daily-dev"
-version = "0.2.28"
+version = "0.2.29"
 description = "Install, update, configure, check, repair, and uninstall Daily-Dev for Claude Code and Codex."
 readme = "README.md"
 license = "MIT"

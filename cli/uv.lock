@@ -127,7 +127,7 @@ wheels = [
 
 [[package]]
 name = "daily-dev"
-version = "0.2.28"
+version = "0.2.29"
 source = { editable = "." }
 dependencies = [
     { name = "pydantic" },

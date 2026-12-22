@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.29](https://github.com/AndreHahm/daily-dev/compare/v0.2.28...v0.2.29) (2026-12-22)
+
+
+### Features
+
+* **dd-playbook:** load the playbook in the plan, implement, test, review, ship, and knowledge skills ([#170](https://github.com/AndreHahm/daily-dev/issues/170)) ([244efe4](https://github.com/AndreHahm/daily-dev/commit/244efe42fb157aa9d110a9349f6ec4d4c2ff965d))
+
 ## [0.2.28](https://github.com/AndreHahm/daily-dev/compare/v0.2.27...v0.2.28) (2026-12-22)
 
 
