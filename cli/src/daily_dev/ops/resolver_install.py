@@ -9,11 +9,12 @@ from daily_dev.core.resolver import Resolver
 from daily_dev.core.result import Action, Refused
 from daily_dev.ops.base import EXECUTABLE, StepFailed, Workspace
 
-FILES = ("dd-config", "config.schema.json", "SHA256SUMS")
+FILES = ("dd-config", "config.schema.json", "daily-dev.gitignore", "SHA256SUMS")
 # What init checks git ignores: the project copy and the personal layer.
 IGNORED = (
     ".daily-dev/bin/dd-config",
     ".daily-dev/bin/config.schema.json",
+    ".daily-dev/bin/daily-dev.gitignore",
     ".daily-dev/bin/SHA256SUMS",
     ".daily-dev/config.local.json",
 )

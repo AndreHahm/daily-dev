@@ -47,7 +47,7 @@ def test_an_update_brings_every_install_to_the_latest_release(home, upstream, in
     assert not (skills / "dd-config").exists() and not (skills / "dd-consult-oracle").exists()
     c = load(config(home))
     assert c["claude"]["ref"] == head and c["codex"]["ref"] == head
-    assert c["claude"]["configVersion"] == 13 and c["codex"]["configVersion"] == 9
+    assert c["claude"]["configVersion"] == 14 and c["codex"]["configVersion"] == 10
     allow = load(home / SETTINGS)["permissions"]["allow"]
     assert "Skill(dd-new)" in allow and "Skill(dd-settings *)" in allow  # Converge: the new skills' rules
     assert not (home / STATE).exists()
@@ -129,7 +129,7 @@ def test_a_preset_a_migration_recorded_is_installed_by_the_update(home, upstream
     hooks = [h["command"] for group in s["hooks"]["PreToolUse"] for h in group["hooks"]]
     assert any(cmd.endswith("dd-secret-guard.sh") for cmd in hooks)
     assert (home / ".daily-dev/hooks/claude/dd-secret-guard.sh").is_file()
-    assert c["configVersion"] == 13 and c["settingsAdded"] == ["env.CLAUDE_CODE_ENABLE_TODO_TOOLS"]
+    assert c["configVersion"] == 14 and c["settingsAdded"] == ["env.CLAUDE_CODE_ENABLE_TODO_TOOLS"]
 
 
 def test_an_interrupted_apply_resumes_at_the_step_that_failed(home, upstream, install, update, push, monkeypatch):
@@ -576,3 +576,54 @@ def test_user_installs_are_planned_and_applied_before_repository_installs(home, 
     (record,) = (home / ".daily-dev/projects").glob("*.json")
     assert load(config(home))["codex"]["ref"] == load(record)["claude"]["ref"] == head, "one version for every install"
     assert "A new paragraph." in (root / ".claude/skills/dd-help/SKILL.md").read_text(encoding="utf-8")
+
+
+def test_an_update_leaves_an_old_global_line_and_says_doctor_removes_it(home, upstream, install, update, push):
+    c = installed(install, home)
+    c["claude"]["configVersion"], c["codex"]["configVersion"] = 13, 9
+    save(config(home), c)
+    ignore = home / ".config/git/ignore"
+    ignore.parent.mkdir(parents=True, exist_ok=True)
+    ignore.write_text("*.log\n.daily-dev/\n", encoding="utf-8")
+    push(release, "release")
+    code, out = update("--yes")
+    assert code == 0, out
+    assert ignore.read_text(encoding="utf-8") == "*.log\n.daily-dev/\n", "the update never edits the global gitignore"
+    assert any("daily-dev doctor offers to remove it" in w for w in out["warnings"]), out["warnings"]
+    c = load(config(home))
+    assert c["claude"]["configVersion"] == 14 and c["codex"]["configVersion"] == 10
+
+
+def test_an_update_writes_the_folder_gitignore_of_a_repository_install(home, upstream, install, update, push, tmp_path):
+    from tests.fixtures import make_repo
+
+    root = make_repo(tmp_path / "project")
+    code, out = install("--edition", "claude", "--scope", "repository", "--root", str(root), "--yes", answers=FULL)
+    assert code == 0, out
+    path = root / ".daily-dev/.gitignore"
+    path.write_text("/bin/\n/notes/\n", encoding="utf-8")
+    push(release, "release")
+    code, out = update("--yes")
+    assert code == 0, out
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines[:2] == ["/bin/", "/notes/"] and lines.count("/bin/") == 1 and "/handoff/" in lines
+    assert "/.daily-dev/" not in (root / ".git/info/exclude").read_text(encoding="utf-8").splitlines()
+
+
+def test_an_update_tells_about_an_old_folder_line_in_the_repository(home, upstream, install, update, push, tmp_path):
+    from tests.fixtures import make_repo
+
+    root = make_repo(tmp_path / "project")
+    code, out = install("--edition", "claude", "--scope", "repository", "--root", str(root), "--yes", answers=FULL)
+    assert code == 0, out
+    (record,) = (home / ".daily-dev/projects").glob("*.json")
+    rec = load(record)
+    rec["claude"]["configVersion"] = 13
+    save(record, rec)
+    exclude = root / ".git/info/exclude"
+    exclude.write_text(exclude.read_text(encoding="utf-8") + "/.daily-dev/\n", encoding="utf-8")
+    push(release, "release")
+    code, out = update("--yes")
+    assert code == 0, out
+    assert "/.daily-dev/" in exclude.read_text(encoding="utf-8").splitlines(), "the update leaves the line"
+    assert any("daily-dev doctor offers to remove it" in w for w in out["warnings"]), out["warnings"]

@@ -163,17 +163,20 @@ def test_instruction_sections_merge_by_heading(home, clone, install):
     assert instr.read_text(encoding="utf-8") == text
 
 
-def test_core_excludesfile_is_where_the_global_entry_goes(home, clone, install, tmp_path, monkeypatch):
+def test_a_user_install_never_writes_the_global_gitignore(home, clone, install, tmp_path, monkeypatch):
     config = tmp_path / "gitconfig"
     config.write_text(f"[core]\n\texcludesfile = {tmp_path / 'my-ignore'}\n", encoding="utf-8")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
     (tmp_path / "my-ignore").write_text("*.log", encoding="utf-8")
-    install("--edition", "claude", "--scope", "user", "--yes", answers=ANSWERS)
-    assert (tmp_path / "my-ignore").read_text(encoding="utf-8") == "*.log\n.daily-dev/\n"
+    code, out = install("--edition", "claude", "--scope", "user", "--yes", answers=ANSWERS)
+    assert code == 0, out["problems"]
+    assert (tmp_path / "my-ignore").read_text(encoding="utf-8") == "*.log"
+    assert not (tmp_path / "xdg/git/ignore").exists()
     assert not (home / ".config/git/ignore").exists()
 
 
-def test_the_global_entry_is_added_once(home, clone, install):
+def test_an_old_global_entry_stays_as_it_is(home, clone, install):
     ignore = home / ".config/git/ignore"
     ignore.parent.mkdir(parents=True)
     ignore.write_text("*.log\n.daily-dev/\n", encoding="utf-8")
@@ -181,14 +184,6 @@ def test_the_global_entry_is_added_once(home, clone, install):
     assert code == 0, out["problems"]
     assert ignore.read_text(encoding="utf-8") == "*.log\n.daily-dev/\n"
     assert str(ignore) not in {c["file"] for c in out["changes"]}
-
-
-def test_the_global_entry_follows_xdg_config_home(home, clone, install, tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
-    code, out = install("--edition", "claude", "--scope", "user", "--yes", answers=ANSWERS)
-    assert code == 0, out["problems"]
-    assert (tmp_path / "xdg/git/ignore").read_text(encoding="utf-8") == ".daily-dev/\n"
-    assert not (home / ".config/git/ignore").exists()
 
 
 def test_repository_scope_leaves_the_global_entry_and_writes_the_shared_mode(home, clone, install):

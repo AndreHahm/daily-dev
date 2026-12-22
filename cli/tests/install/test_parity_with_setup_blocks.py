@@ -119,7 +119,7 @@ def test_resolver_user_copy_matches_the_block(blocks, home, clone, install, tmp_
         "--yes",
         answers={"repoMode": "clone", "claude.excludeSkills": [], "claude.agentBrowser": "skip"},
     )
-    for name in ("dd-config", "config.schema.json", "SHA256SUMS"):
+    for name in ("dd-config", "config.schema.json", "daily-dev.gitignore", "SHA256SUMS"):
         a, b = home / ".daily-dev/bin" / name, shell / ".daily-dev/bin" / name
         assert a.read_bytes() == b.read_bytes() and os.access(a, os.X_OK) == os.access(b, os.X_OK)
 

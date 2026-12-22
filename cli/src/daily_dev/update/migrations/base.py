@@ -18,7 +18,7 @@ from daily_dev.core.answers import Question
 from daily_dev.core.editions import Scope
 from daily_dev.core.records import COMMIT, REMOVE
 from daily_dev.core.result import Refused
-from daily_dev.ops import record
+from daily_dev.ops import gitignore, record
 from daily_dev.ops.base import Context
 
 
@@ -76,6 +76,27 @@ class Migration:
 def transition(version: int) -> Migration:
     """The move to the CLI: the manual update offers the bootstrap; running here, the CLI already exists."""
     return Migration(version, "Move to the daily-dev CLI", lambda _: True)
+
+
+def folder_ignore(version: int) -> Migration:
+    """``.daily-dev/`` gets its own ``.gitignore``; an old global ``.daily-dev/`` line stays until doctor removes it.
+
+    The update's refresh writes a Repository install's ``.daily-dev/.gitignore``, and each skill's ``bin sync`` writes
+    it in every other repository, so this migration changes nothing itself: it only tells about the old line.
+    """
+    return Migration(
+        version,
+        "Keep .daily-dev/ out of git with its own .gitignore",
+        lambda s: (
+            bool(gitignore.global_lines(s.ctx.ws.home))
+            or (s.ctx.target.root is not None and bool(gitignore.repository_lines(s.ctx.target.root)))
+        ),
+        scopes=frozenset({Scope.user, Scope.repository}),
+        note=(
+            "a .daily-dev/ line an older setup added to the global gitignore, or to the repository's .gitignore or "
+            "exclude file, still hides durable files such as plans from git; daily-dev doctor offers to remove it"
+        ),
+    )
 
 
 def backfill(version: int, matching: Callable[[Context], list[str]]) -> Migration:

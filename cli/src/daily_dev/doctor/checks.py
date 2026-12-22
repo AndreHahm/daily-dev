@@ -49,24 +49,6 @@ from daily_dev.update import apply, merge, plan, recorded, state
 
 PROBLEM, NOTE = "problem", "note"
 SAFE = (Option("skip", "Leave it"), Option("fix", "Fix it"))
-# The paths a repository that tracks .daily-dev/ must still ignore; handoffs and the ledger can hold secrets.
-MUST_IGNORE = (
-    "bin/",
-    "config.local.json",
-    "handoff/",
-    "retro-ledger.jsonl",
-    "pr/",
-    "commit/",
-    "rounds/",
-    "watch-pr/",
-    "screenshots/",
-    "oracle/",
-    "optimize/",
-    "prototype-server/",
-    "prototype-overlay/",
-    "codex/",
-    "claude/",
-)
 # Tracked, these are a problem: handoffs and the ledger can hold secrets, and the local layer is personal.
 PERSONAL = (".daily-dev/handoff", ".daily-dev/retro-ledger.jsonl", ".daily-dev/config.local.json")
 VALIDATE_LINE = re.compile(r"^(?P<path>.+?): (?P<key>\S+) (?P<problem>.+)$")
@@ -224,13 +206,7 @@ class Doctor:
                     None,
                     lambda ws: resolver_install.user_copy(ws, source),
                 )
-            if any(t.scope is Scope.user for t in installs):
-                self._drift(
-                    "gitignore.global",
-                    "the global gitignore does not ignore .daily-dev/",
-                    None,
-                    gitignore.user_scope,
-                )
+        self._guarded("global gitignore", self._global_ignore)
         if not installs:
             self.problem("install.none", "Daily-Dev is not installed here; run daily-dev install", Fix.user)
         for t in installs:
@@ -860,46 +836,95 @@ class Doctor:
 
     # One repository
 
-    def _daily_dev_folder(self, root: Path) -> None:
-        """A repository that tracks .daily-dev/ must still ignore the paths that stay personal."""
-        tracked = gitops.ls_files(root, ".daily-dev")
-        if not tracked:
+    def _global_ignore(self) -> None:
+        """A global ``.daily-dev/`` line, which setup added before, hides the durable files every repository shares."""
+        lines = gitignore.global_lines(self.home)
+        if not lines:
             return
+        path = gitignore.global_file(self.home)
+
+        def remove(ws: Workspace) -> None:
+            gitignore.remove_lines(ws, path, lines, root=None)
+
+        self.problem(
+            "gitignore.global",
+            f"{path} ignores .daily-dev/ in every repository, so plans, specs, and other durable files there never "
+            "show up in git; each repository's .daily-dev/.gitignore now keeps the personal paths out instead",
+            Fix.consent,
+            repair=remove,
+            question=_question(
+                "repair.globalIgnore",
+                f"Remove {', '.join(sorted(set(lines)))} from {path}? Durable files in .daily-dev/ of your "
+                "repositories, such as plans and specs, then show up in git as untracked files.",
+            ),
+        )
+
+    def _template(self) -> str | None:
+        """The must-ignore lines as the resolver's user copy writes them, else as the clone has them."""
+        for path in (self.home / ".daily-dev" / "bin", self.repo / "config"):
+            try:
+                return (path / gitignore.TEMPLATE[1]).read_text(encoding="utf-8")
+            except OSError:
+                continue
+        return None
+
+    def _daily_dev_folder(self, root: Path) -> None:
+        """``.daily-dev/.gitignore`` keeps the personal and temporary paths out of git, and git tracks none of them."""
         personal = gitops.ls_files(root, *PERSONAL)
         if personal:
             self._untrack(
                 root,
                 personal,
-                ["/.daily-dev/handoff/", "/.daily-dev/retro-ledger.jsonl", "/.daily-dev/config.local.json"],
+                ["/handoff/", "/retro-ledger.jsonl", "/config.local.json"],
                 "personal",
                 f"git tracks {', '.join(personal[:3])} in {root}; handoffs, the retro ledger, and the local settings "
                 "layer can hold personal data or secrets",
             )
-        # A folder is probed through a file inside it; the personal paths the untrack fix ignores are left out.
-        # The rules alone decide (--no-index): git never reports a tracked file as ignored.
-        handled = {"handoff/", "retro-ledger.jsonl", "config.local.json"} if personal else set()
-        unignored = [
-            p
-            for p in MUST_IGNORE
-            if p not in handled
-            and not gitops.is_ignored(root, f".daily-dev/{p}{'x' if p.endswith('/') else ''}", no_index=True)
+        self._hidden_folder(root)
+        template = self._template()
+        if template is None or not (root / ".daily-dev").is_dir():
+            return  # a repository without .daily-dev/ has nothing to keep out yet; the first bin sync writes it
+        # The lines the untrack fix adds are left out, so the two repairs never add one twice.
+        handled = {"handoff", "retro-ledger.jsonl", "config.local.json"} if personal else set()
+        missing = [
+            line for line in gitignore.folder_missing(root, template) if gitignore.ignore_key(line) not in handled
         ]
-        if unignored:
-            lines = [f"/.daily-dev/{p}" for p in unignored]
+        if missing:
 
             def ignore(ws: Workspace) -> None:
-                gitignore.append_lines(ws, root / ".gitignore", lines, root=root)
+                gitignore.write_folder(ws, root, template)
 
             self.problem(
                 "gitignore.daily-dev",
-                f"{root} tracks .daily-dev/ but does not ignore {', '.join(unignored)}",
-                Fix.consent,
+                f"{gitignore.folder_file(root)} lacks {', '.join(missing)}, so git could pick up personal or "
+                "temporary files",
+                Fix.auto,
                 repair=ignore,
-                question=_question(
-                    f"repair.ignore.{_slug(str(root))}",
-                    f"Add {', '.join(lines)} to {root}/.gitignore, a tracked file you then commit?",
-                ),
             )
+
+    def _hidden_folder(self, root: Path) -> None:
+        """A ``/.daily-dev/`` line an earlier Repository install added hides the folder, its ``.gitignore`` too."""
+        found = gitignore.repository_lines(root)
+        if not found:
+            return
+
+        def remove(ws: Workspace) -> None:
+            for path, lines in found:
+                gitignore.remove_lines(ws, path, lines, root=root if path == root / ".gitignore" else None)
+
+        where = " and ".join(f"{', '.join(sorted(set(lines)))} in {path}" for path, lines in found)
+        self.problem(
+            "gitignore.repository",
+            f"{where} ignores all of {root}/.daily-dev, so git never reads .daily-dev/.gitignore and plans, specs, "
+            "and other durable files there never show up in git",
+            Fix.consent,
+            repair=remove,
+            question=_question(
+                f"repair.folderIgnore.{_slug(str(root))}",
+                f"Remove {where}? The durable files in {root}/.daily-dev, such as plans and specs, then show up in "
+                "git as untracked files, and .daily-dev/.gitignore keeps the personal ones out.",
+            ),
+        )
 
     def _tracked_resolver(self, root: Path, label: str | None) -> None:
         paths = gitops.tracked_resolver(root)
@@ -926,12 +951,12 @@ class Doctor:
 
             ws.act(run)
             if lines:
-                gitignore.append_lines(ws, root / ".gitignore", lines, root=root)
+                gitignore.append_lines(ws, gitignore.folder_file(root), lines, root=root)
 
         qid = f"repair.untrack.{kind}.{_slug(str(root))}"
         if any(f.question is not None and f.question.id == qid for f in self.findings):
             return
-        extra = f" and add {', '.join(lines)} to .gitignore" if lines else ""
+        extra = f" and add {', '.join(lines)} to .daily-dev/.gitignore" if lines else ""
         self.problem(
             f"tracked.{kind}",
             message,

@@ -37,14 +37,14 @@ When the user chose **Automated**, run these commands and stop following the man
 
 ### Manual
 
-Follow Task Tracking and the steps below, and run each block as written. [`cli/src/daily_dev/commands/install.py`](../cli/src/daily_dev/commands/install.py) runs the same steps, in a different order (the oracle and the global gitignore come first), and [`cli/src/daily_dev/ops/questions.py`](../cli/src/daily_dev/ops/questions.py) holds each question with its options and recommended answer. Each step links the module that implements it, as the reference for what the step's prose describes without a block. When a block and its module differ, run the block and report the difference instead of improvising.
+Follow Task Tracking and the steps below, and run each block as written. [`cli/src/daily_dev/commands/install.py`](../cli/src/daily_dev/commands/install.py) runs the same steps, in a different order (the oracle comes first), and [`cli/src/daily_dev/ops/questions.py`](../cli/src/daily_dev/ops/questions.py) holds each question with its options and recommended answer. Each step links the module that implements it, as the reference for what the step's prose describes without a block. When a block and its module differ, run the block and report the difference instead of improvising.
 
 ## Task Tracking
 
 Track these setup phases with `update_plan`:
 
 1. Install Daily-Dev Codex skills
-2. Add `.daily-dev` to global gitignore
+2. Ignore what must stay out of git
 3. Install prerequisites
 4. Enable structured user input in Default mode
 5. Raise concurrent subagent limit
@@ -281,41 +281,48 @@ A Repository install record, `~/.daily-dev/projects/<id>.json`, holds only the `
 
 ### Install the Settings Resolver
 
-Skills read their settings through the resolver `dd-config`, which both editions share. It has two copies. Skills run the project copy in a repository's `.daily-dev/bin/`, so that they keep working in a sandbox that reaches only the repository; each worktree gets its own. Skills never run a project copy that git tracks. The user copy in `~/.daily-dev/bin/` only restores the project copy: a skill that finds no project copy runs `~/.daily-dev/bin/dd-config bin sync`, which checks the user copy against its `SHA256SUMS` and copies it into the repository. This step creates the user copy in `~/.daily-dev/bin/` from the clone's `~/.daily-dev/repo/config/`, which holds `dd-config`, its schema `config.schema.json`, and `SHA256SUMS`. Both scopes use the same user copy. The copy is safe to repeat:
+Skills read their settings through the resolver `dd-config`, which both editions share. It has two copies. Skills run the project copy in a repository's `.daily-dev/bin/`, so that they keep working in a sandbox that reaches only the repository; each worktree gets its own. Skills never run a project copy that git tracks. The user copy in `~/.daily-dev/bin/` only restores the project copy: a skill that finds no project copy runs `~/.daily-dev/bin/dd-config bin sync`, which checks the user copy against its `SHA256SUMS` and copies it into the repository. This step creates the user copy in `~/.daily-dev/bin/` from the clone's `~/.daily-dev/repo/config/`, which holds `dd-config`, its schema `config.schema.json`, the list of paths that stay out of git `daily-dev.gitignore`, and `SHA256SUMS`. Both scopes use the same user copy. The copy is safe to repeat:
 
 ```bash
 mkdir -p ~/.daily-dev/bin
-cp ~/.daily-dev/repo/config/dd-config ~/.daily-dev/repo/config/config.schema.json ~/.daily-dev/repo/config/SHA256SUMS ~/.daily-dev/bin/
+cp ~/.daily-dev/repo/config/dd-config ~/.daily-dev/repo/config/config.schema.json \
+  ~/.daily-dev/repo/config/daily-dev.gitignore ~/.daily-dev/repo/config/SHA256SUMS ~/.daily-dev/bin/
 chmod +x ~/.daily-dev/bin/dd-config
 ```
 
-The project copy must stay out of git, since anyone who can push could change a tracked one. The global gitignore entry in Step 2 covers it; a repository that tracks `.daily-dev/` ignores `.daily-dev/bin/` itself. `~/.daily-dev/bin/dd-config bin status`, run in a repository, checks both copies. CLI: [`cli/src/daily_dev/ops/resolver_install.py`](../cli/src/daily_dev/ops/resolver_install.py) (`user_copy`).
+The project copy must stay out of git, since anyone who can push could change a tracked one. `bin sync` writes `/bin/` and the other lines of `daily-dev.gitignore` into the repository's `.daily-dev/.gitignore` before it copies the files (Step 2). `~/.daily-dev/bin/dd-config bin status`, run in a repository, checks both copies. CLI: [`cli/src/daily_dev/ops/resolver_install.py`](../cli/src/daily_dev/ops/resolver_install.py) (`user_copy`).
 
 Settings are optional, and with none every skill keeps its built-in behavior. Personal defaults go in the `settings` object of `~/.daily-dev/config.json`, a team's in `.daily-dev.json` at a repository's root, and personal overrides for one repository in `.daily-dev/config.local.json`. The `$dd-config` skill shows, explains, and changes them.
 
-## Step 2: Add `.daily-dev` to Global Gitignore
+## Step 2: Ignore What Must Stay Out of Git
 
-Some skills store project-level files in a `.daily-dev/` directory (specs, plans, improvements). Add it to the user's global gitignore to keep project repos clean:
+Skills keep durable files in a repository's `.daily-dev/` folder, such as plans, specs, and improvements, and those are meant to be shared like any other project file. Other paths there must stay out of git: the resolver's project copy, personal files such as handoffs, the retro ledger, and the local settings layer, and temporary folders. `~/.daily-dev/repo/config/daily-dev.gitignore` lists them, one line each, and each repository's `.daily-dev/.gitignore` holds those lines. Never add `.daily-dev/` to the global gitignore, or to a repository's `.gitignore` or exclude file: that would hide the files meant to be shared.
 
-First, check if the user has `core.excludesfile` configured:
+The resolver's `bin sync` writes or completes `.daily-dev/.gitignore` each time it restores the project copy, and skills run it before they read a setting, so a User install needs nothing here: the first skill run in a repository writes the file. In Repository scope, write it now. The block adds each line the file lacks, counts `/bin`, `/bin/`, and `bin` as one line, keeps every line already there, and writes nothing in User scope:
 
 ```bash
-git config --global core.excludesfile
+. ~/.daily-dev/target-codex.sh || exit 1; [ -n "$root" ] || exit 0
+d="$root/.daily-dev" t=~/.daily-dev/repo/config/daily-dev.gitignore
+if [ -L "$d" ] || [ -L "$d/.gitignore" ]; then
+  echo "$d or its .gitignore is a symbolic link; leave it and tell the user"
+elif [ ! -e "$d/.gitignore" ]; then
+  mkdir -p "$d" && cp "$t" "$d/.gitignore.dd-tmp" && mv "$d/.gitignore.dd-tmp" "$d/.gitignore"
+else
+  missing=$(awk 'function key(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); gsub(/^\/+|\/+$/, "", s); return s }
+    FNR == NR { if ($0 !~ /^[ \t]*(#|$)/) have[key($0)] = 1; next }
+    $0 !~ /^[ \t]*(#|$)/ && !(key($0) in have) { print }' "$d/.gitignore" "$t")
+  if [ -n "$missing" ]; then
+    { cat "$d/.gitignore"; [ -z "$(tail -c 1 "$d/.gitignore")" ] || echo; printf '%s\n' "$missing"; } > "$d/.gitignore.dd-tmp" &&
+      mv "$d/.gitignore.dd-tmp" "$d/.gitignore"
+  fi
+fi
 ```
 
-- If set, append `.daily-dev/` to that file if it is not already present.
-- If not set, use Git's standard XDG path, `$XDG_CONFIG_HOME/git/ignore`, or `~/.config/git/ignore` when `XDG_CONFIG_HOME` is unset: create the folder and the file when they are missing, then add the line `.daily-dev/` at the end of the file, unless a line that is exactly `.daily-dev/` is already there. Add it once: a repeated setup finds the line and leaves the file as it is. For example, a file that held only `*.swp` ends up as:
+The file is the same for a committed and an uncommitted install, so teammates who get it ignore their own personal files too. It is a tracked file once the user commits it: tell the user to commit it with the install. When git already tracks a path the file lists (`git -C "$root" ls-files .daily-dev/handoff .daily-dev/retro-ledger.jsonl .daily-dev/config.local.json` prints one), say so: `daily-dev doctor` and `$dd-check-daily-dev` offers to stop tracking it.
 
-```text
-*.swp
-.daily-dev/
-```
+**From an older setup:** a `.daily-dev/` line that an earlier setup added to the global gitignore (`core.excludesfile`, or `$XDG_CONFIG_HOME/git/ignore`, by default `~/.config/git/ignore`), or `/.daily-dev/` in a repository's `.gitignore` or exclude file, still hides the whole folder, `.daily-dev/.gitignore` included, because git never looks inside a folder that a higher-level file ignores. Leave such a line in place here; `daily-dev doctor` reports each one and removes exactly that line only after the user agrees.
 
-Do not set `core.excludesfile` — the XDG path works automatically without it.
-
-CLI: [`cli/src/daily_dev/ops/gitignore.py`](../cli/src/daily_dev/ops/gitignore.py) (`user_scope` here, `daily_dev_folder` for Repository scope below).
-
-**Repository scope:** leave the global gitignore alone. If git already tracks files under `<root>/.daily-dev/` (`git -C "$root" ls-files .daily-dev` prints a path), the team's `.gitignore` decides what stays out, and `$dd-check-daily-dev` checks that it ignores what must: say so and leave it. Otherwise, when `codex.skillsTracked` is `true`, append `/.daily-dev/` to `<root>/.gitignore`, so that teammates who get the committed install ignore it too (their handoffs and retro ledger can hold personal data); when it is `false`, append it to `$ex`.
+CLI: [`cli/src/daily_dev/ops/gitignore.py`](../cli/src/daily_dev/ops/gitignore.py) (`daily_dev_folder`).
 
 ### Initialize the Repository's Settings
 
@@ -657,7 +664,7 @@ Uninstall removes one install at a time. The User install is recorded in `~/.dai
 3. **Instructions:** remove the sections that `codex.installed.sections` of the record names (each `file` must be `$instr` or one of `codex.instructionsFiles`, and each `codex.instructionsFiles` entry that exists must sit at a git repository's top level, as `git -C "$(dirname <file>)" rev-parse --show-toplevel` shows; stop on any other, and skip an entry whose file is gone), or for a record without it the sections of `$instr`, the file or files the user chose in Step 6, that match `~/.daily-dev/repo/codex/ADDITIONS.md`, after showing them to the user.
 4. **Codex settings:** ask before removing the settings from Steps 1, 4, and 5 in `$toml` (`tools.update_plan.enabled` or `tools.update_plan`, `features.default_mode_request_user_input`, `agents.max_threads`); other workflows may rely on them. On remove, remove each only while it holds the value setup writes (`true`, and `16` for `agents.max_threads`), since a changed one is the user's. Leave `hooks.state` entries alone; Codex ignores entries for hooks that no longer exist. For a Repository install, also leave the project's `trust_level` in `~/.codex/config.toml`, which the user may want for other reasons, unless the user asks to remove it.
 5. **MCP servers:** in User scope, remove the `[mcp_servers.<name>]` tables in `$toml` for the servers Daily-Dev recorded in `codex.mcpServers.managed`, and only those, leaving the settings in `~/.daily-dev/config.json` for the user. In Repository scope, leave the `[mcp_servers]` tables and `.daily-dev.json` alone: the team's settings decide its servers, and teammates still use them. Say so, and that the team removes a server by setting it to `false` and running the update. OAuth tokens stay in Codex's credential store until the user runs `codex mcp logout <name>`.
-6. **Install record:** for a Repository install, remove the `codex` object from `$cfg`, and the file once it holds nothing else, then remove `/.agents/skills/dd-*/` and `/.codex/hooks/dd-*.sh` from `$ex`, unless another install record in `~/.daily-dev/projects/` belongs to a worktree of the same repository (the exclude file is shared). Keep `/.daily-dev/` and any line for a personal file, because those files stay behind and can hold personal data. For the User install, remove the `codex` object from `~/.daily-dev/config.json`. When the user kept the Codex settings in step 4, keep their claim instead of removing the whole object: keep in it only `settingsAdded`, listing those of `tools.update_plan.enabled` (or `tools.update_plan`), `features.default_mode_request_user_input`, and `agents.max_threads` that stay with Daily-Dev's value, and in Repository scope `root`, so the Repository record file stays; the Codex edition records no `skillRules`. A later uninstall finds that claim and asks about those settings again. When none of them is left, remove the object as above.
+6. **Install record:** for a Repository install, remove the `codex` object from `$cfg`, and the file once it holds nothing else, then remove `/.agents/skills/dd-*/` and `/.codex/hooks/dd-*.sh` from `$ex`, unless another install record in `~/.daily-dev/projects/` belongs to a worktree of the same repository (the exclude file is shared). Keep any line for a personal file, and any `/.daily-dev/` line an older setup added, because those files stay behind and can hold personal data. For the User install, remove the `codex` object from `~/.daily-dev/config.json`. When the user kept the Codex settings in step 4, keep their claim instead of removing the whole object: keep in it only `settingsAdded`, listing those of `tools.update_plan.enabled` (or `tools.update_plan`), `features.default_mode_request_user_input`, and `agents.max_threads` that stay with Daily-Dev's value, and in Repository scope `root`, so the Repository record file stays; the Codex edition records no `skillRules`. A later uninstall finds that claim and asks about those settings again. When none of them is left, remove the object as above.
 7. **Daily-Dev home:** keep `~/.daily-dev` while another install remains: a `claude` or `codex` object in `~/.daily-dev/config.json`, or any file in `~/.daily-dev/projects/`. An object that holds only a claim from step 6, and a file that holds nothing else, is no install. Both editions share `~/.daily-dev/bin`, the clone, and the `settings` object. When no install remains, ask whether to remove `~/.daily-dev` entirely (the local repo, config, and backups); when a claim remains, say that removing it drops the claim, so no later run can remove those settings.
-8. Tell the user what was removed, and that the `.daily-dev` entry in the global gitignore, or in the repository's exclude file or `.gitignore`, was left in place because project folders may still exist.
+8. Tell the user what was removed, and that each repository's `.daily-dev/.gitignore` was left in place because project folders may still exist. When the global gitignore still holds a `.daily-dev/` line from an older setup, say that it was left in place too and that `daily-dev doctor` offers to remove it.
 9. Remove `~/.daily-dev/target-codex.sh`.

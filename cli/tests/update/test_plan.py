@@ -160,7 +160,7 @@ def test_yes_answers_the_migrations_with_the_recommended_options(home, upstream,
     assert code == 0, out
     (claude,) = out["targets"]
     assert [m["version"] for m in claude["migrations"] if m["status"] == "run"] == [7, 8, 9, 10, 11, 13]
-    assert claude["configVersion"] == {"from": 6, "to": 13}
+    assert claude["configVersion"] == {"from": 6, "to": 14}
     keys = {c["key"] for c in out["changes"]}
     assert {
         "claude.secretProtection",
@@ -179,7 +179,7 @@ def test_a_fork_updates_from_upstream_and_its_default_branch(home, update, clone
     git(bare, "tag", "-f", "v0.1.0", "HEAD")
     git(clone, "remote", "add", "upstream", str(bare))
     head = git(clone, "rev-parse", "HEAD")
-    save(config(home), {"repoMode": "fork", "claude": {"ref": head, "configVersion": 13, "autoMode": "add"}})
+    save(config(home), {"repoMode": "fork", "claude": {"ref": head, "configVersion": 14, "autoMode": "add"}})
     code, out = update()
     assert code == 0, out
     assert (out["run"]["remote"], out["run"]["branch"], out["run"]["head"]) == ("upstream", "trunk", head)
@@ -188,7 +188,7 @@ def test_a_fork_updates_from_upstream_and_its_default_branch(home, update, clone
 def test_a_missing_remote_refuses(home, update, clone):
     git(clone, "remote", "remove", "origin")
     head = git(clone, "rev-parse", "HEAD")
-    save(config(home), {"repoMode": "clone", "claude": {"ref": head, "configVersion": 13, "autoMode": "add"}})
+    save(config(home), {"repoMode": "clone", "claude": {"ref": head, "configVersion": 14, "autoMode": "add"}})
     code, out = update()
     assert code == 3 and "no remote named origin" in out["problems"][0]["message"]
 
@@ -199,7 +199,7 @@ def test_an_interrupted_user_install_is_left_for_install(home, upstream, update,
         config(home),
         {
             "repoMode": "clone",
-            "claude": {"ref": head, "configVersion": 13, "autoMode": "add"},
+            "claude": {"ref": head, "configVersion": 14, "autoMode": "add"},
             "codex": {"excludeSkills": []},
         },
     )
@@ -211,7 +211,7 @@ def test_an_interrupted_user_install_is_left_for_install(home, upstream, update,
 
 def test_a_local_change_in_the_clone_is_reported(home, upstream, update, clone):
     head = git(clone, "rev-parse", "HEAD")
-    save(config(home), {"repoMode": "clone", "claude": {"ref": head, "configVersion": 13, "autoMode": "add"}})
+    save(config(home), {"repoMode": "clone", "claude": {"ref": head, "configVersion": 14, "autoMode": "add"}})
     (clone / "claude/skills/dd-help/SKILL.md").write_text("edited\n", encoding="utf-8")
     code, out = update(answers={"cloneDirty": "stop"})
     assert code == 0
@@ -262,7 +262,7 @@ def test_a_build_tree_that_is_not_an_object_id_reaches_git_as_no_option(home, up
     push(lambda w: ((w / "cli").mkdir(), (w / "cli/x").write_text("x\n", encoding="utf-8")))
     head = git(clone, "rev-parse", "HEAD")
     target_file = tmp_path / "written-by-git"
-    rec = {"ref": head, "configVersion": 13, "autoMode": "add"}
+    rec = {"ref": head, "configVersion": 14, "autoMode": "add"}
     save(config(home), {"repoMode": "clone", "cli": {"buildTree": f"--output={target_file}"}, "claude": rec})
     code, out = update("--dry-run", "--yes")
     assert code == 0, out

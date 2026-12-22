@@ -245,7 +245,7 @@ def test_repository_uninstall_keeps_the_exclude_lines_a_worktree_shares(home, cl
     assert code == 0, out["problems"]
     lines = exclude.read_text(encoding="utf-8").splitlines()
     assert "/.claude/skills/dd-*/" not in lines and "/.claude/hooks/dd-*.sh" not in lines
-    assert {"/.daily-dev/", "/.claude/settings.local.json", "/CLAUDE.local.md"} <= set(lines)
+    assert {"/.claude/settings.local.json", "/CLAUDE.local.md"} <= set(lines)
     assert not list((home / ".daily-dev/projects").glob("*.json")), "an empty record file goes"
 
 
@@ -736,3 +736,14 @@ def test_all_offers_the_home_and_cli_questions_with_the_claim_warning(home, clon
     texts = {q["id"]: q["text"] for q in out["questions"]}
     assert "no later run can remove those settings" in texts["removeHome"], texts
     assert "until a reinstalled daily-dev uninstalls them" in texts["removeSelf"], texts
+
+
+def test_uninstall_leaves_an_old_global_line_and_names_it(home, clone, install, uninstall):
+    install(*USER, answers=FULL)
+    ignore = home / ".config/git/ignore"
+    ignore.parent.mkdir(parents=True, exist_ok=True)
+    ignore.write_text(".daily-dev/\n", encoding="utf-8")
+    code, out = uninstall(*USER, answers=ALL)
+    assert code == 0, out["problems"]
+    assert ignore.read_text(encoding="utf-8") == ".daily-dev/\n"
+    assert any("still ignores .daily-dev/" in n and "daily-dev doctor" in n for n in out["notes"]), out["notes"]

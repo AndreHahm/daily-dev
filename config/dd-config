@@ -39,9 +39,10 @@ only `migrate` changes the file. Each entry has a kind and a one-line reason:
 Two copies exist. Skills run the project copy, .daily-dev/bin in the repository, so that
 they keep working in a sandbox that reaches only the repository. The user copy,
 ~/.daily-dev/bin, only restores it: `bin sync` there copies the resolver, its schema, and
-SHA256SUMS into the current worktree's .daily-dev/bin. Each copy's SHA256SUMS (sha256sum
-format) records its files; `bin status` reports both copies, exit 1 when they differ or a
-file does not match its checksum. `bin sync` refuses to copy files that fail their
+SHA256SUMS into the current worktree's .daily-dev/bin, and first writes .daily-dev/.gitignore
+from daily-dev.gitignore, adding each missing line and never removing one. Each copy's
+SHA256SUMS (sha256sum format) records its files; `bin status` reports both copies, exit 1
+when they differ, a file does not match its checksum, or .daily-dev/.gitignore lacks a line. `bin sync` refuses to copy files that fail their
 checksums, and to write over files git tracks. `--from project` also requires the project
 copy to match ~/.daily-dev/repo/config/SHA256SUMS, since a project copy vouches only for itself.
 Python 3.8+, standard library only.
@@ -61,7 +62,8 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 SCHEMA_FILE = os.path.join(HERE, "config.schema.json")
 SCHEMA_URL = "https://raw.githubusercontent.com/AndreHahm/daily-dev/main/config/config.schema.json"
 LAYERS = ("local", "team", "user")  # highest first
-BIN_FILES = ("dd-config", "config.schema.json")  # what SHA256SUMS records
+IGNORE_TEMPLATE = "daily-dev.gitignore"  # the lines .daily-dev/.gitignore must hold
+BIN_FILES = ("dd-config", "config.schema.json", IGNORE_TEMPLATE)  # what SHA256SUMS records
 SUMS = "SHA256SUMS"
 JSON_TYPES = {"string": str, "integer": int, "boolean": bool, "array": list, "object": dict}
 
@@ -241,6 +243,80 @@ def copy_state(folder, main=None):
     return state
 
 
+def ignore_key(line):
+    """The path an ignore line names, so /bin/, /bin, and bin count as one line; None for a comment or blank."""
+    text = line.strip()
+    if not text or text.startswith("#"):
+        return None
+    return text.strip("/")
+
+
+def ignore_template(folder):
+    """(text, lines) of the template in folder, or None when it is missing."""
+    try:
+        with open(os.path.join(folder, IGNORE_TEMPLATE), encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return None
+    return text, [line.strip() for line in text.splitlines() if ignore_key(line)]
+
+
+def ignore_file(root):
+    return os.path.join(root, ".daily-dev", ".gitignore")
+
+
+def ignore_missing(root, lines):
+    """The template lines .daily-dev/.gitignore lacks: every line when the file does not exist."""
+    try:
+        with open(ignore_file(root), encoding="utf-8") as f:
+            have = {ignore_key(line) for line in f.read().splitlines()}
+    except FileNotFoundError:
+        return list(lines)
+    return [line for line in lines if ignore_key(line) not in have]
+
+
+def ignore_tracked(root, lines):
+    """Paths git tracks that a template line says must stay out of git."""
+    out = git(["ls-files", "-z", "--", *(f":(icase).daily-dev/{line.strip('/')}" for line in lines)], cwd=root)
+    return [p for p in (out or "").split("\0") if p]
+
+
+def write_ignore(root, src):
+    """Write or complete .daily-dev/.gitignore from the template in src; returns (added lines, warnings)."""
+    template = ignore_template(src)
+    if template is None:
+        raise ConfigError(f"{os.path.join(src, IGNORE_TEMPLATE)} is missing, so .daily-dev/.gitignore cannot be written")
+    text, lines = template
+    path = ignore_file(root)
+    if os.path.islink(path) or (os.path.lexists(path) and not os.path.isfile(path)):
+        raise ConfigError(f"{path} is not a plain file, so sync does not write it")
+    missing = ignore_missing(root, lines)
+    if missing:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if not os.path.exists(path):
+            new = text
+        else:
+            with open(path, encoding="utf-8") as f:
+                new = f.read()
+            if new and not new.endswith("\n"):
+                new += "\n"
+            new += "".join(f"{line}\n" for line in missing)
+        fd, tmp = tempfile.mkstemp(prefix=".gitignore.", suffix=".dd-tmp", dir=os.path.dirname(path))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(new)
+            os.chmod(tmp, 0o644)
+            os.replace(tmp, path)
+        except BaseException:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+            raise
+    tracked = ignore_tracked(root, lines)
+    warnings = [f"git tracks {', '.join(tracked[:5])}, which .daily-dev/.gitignore keeps out of git; "
+                "daily-dev doctor offers to stop tracking it"] if tracked else []
+    return missing, warnings
+
+
 def bin_status(root):
     dirs = bin_dirs(root)
     out = {name: copy_state(folder, root if name == "project" else None) for name, folder in dirs.items()}
@@ -252,6 +328,12 @@ def bin_status(root):
         out["project"]["problems"] = [q for q in out["project"]["problems"]
                                       if not q.endswith(" is missing") and not q.endswith(" does not exist")
                                       and "cannot be checked" not in q]
+    if "project" in out and out["project"]["present"]:
+        template = ignore_template(dirs["user"]) or ignore_template(dirs["project"])
+        missing = ignore_missing(root, template[1]) if template else []
+        out["project"]["ignoreMissing"] = missing
+        if missing:
+            out["project"]["problems"].append(f"{ignore_file(root)} lacks {', '.join(missing)}; dd-config bin sync adds them")
     problems = [p for name, state in out.items() if name != "notes" for p in state["problems"]]
     if "project" not in out:
         out["notes"].append("not in a git repository, so there is no project copy")
@@ -317,13 +399,17 @@ def bin_sync(root, source):
                 raise ConfigError(f"{rel} is a symbolic link, so sync does not write through it")
             if git(["ls-files", "--error-unmatch", ":(icase)" + rel], cwd=root) is not None:
                 raise ConfigError(f"git tracks {rel}; the project copy must stay out of git, so sync does not write over it")
+    added, warnings = write_ignore(root, src) if target == "project" else ([], [])
     before = copy_state(dest)
     os.makedirs(dest, exist_ok=True)
     for name in (*BIN_FILES, SUMS):
         copy_file(os.path.join(src, name), os.path.join(dest, name), 0o755 if name == "dd-config" else 0o644)
     after = copy_state(dest, root if target == "project" else None)
-    changed = before["files"] != after["files"] or before.get("sums") != "ok"
-    return {"from": src, "to": dest, "changed": changed, "files": after["files"], "warnings": after["problems"]}
+    changed = before["files"] != after["files"] or before.get("sums") != "ok" or bool(added)
+    out = {"from": src, "to": dest, "changed": changed, "files": after["files"], "warnings": warnings + after["problems"]}
+    if target == "project":
+        out["ignore"] = {"file": ignore_file(root), "added": added}
+    return out
 
 
 def comment_key(name):

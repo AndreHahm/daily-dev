@@ -30,7 +30,7 @@ def repo_args(root, edition="claude"):
 def test_resolver_user_copy_is_exact_and_restores_a_project_copy(home, clone, install, run):
     code, _ = install("--edition", "claude", "--scope", "user", "--yes", answers={"claude.agentBrowser": "skip"})
     assert code == 0
-    for name in ("dd-config", "config.schema.json", "SHA256SUMS"):
+    for name in ("dd-config", "config.schema.json", "daily-dev.gitignore", "SHA256SUMS"):
         assert (home / ".daily-dev/bin" / name).read_bytes() == (REPO / "config" / name).read_bytes()
     assert os.access(home / ".daily-dev/bin/dd-config", os.X_OK)
     root = make_repo(home / "work")
@@ -53,8 +53,12 @@ def test_init_reports_files_git_does_not_ignore(home, clone, install, run):
     root = make_repo(home / "plain")
     result = run("init", "--root", str(root), "--json", "--dry-run")
     assert result.exit_code == 0 and not (root / ".daily-dev").exists()
+    (home / ".config/git").mkdir(parents=True, exist_ok=True)
     (home / ".config/git/ignore").write_text("", encoding="utf-8")
     (root / ".gitignore").write_text("build/\n", encoding="utf-8")
+    # A hand-edited line that re-includes the copy stays: init finds /bin/ there and removes no line.
+    (root / ".daily-dev").mkdir()
+    (root / ".daily-dev/.gitignore").write_text("/bin/\n!/bin/\n", encoding="utf-8")
     ignores = (root / ".gitignore", root / ".git/info/exclude", home / ".config/git/ignore")
     before = {path: path.read_bytes() for path in ignores}
     result = run("init", "--root", str(root), "--json")

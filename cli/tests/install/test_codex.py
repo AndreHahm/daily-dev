@@ -37,7 +37,7 @@ def test_user_install_keeps_the_user_hook_and_other_records(home, clone, install
     assert commands(h, "SessionStart") == [hooks_dir + "dd-compact-reminder.sh"]
     assert c["codex"]["secretProtection"] == {"enabled": True} and c["codex"]["taskContinuation"] == {"enabled": True}
     assert all(c.get(k) == v for k, v in other.items())
-    assert re.fullmatch(r"[0-9a-f]{40}", c["codex"]["ref"]) and c["codex"]["configVersion"] == 9
+    assert re.fullmatch(r"[0-9a-f]{40}", c["codex"]["ref"]) and c["codex"]["configVersion"] == 10
     text = (home / ".codex/config.toml").read_text(encoding="utf-8")
     doc = tomlkit.parse(text).unwrap()
     assert doc["tools"]["update_plan"]["enabled"] is True and doc["model"] == "gpt" and "# my comment" in text

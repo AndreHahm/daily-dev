@@ -121,7 +121,7 @@ CLAUDE = Edition(
     personal_instructions="CLAUDE.local.md",
     peer=("codex", "npm install -g @openai/codex"),
     companion=True,
-    config_version=13,
+    config_version=14,
     legacy_top_level=True,
 )
 
@@ -156,7 +156,7 @@ CODEX = Edition(
     repository_config_home=True,
     positional_hook_trust=True,
     peer=("claude", "curl -fsSL https://claude.ai/install.sh | bash"),
-    config_version=9,
+    config_version=10,
 )
 
 EDITIONS: dict[str, Edition] = {edition.name: edition for edition in (CLAUDE, CODEX)}

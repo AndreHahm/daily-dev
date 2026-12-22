@@ -7,8 +7,8 @@ Prints one line per failure and exits non-zero when any check fails.
 The daily-dev CLI is the source of truth for setup and update. The manual path keeps
 tested blocks only for Install Target, the settings resolver and its project copy, hook registration and
 removal, managed-rule add and reconcile, MCP install and removal, the record of what an
-install put in place, and the update's fetch of the latest release; copying skills,
-initializing the record, the global gitignore line, and saving the install's ref are prose,
+install put in place, a repository's .daily-dev/.gitignore, and the update's fetch of the
+latest release; copying skills, initializing the record, and saving the install's ref are prose,
 and the tests below do those steps in Python where they need them as setup.
 
 Each block is taken from the shipped doc, found by a marker that must match exactly
@@ -659,7 +659,7 @@ def test_resolver(tmp):
         for _ in range(2):  # a repeated install must leave the same result
             run(doc, "~/.daily-dev/repo/config/dd-config", home)
         bindir = os.path.join(home, ".daily-dev/bin")
-        for name in ("dd-config", "config.schema.json", "SHA256SUMS"):
+        for name in ("dd-config", "config.schema.json", "daily-dev.gitignore", "SHA256SUMS"):
             with open(os.path.join(ROOT, "config", name), "rb") as a, open(os.path.join(bindir, name), "rb") as b:
                 check(a.read() == b.read(), f"{doc}: installs an exact copy of {name}")
         check(os.access(os.path.join(bindir, "dd-config"), os.X_OK), f"{doc}: the installed resolver is executable")
@@ -679,6 +679,45 @@ def test_resolver(tmp):
               f"{doc}: the installed user copy restores a project copy, got {r.returncode} {r.stdout} {r.stderr}")
         r = subprocess.run([os.path.join(repo, ".daily-dev", "bin", "dd-config"), "bin", "status"], cwd=repo, capture_output=True, text=True, env=env)
         check(r.returncode == 0, f"{doc}: both copies pass bin status after the restore, got {r.returncode} {r.stdout}")
+        with open(os.path.join(repo, ".daily-dev", ".gitignore"), encoding="utf-8") as a, \
+                open(os.path.join(ROOT, "config", "daily-dev.gitignore"), encoding="utf-8") as b:
+            check(a.read() == b.read(), f"{doc}: the restore writes .daily-dev/.gitignore from the template")
+
+
+IGNORE_BLOCK = "t=~/.daily-dev/repo/config/daily-dev.gitignore"
+
+
+def test_folder_ignore(tmp):
+    """Step 2 writes a Repository install's .daily-dev/.gitignore from the template, adds only missing lines,
+    and writes nothing in User scope or to the global gitignore."""
+    with open(os.path.join(ROOT, "config", "daily-dev.gitignore"), encoding="utf-8") as f:
+        template = f.read()
+    lines = [line for line in template.splitlines() if line and not line.startswith("#")]
+    for edition in ("claude", "codex"):
+        doc = f"{edition}/SETUP.md"
+        home = make_home(tmp)
+        target(home, edition)
+        run(doc, IGNORE_BLOCK, home)
+        check(not os.path.exists(os.path.join(home, ".config", "git")), f"{doc}: Step 2 never writes the global gitignore")
+        root = make_project(home)
+        target(home, edition, root)
+        path = os.path.join(root, ".daily-dev", ".gitignore")
+        for _ in range(2):
+            run(doc, IGNORE_BLOCK, home)
+            with open(path, encoding="utf-8") as f:
+                check(f.read() == template, f"{doc}: Step 2 writes the template into a repository, once")
+        write(path, "# ours\n/bin\nhandoff/\n/notes/")
+        for _ in range(2):
+            run(doc, IGNORE_BLOCK, home)
+            with open(path, encoding="utf-8") as f:
+                got = f.read().splitlines()
+            want = ["# ours", "/bin", "handoff/", "/notes/", *[x for x in lines if x not in ("/bin/", "/handoff/")]]
+            check(got == want, f"{doc}: Step 2 keeps the lines there and adds only the missing ones, got {got}")
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        r = subprocess.run(["git", "check-ignore", "-v", ".daily-dev/oracle/x"], cwd=root, capture_output=True, text=True, env=env)
+        check(r.stdout.startswith(".daily-dev/.gitignore:"), f"{doc}: git ignores a listed path through .daily-dev/.gitignore, got {r.stdout}")
+        r = subprocess.run(["git", "check-ignore", "-q", ".daily-dev/plans/x.md"], cwd=root, env=env)
+        check(r.returncode == 1, f"{doc}: a durable file in .daily-dev/ stays visible to git")
 
 
 MCP_INSTALL = ".claude.mcpServers = {managed: $n}"
@@ -764,7 +803,10 @@ def test_example_refresh(tmp):
         check(not os.path.exists(example + ".dd-tmp"), f"{doc}: the fallback leaves no temporary file")
         check("not ignored" not in out, f"{doc}: every path is ignored here, got {out!r}")
         with open(os.path.join(root, ".git/info/exclude"), "w", encoding="utf-8") as f:
-            f.write("/.daily-dev/bin/\n")
+            f.write("")
+        # A line the user added that re-includes the local layer stays, since the sync removes no line.
+        with open(os.path.join(root, ".daily-dev/.gitignore"), "a", encoding="utf-8") as f:
+            f.write("!/config.local.json\n")
         out = run(doc, EXAMPLE_REFRESH, home)
         check("not ignored: .daily-dev/config.local.json" in out and "not ignored: .daily-dev/bin/" not in out,
               f"{doc}: the fallback names each path git does not ignore, got {out!r}")
@@ -1040,6 +1082,7 @@ def main():
         test_codex(tmp)
         test_codex_repo(tmp)
         test_resolver(tmp)
+        test_folder_ignore(tmp)
         test_installed(tmp)
         test_update_fetch(tmp)
         test_update_extract(tmp)

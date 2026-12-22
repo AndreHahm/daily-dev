@@ -1,4 +1,8 @@
-"""Ignore rules (I5, I16): the global ``.daily-dev/`` entry, and a Repository install's exclude lines."""
+"""Ignore rules (I5, I16): a repository's ``.daily-dev/.gitignore``, and a Repository install's exclude lines.
+
+Daily-Dev never writes the global gitignore. ``global_file`` and ``ENTRY`` only find the ``.daily-dev/`` line that
+setup added there before, which doctor offers to remove.
+"""
 
 import os
 from pathlib import Path
@@ -9,7 +13,7 @@ from daily_dev.core.result import Action
 from daily_dev.ops.base import Context, Workspace
 
 ENTRY = ".daily-dev/"
-REPOSITORY_ENTRY = "/.daily-dev/"
+TEMPLATE = ("config", "daily-dev.gitignore")
 
 
 def append_lines(ws: Workspace, path: Path, lines: list[str], *, root: Path | None) -> None:
@@ -36,8 +40,78 @@ def global_file(home: Path) -> Path:
     return Path(config) / "git" / "ignore"
 
 
-def user_scope(ws: Workspace) -> None:
-    append_lines(ws, global_file(ws.home), [ENTRY], root=None)
+FOLDER_LINES = (ENTRY, f"/{ENTRY}", ".daily-dev", "/.daily-dev")
+
+
+def _folder_lines(path: Path) -> list[str]:
+    """The lines of ``path`` that ignore all of ``.daily-dev/``; empty when there are none or no file."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    return [line for line in text.splitlines() if line.strip() in FOLDER_LINES]
+
+
+def global_lines(home: Path) -> list[str]:
+    """The ``.daily-dev/`` lines in the global gitignore, as setup used to add them; empty when there are none."""
+    return _folder_lines(global_file(home))
+
+
+def repository_lines(root: Path) -> list[tuple[Path, list[str]]]:
+    """The root ``.gitignore`` and exclude file of ``root`` with the lines that ignore all of ``.daily-dev/``.
+
+    A Repository install used to add ``/.daily-dev/`` there; git then never reads ``.daily-dev/.gitignore``.
+    """
+    out = []
+    for path in (root / ".gitignore", _exclude(root)):
+        lines = _folder_lines(path) if path is not None else []
+        if lines:
+            out.append((path, lines))
+    return out
+
+
+def ignore_key(line: str) -> str | None:
+    """The path an ignore line names, so ``/bin/``, ``/bin`` and ``bin`` count as one line; None for a comment."""
+    text = line.strip()
+    if not text or text.startswith("#"):
+        return None
+    return text.strip("/")
+
+
+def template_lines(text: str) -> list[str]:
+    return [line.strip() for line in text.splitlines() if ignore_key(line)]
+
+
+def folder_file(root: Path) -> Path:
+    return root / ".daily-dev" / ".gitignore"
+
+
+def folder_missing(root: Path, template: str) -> list[str]:
+    """The template lines ``.daily-dev/.gitignore`` lacks; every line when the file does not exist."""
+    try:
+        have = {ignore_key(line) for line in folder_file(root).read_text(encoding="utf-8").splitlines()}
+    except FileNotFoundError:
+        return template_lines(template)
+    return [line for line in template_lines(template) if ignore_key(line) not in have]
+
+
+def write_folder(ws: Workspace, root: Path, template: str) -> None:
+    """Write ``.daily-dev/.gitignore`` from ``template``, or add the lines it lacks; no line is ever removed."""
+    path = folder_file(root)
+    current = ws.read_text(path)
+    if current is None:
+        ws.write_text(path, template, root=root)
+        for line in template_lines(template):
+            ws.change(path, line, Action.added)
+        return
+    have = {ignore_key(line) for line in current.splitlines()}
+    new = [line for line in template_lines(template) if ignore_key(line) not in have]
+    if not new:
+        return
+    text = current if not current or current.endswith("\n") else current + "\n"
+    ws.write_text(path, text + "".join(f"{line}\n" for line in new), root=root)
+    for line in new:
+        ws.change(path, line, Action.added)
 
 
 def exclude_lines(ctx: Context) -> None:
@@ -55,17 +129,14 @@ def exclude_lines(ctx: Context) -> None:
 
 
 def daily_dev_folder(ctx: Context) -> None:
-    """Repository scope: ignore ``/.daily-dev/`` unless the repository already tracks files there."""
+    """Repository scope: ``.daily-dev/.gitignore`` keeps the personal and temporary paths out of git.
+
+    The same for a committed and an uncommitted install; the rest of ``.daily-dev/`` is meant to be shared.
+    """
     root = ctx.target.root
     if root is None:
         return
-    if gitops.ls_files(root, ".daily-dev"):
-        ctx.ws.warnings.append(f"git tracks files in {root}/.daily-dev, so the repository's .gitignore decides there")
-        return
-    if ctx.answer("skillsTracked") == "commit":
-        append_lines(ctx.ws, root / ".gitignore", [REPOSITORY_ENTRY], root=root)
-    elif ctx.target.exclude is not None:
-        append_lines(ctx.ws, ctx.target.exclude, [REPOSITORY_ENTRY], root=None)
+    write_folder(ctx.ws, root, ctx.source_base.joinpath(*TEMPLATE).read_text(encoding="utf-8"))
 
 
 def remove_lines(ws: Workspace, path: Path, lines: list[str], *, root: Path | None) -> None:
@@ -116,7 +187,7 @@ def _exclude(root: Path) -> Path | None:
 def remove_exclude_lines(ctx: Context) -> None:
     """Repository scope: remove the skills and hooks lines (D8), unless a worktree's install still needs them.
 
-    The ``/.daily-dev/`` line and the lines for personal files stay, since those files stay behind.
+    The lines for personal files stay, since those files stay behind.
     """
     exclude = _exclude(ctx.target.root) if ctx.target.root is not None else None
     if exclude is None:

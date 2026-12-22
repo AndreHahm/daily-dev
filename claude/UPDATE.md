@@ -60,7 +60,7 @@ Run Phase 1 Step 2 to Phase 3 Step 7 once for each install target, starting with
 
 ### Step 2: Run Migrations
 
-**Current version: 13**
+**Current version: 14**
 
 Migrations change an install's files and config when Daily-Dev changes how it installs. With the CLI, `daily-dev update` runs them all (see [Update with the daily-dev CLI](#update-with-the-daily-dev-cli)); on this manual path, run the migrations up to Version 10 only, since the later ones need the CLI.
 
@@ -470,7 +470,7 @@ Include the added and removed rule counts in the final summary.
    done
    ```
 
-   When it says that git tracks a resolver, report that and leave the repository's settings as they are. Report each `not ignored` path as a problem: it would show up in commits, and SETUP.md Step 2 adds `.daily-dev` to the global gitignore.
+   When it says that git tracks a resolver, report that and leave the repository's settings as they are. Report each `not ignored` path as a problem: it would show up in commits. The restore writes the missing lines of `daily-dev.gitignore` into `.daily-dev/.gitignore` (SETUP.md Step 2), so a path that stays unignored has a line of the user's re-including it; name that line and leave it.
 2. **MCP servers:** run the install block from [SETUP.md](SETUP.md) Step 10, "MCP Servers". It reads the `mcpServers.<name>.enabled` settings again, installs the servers that are now enabled with their current definitions from `mcp.json` and removes the ones the settings now disable, as SETUP.md Step 10 describes for each scope. When it adds a server that needs a sign-in, tell the user as SETUP.md Step 10 says.
 
 Include the MCP servers added and removed in the final summary.

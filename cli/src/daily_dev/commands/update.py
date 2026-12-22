@@ -20,14 +20,13 @@ import typer
 
 from daily_dev.core import files, gitops, releases, source_tree, validate
 from daily_dev.core.answers import Answer, Answers, Option, Question
-from daily_dev.core.editions import Scope
 from daily_dev.core.lock import write_lock
 from daily_dev.core.records import REMOVE
 from daily_dev.core.releases import Release
 from daily_dev.core.resolver import ResolverError
 from daily_dev.core.result import Action, InputNeeded, Refused, Report, run
 from daily_dev.core.target import InstallTarget
-from daily_dev.ops import clone, gitignore, missing, questions, record, resolver_install, self_install
+from daily_dev.ops import clone, missing, questions, record, resolver_install, self_install
 from daily_dev.ops.base import Context, StepFailed, Workspace, commit_list, copy_tree
 from daily_dev.options import (
     AllowSelfUpdate,
@@ -620,9 +619,6 @@ def _apply(opts: Options, p: Plan, answers: dict[str, Answer], run_state: state.
         else:
             resolver_install.user_copy(ws, p.tree)
         a.mark("resolver")
-    if any(t.scope is Scope.user for t in p.found.live) and not a.done("userIgnore"):
-        gitignore.user_scope(ws)
-        a.mark("userIgnore")
     for t in p.found.gone:
         key = f"drop:{t.record.stem}:{t.edition.name}"
         if answers.get(f"dropRecord.{t.record.stem}") == "drop" and not a.done(key):
