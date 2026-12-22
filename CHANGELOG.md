@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.25](https://github.com/AndreHahm/daily-dev/compare/v0.2.24...v0.2.25) (2026-12-22)
+
+
+### Features
+
+* **dd-dev-standards:** complete the task runner and have CI call its targets ([#162](https://github.com/AndreHahm/daily-dev/issues/162)) ([31c240d](https://github.com/AndreHahm/daily-dev/commit/31c240d0ac3a1f92a75bb59d67c358434515565a))
+
 ## [0.2.24](https://github.com/AndreHahm/daily-dev/compare/v0.2.23...v0.2.24) (2026-12-22)
 
 
