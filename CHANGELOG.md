@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.24](https://github.com/AndreHahm/daily-dev/compare/v0.2.23...v0.2.24) (2026-12-22)
+
+
+### Bug Fixes
+
+* **dd-dev-standards:** pin pnpm apps exactly and keep the release delay ([#160](https://github.com/AndreHahm/daily-dev/issues/160)) ([2fec0b2](https://github.com/AndreHahm/daily-dev/commit/2fec0b2e3f517b0ae2af83d82e9bd59485985fd6))
+
 ## [0.2.23](https://github.com/AndreHahm/daily-dev/compare/v0.2.22...v0.2.23) (2026-12-21)
 
 
