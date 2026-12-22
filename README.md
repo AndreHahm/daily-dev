@@ -148,6 +148,8 @@ You then drive implementation one shell at a time. [`/dd-pick-next-shell`](claud
 
 Notes go stale as the code moves on. [`/dd-refresh-knowledge`](claude/skills/dd-refresh-knowledge/SKILL.md) audits those layers against the current tree: it checks cited paths, line numbers, commits, and links, resolves notes that contradict each other, and gives each note one outcome (Keep, Update, Consolidate, Replace, or Delete). It trims or deletes a note only when another named artifact, such as a test or an instruction file, already states the same reasoning, and it applies nothing until you approve the plan.
 
+Team rules about how each stage is done go in the playbook. [`/dd-playbook`](claude/skills/dd-playbook/SKILL.md) keeps them in `.daily-dev/playbook/`, one folder per stage (plan, implement, test, review, ship) plus `common/` and optional sections such as a security baseline. The rules are plain Markdown with IDs that reviews can cite, so Claude Code, Codex, and teammates without Daily-Dev all read the same rules: `CLAUDE.md` and `AGENTS.md` point to the playbook's index, which says which files to load for each stage. `init` installs a set of common rules and offers optional packs. `add`, `retire`, and `import` maintain the rules, `show` lists the ones that apply to a stage or a diff, and `check` validates the structure and offers shipped updates.
+
 [`/dd-note-improvement`](claude/skills/dd-note-improvement/SKILL.md) captures improvement opportunities that come up during work but are out of scope: code review findings you chose to skip, refactoring ideas, missing tests. These get tracked in `.daily-dev/improvements.md` so they don't get lost, and you can commit the file to share it with your team. The folder's own `.daily-dev/.gitignore` keeps only personal and temporary files out of git, such as handoffs and the resolver copy. Each entry is tagged with a type — `direct`, `investigate`, or `plan` — so it can be routed correctly later. When you're ready to act on them, [`/dd-implement-improvements`](claude/skills/dd-implement-improvements/SKILL.md) validates each entry against the current codebase, filters stale items, and runs one lane per session: direct entries go through [`/dd-implement`](claude/skills/dd-implement/SKILL.md) for a clear-scope fix, investigate entries run [`/dd-investigate`](claude/skills/dd-investigate/SKILL.md) (the lane instructs it to always run [`/dd-consult-codex`](claude/skills/dd-consult-codex/SKILL.md)) and then [`/dd-implement`](claude/skills/dd-implement/SKILL.md), and plan entries go through [`/dd-planning`](claude/skills/dd-planning/SKILL.md).
 
 ## Out-of-Loop Pipelines
@@ -289,6 +291,11 @@ show me three layouts for the settings page, /dd-prototype  ← static HTML vari
 
 # Writing down review rules
 /dd-draft-standards  ← drafts CODING_STANDARDS.md and REVIEW.md from your PR history; you see each rule's evidence first
+
+# Keeping team rules by stage
+/dd-playbook init  ← a playbook in .daily-dev/playbook/ that Claude Code, Codex, and teammates all read; ships common rules and optional packs
+we always validate request input at the handler, /dd-playbook add
+/dd-playbook show review  ← the rules a review of this diff loads
 
 # Documenting code
 /dd-document-code src/api  ← docstrings in your project's own style, and every example in them is run
