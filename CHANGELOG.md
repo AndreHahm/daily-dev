@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.31](https://github.com/AndreHahm/daily-dev/compare/v0.2.30...v0.2.31) (2026-12-23)
+
+
+### Bug Fixes
+
+* close three gaps from the playbook regression review ([#177](https://github.com/AndreHahm/daily-dev/issues/177)) ([1933a2f](https://github.com/AndreHahm/daily-dev/commit/1933a2fda536fecc23a508db114ebbac43f1b922))
+* **dd-review-pr:** name the base commit for /dd-evaluate-findings ([#175](https://github.com/AndreHahm/daily-dev/issues/175)) ([c01e459](https://github.com/AndreHahm/daily-dev/commit/c01e459b3da5720bf2539fc1d76f911ff3b0deca))
+
 ## [0.2.30](https://github.com/AndreHahm/daily-dev/compare/v0.2.29...v0.2.30) (2026-12-23)
 
 
