@@ -42,7 +42,7 @@ status: active
 ```
 
 - `summary`: one line for the rules table. Required.
-- `applies-to`: optional list of globs relative to the repository root (`**` crosses folders, `*` does not). Omit it when the file covers the whole repository. Each glob must match at least one tracked file.
+- `applies-to`: optional list of globs relative to the repository root (`**` as a whole path segment, as in `src/**/*.py`, crosses folders, and `*` does not; a `**` inside a segment, such as `src/**.py`, draws a warning from `check`, because git reads it differently; write `*` there). Omit it when the file covers the whole repository. Each glob must match at least one tracked file.
 - `level`: `must` or `should`, the default for the file's rules. Omit it for `must`.
 - `status`: `active`, `proposed`, or `retired`. Omit it for `active`.
 - `origin`: written by `playbook.py install` on shipped files, with a hash of the shipped text. Leave it as it is; `check` uses it to tell an untouched copy from an edited one. A shipped file without frontmatter, such as an opt-in file, carries the same record as a `<!-- dd-playbook:origin … -->` comment on its last line, and `PLAYBOOK.md` records its loading contract's hash on the `<!-- dd-playbook:contract-sha … -->` line.
