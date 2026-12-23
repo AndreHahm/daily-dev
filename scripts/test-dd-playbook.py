@@ -279,6 +279,12 @@ class Check(Base):
         self.assertIn("folder is neither a stage nor a section in the sections table", msgs)
         self.assertIn("rule files sit directly in a stage or section folder, not in subfolders", msgs)
 
+    def test_glob_with_double_star_inside_a_segment_warns(self):
+        self.rule_file("implement/a.md", RULE.format(id="A-01"), 'summary: s\napplies-to: ["**.md", "**/*.md"]\n')
+        warnings = self.messages(self.after_index(), "warnings")
+        self.assertTrue(any("'**.md' has a ** inside a path segment" in m for m in warnings))
+        self.assertFalse(any("'**/*.md'" in m for m in warnings))
+
     def test_ignored_playbook_names_the_source(self):
         self.write(".daily-dev/.gitignore", "/playbook/\n")
         msgs = self.messages(self.check())
