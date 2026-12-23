@@ -858,6 +858,10 @@ def cmd_check(a):
             m = None if fence else OUT_OF_STAGE.search(ln)
             if m:
                 warn(shown, f"asks for '{m.group(0)}', an action outside a stage's own work; have a person confirm it", n)
+        for g in applies_to(fm):
+            if any("**" in seg and seg != "**" for seg in g.split("/")):
+                warn(shown, f"applies-to glob '{g}' has a ** inside a path segment, which git reads differently; "
+                            "write * there, or make ** a whole segment such as src/**/*.py")
         if tracked is not None:
             for g in applies_to(fm):
                 if not any(glob_matches(g, p) for p in tracked):
