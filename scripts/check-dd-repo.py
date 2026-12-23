@@ -44,9 +44,10 @@ Checks:
      MIGRATION.md equals the CLI's config_version for that edition
      (cli/src/daily_dev/core/editions.py) and the "**Current version: N**"
      line in that edition's UPDATE.md.
- 11b. Ignore template: config/daily-dev.gitignore lists no durable artifact path
-     (plans/, specs/, playbook/, and the others in DURABLE_NAMES), so it cannot hide
-     files the team shares.
+ 11b. Ignore template: config/daily-dev.gitignore ignores no durable artifact path
+     (plans/, specs/, playbook/, and the others in DURABLE_NAMES), as git check-ignore
+     judges it, so it cannot hide files the team shares; both editions' /dd-config move
+     step lists exactly DURABLE_NAMES.
  12. Releases: release-please-config.json bumps the patch for a feat below
      1.0, carries no release-as, writes CHANGELOG.md, and bumps
      cli/pyproject.toml and cli/uv.lock; the release workflow hands
@@ -70,8 +71,10 @@ import json
 
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EDITIONS = ("claude", "codex")
@@ -473,6 +476,12 @@ def check_settings():
                 for n, line in enumerate(body.splitlines(), 1):
                     if "`.daily-dev/`" in line and "<artifacts>" not in line and "artifact root" not in line:
                         problem(f"{base}/SKILL.md:{n}: names `.daily-dev/` in a skill that writes durable files to <artifacts>; say which one is meant")
+            inline = CONTINUATION[ed][0].lower() + CONTINUATION[ed][1:]  # the line, continuing a sentence
+            if "Below, `<artifacts>` stands" in body and f"instead of using `.daily-dev`, {inline}" not in body:
+                problem(f"{base}/SKILL.md: reads artifactRoot without the fail-closed stop that ends with \"{inline}\"")
+            for m in re.finditer(r"instead of using `\.daily-dev`(.{0,90})", body):
+                if not m.group(1).startswith(", " + inline):
+                    problem(f"{base}/SKILL.md: the fail-closed artifactRoot stop does not end with \"{inline}\", so a parent workflow stalls there")
             if "<artifacts>/" in body and "Below, `<artifacts>` stands" not in body:
                 problem(f"{base}/SKILL.md: uses <artifacts>/ without reading artifactRoot after its intro")
             if 'model: "opus"' in body:
@@ -518,10 +527,42 @@ def check_resolver_files():
         if sums.get(name) != digest:
             problem(f"config/SHA256SUMS: {name} does not match; run (cd config && sha256sum dd-config config.schema.json daily-dev.gitignore > SHA256SUMS)")
     # The template is what keeps files out of git, so it must never list a durable artifact, which teammates share.
+    # /dd-config's move step lists the durable files by hand; keep it in step with DURABLE_NAMES.
+    for ed in EDITIONS:
+        rel = f"{ed}/skills/dd-config/SKILL.md"
+        m = re.search(r"list the durable files in the old root: (.+?)\. Offer", read(rel))
+        if not m:
+            problem(f"{rel}: the artifactRoot move step no longer lists the durable files where the check expects them")
+            continue
+        listed, reports = m.group(1).split("the reports", 1) if "the reports" in m.group(1) else (m.group(1), "")
+        names = {n.rstrip("/") for n in re.findall(r"`([^`]+)`", listed)}
+        names |= {f"{n}{ext}" for n in re.findall(r"`([\w-]+)`", reports) for ext in (".md", ".html")}
+        for n in sorted(DURABLE_NAMES - names):
+            problem(f"{rel}: the artifactRoot move step does not list {n}, a durable file in DURABLE_NAMES")
+        for n in sorted(names - DURABLE_NAMES):
+            problem(f"{rel}: the artifactRoot move step lists {n}, which DURABLE_NAMES does not hold")
+    # Ask git itself, so globs such as **/plans/ or *.md count, and a negation that keeps a file counts too.
+    with tempfile.TemporaryDirectory(prefix="daily-dev-check.") as tmp:
+        os.makedirs(os.path.join(tmp, ".daily-dev"))
+        shutil.copy(os.path.join(ROOT, "config", "daily-dev.gitignore"), os.path.join(tmp, ".daily-dev", ".gitignore"))
+        git_env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        probes = {}
+        for n in sorted(DURABLE_NAMES):
+            for path in ([f".daily-dev/{n}"] if "." in n else [f".daily-dev/{n}/file{ext}" for ext in (".md", ".html", ".json", ".txt")]):
+                probes[path] = n
+        init = subprocess.run(["git", "init", "-q", tmp], capture_output=True, text=True, env=git_env)
+        ignored = subprocess.run(["git", "-C", tmp, "-c", "core.excludesFile=" + os.devnull, "check-ignore", "--no-index", "--stdin"],
+                                 input="\n".join(probes) + "\n", capture_output=True, text=True, env=git_env)
+        if init.returncode != 0 or ignored.returncode not in (0, 1):
+            problem(f"config/daily-dev.gitignore: git check-ignore could not run: {(init.stderr or ignored.stderr).strip()}")
+        for name in sorted({probes.get(path, path) for path in ignored.stdout.split()}):
+            problem(f"config/daily-dev.gitignore: ignores files of {name}, a durable artifact; ignoring it hides shared files")
+    # A probe cannot guess a specific name such as plans/secret.md, so also flag any entry inside a durable folder.
     for n, line in enumerate(read("config/daily-dev.gitignore").splitlines(), 1):
         entry = line.strip()
-        if entry and not entry.startswith("#") and entry.strip("/").split("/")[0] in DURABLE_NAMES:
-            problem(f"config/daily-dev.gitignore:{n}: '{entry}' is a durable artifact path; ignoring it hides shared files")
+        segs = [s for s in entry.strip("/").split("/") if s != "**"]
+        if entry and not entry.startswith(("#", "!")) and segs and segs[0] in DURABLE_NAMES:
+            problem(f"config/daily-dev.gitignore:{n}: '{entry}' is inside a durable artifact path; ignoring it hides shared files")
     out = subprocess.run([sys.executable, os.path.join(ROOT, "config", "dd-config"), "example"],
                          capture_output=True, text=True, cwd=ROOT)
     example = os.path.join(".daily-dev", "config.example.json")
