@@ -7,7 +7,7 @@ These checks test a batch of agent knowledge notes against the current repositor
 The investigation works from:
 
 - the repository root
-- the notes in your batch, each as a path (and a heading when the note is one section of a larger file) with a one-line summary
+- the notes in your batch, each as a path (and a heading when the note is one section of a larger file, a rule ID for a playbook rule, or the frontmatter of a playbook rule file) with a one-line summary
 - the absolute path of the claims script, `validate-claims.py`
 - any scope limit the user set, such as one layer or one topic
 
@@ -25,6 +25,7 @@ For each note:
 6. **Problem area.** When the note's files are gone, check whether the problem it addresses still exists elsewhere in the repository. Missing files prove the implementation moved, not that the problem is gone.
 7. **Worth.** For each claim a reader would need in order to avoid repeating a mistake or redoing an investigation, search the repository for an artifact whose own text states that reasoning: a test or lint rule (its assertion, comment, or failure message), a coding standard, a code comment beside the mechanism, an always-loaded instruction file, a skill, or another note. Return per claim: recoverable, with the artifact path and the quoted sentence, or not recoverable. A related file name or topic is not coverage.
 8. **Retire condition.** When the note records one (such as a `Retire when:` line with its check), run that check if it is read-only, through whatever the source exposes (an issue tracker, release notes, a version the repository pins), and report met, not met, or could not be checked, with the date and evidence. When it is met, report whether the tree still holds the workaround the note explains. Never infer a condition for a note that records none.
+9. **Playbook rules.** For a rule file's frontmatter, run `git ls-files ':(glob)<glob>'` for each `applies-to` glob and report any that prints nothing. For a playbook rule, check whether the code its **Rule:** guards still exists, and say whether a test, lint rule, or CI check now enforces it, from its **Verify:** lines or beyond them. Its **Why:** names the evidence the rule rests on, so check that it still holds. Report a `retired` rule only when the tree contradicts its retirement.
 
 Check claims against the checked-out tree. A claim that holds on the remote default branch but not in uncommitted work is not drift; mention it. Age is never evidence: an old note that matches the code is accurate. A claim nothing in the repository can confirm, such as an operational practice or an environment behavior, is unverifiable, not false; report it as a verification gap.
 
