@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Resolve Daily-Dev settings across their layers.
 
-  dd-config get KEY...                      resolved value and source of each key
+  dd-config get KEY... [--at COMMIT]        resolved value and source of each key; --at reads
+                                            the team layer as it stands on COMMIT
   dd-config show                            every key, with the skills that read it
   dd-config validate                        problems in each layer (exit 1 if any)
   dd-config set KEY VALUE --layer LAYER     write one key (VALUE is JSON, or a plain string)
@@ -18,7 +19,10 @@
 Layers, highest first: local (.daily-dev/config.local.json in the main checkout, shared
 by its worktrees), team (.daily-dev.json at the repository root), user (the "settings"
 object of ~/.daily-dev/config.json), then the schema default. A request in the prompt for
-one run sits above all of them; the skill applies it. get and show print
+one run sits above all of them; the skill applies it. git holds only the team layer, so
+`get --at COMMIT` reads .daily-dev.json from that commit and the local and user layers from
+disk, as get always does; an artifactRoot from COMMIT is still checked against the working
+tree. get and show print
 {"settings": {KEY: {"value", "source"}}, "warnings", "errors"}.
 
 Exit codes: 0 resolved; 1 usage error (an unknown key or command); 2 error. An invalid
@@ -496,6 +500,26 @@ def layer_paths(root, main):
     return paths
 
 
+def read_json_at(root, commit, rel):
+    """(data, problem) for the file rel as commit holds it; data is None when commit lacks it."""
+    code, out, err = git_run(["ls-tree", "-z", commit, "--", rel], cwd=root)
+    if code != 0:
+        return None, f"cannot read {commit}:{rel}: {err or 'git ls-tree failed'}"
+    if not out:
+        return None, None
+    mode, kind, sha = out.split("\t", 1)[0].split()
+    if kind != "blob" or mode not in ("100644", "100755"):
+        return None, f"cannot read {commit}:{rel}: not a regular file"
+    try:
+        raw = subprocess.run(["git", "cat-file", "blob", sha], cwd=root, capture_output=True, check=True).stdout
+        data = json.loads(raw.decode("utf-8"))
+    except (OSError, subprocess.CalledProcessError, ValueError) as err:
+        return None, f"cannot read {commit}:{rel}: {err}"
+    if not isinstance(data, dict):
+        return None, f"{commit}:{rel} does not hold a JSON object"
+    return data, None
+
+
 def read_json(path):
     """(data, problem): data is None when the file is missing or unreadable."""
     if not os.path.lexists(path):
@@ -553,7 +577,7 @@ def retired_message(key, entry):
 
 
 class Resolver:
-    def __init__(self, root, main, repo_problem=None):
+    def __init__(self, root, main, repo_problem=None, at=None):
         self.root = root
         self.repo_problem = repo_problem
         try:
@@ -561,6 +585,8 @@ class Resolver:
         except (OSError, ValueError, AttributeError) as err:
             raise ConfigError(f"cannot read the schema at {SCHEMA_FILE}: {err}")
         self.paths = layer_paths(root, main)
+        if at:
+            self.paths["team"] = f"{at}:.daily-dev.json"
         self.values, self.found, self.warnings, self.unreadable = {}, {}, [], set()
         sources = {}
         for key, entry in self.retired.items():
@@ -572,7 +598,7 @@ class Resolver:
             path = self.paths.get(layer)
             if not path:
                 continue
-            data, problem = read_json(path)
+            data, problem = read_json_at(root, at, ".daily-dev.json") if at and layer == "team" else read_json(path)
             if problem:
                 self.warnings.append(problem)
                 self.unreadable.add(layer)
@@ -885,7 +911,20 @@ def run(argv):
     cmd, args = argv[0], argv[1:]
     if cmd == "bin":
         return run_bin(root, args)
-    resolver = Resolver(root, main, repo_problem)
+    at = None
+    if cmd == "get" and "--at" in args:
+        i = args.index("--at")
+        if i + 1 >= len(args) or args[i + 1].startswith("-"):
+            raise UsageError("--at needs a commit")
+        at_ref, args = args[i + 1], args[:i] + args[i + 2:]
+        if not root:
+            raise ConfigError(f"--at {at_ref} needs a git repository" + (f", and {repo_problem}" if repo_problem else ""))
+        at = git(["rev-parse", "--verify", "--quiet", "--end-of-options", at_ref + "^{commit}"], cwd=root)
+        if not at:
+            raise ConfigError(f"--at {at_ref} names no commit in this repository")
+    elif "--at" in args:
+        raise UsageError("only get takes --at")
+    resolver = Resolver(root, main, repo_problem, at)
     if cmd == "get":
         if not args:
             raise UsageError("get needs at least one key")

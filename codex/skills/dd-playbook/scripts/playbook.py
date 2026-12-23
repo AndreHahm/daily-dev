@@ -6,7 +6,7 @@
   playbook.py section --playbook DIR --name NAME [--joins a,b] [--opt-in FILE] [--enabled E] [--mode M] [--question TEXT]
   playbook.py link    --playbook DIR --path FILE (--stages a,b [--summary TEXT] | --remove)
   playbook.py index   --playbook DIR
-  playbook.py select  --playbook DIR --stage STAGE [--paths PATH ...]
+  playbook.py select  --playbook DIR --stage STAGE [--paths PATH ...] [--ref COMMIT]
   playbook.py check   --playbook DIR [--assets DIR]
 
 DIR for --playbook is the playbook folder (<artifacts>/playbook); --assets is the
@@ -29,7 +29,10 @@ index.
 prints the rows and each ID prefix's highest number. `select` prints the files a
 stage loads (common, the stage, enabled sections that join it, and linked
 sources), dropping retired files and, when --paths is given, files whose
-`applies-to` matches none of them. `check` validates the playbook and prints
+`applies-to` matches none of them. With --ref it reads the playbook as COMMIT
+holds it (regular files only), finding the repository from the current folder,
+and adds "ref", the commit it read; a commit without the playbook prints an
+empty "files" list with "missing": true. `check` validates the playbook and prints
 {"ok", "problems", "warnings", "refresh", "stages", "prefixes"}; it exits 1 when there are
 problems. Errors that stop a command exit 2 with the message on stderr.
 
@@ -42,7 +45,9 @@ import json
 import os
 import re
 import subprocess
+import shutil
 import sys
+import tempfile
 
 STAGES = ("plan", "implement", "test", "review", "ship")
 LEVELS = ("must", "should")
@@ -636,6 +641,76 @@ def stage_files(playbook, repo, text, stage):
     return out, held
 
 
+def git_out(repo, args):
+    r = subprocess.run(["git", "-C", repo, *args], capture_output=True)
+    if r.returncode != 0:
+        raise Fail(f"git {' '.join(args)}: {r.stderr.decode('utf-8', 'replace').strip() or 'failed'}")
+    return r.stdout
+
+
+def cmd_select_ref(a):
+    repo = a.repo and os.path.abspath(a.repo)
+    if not repo:
+        r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+        if r.returncode != 0 or not r.stdout.strip():
+            raise Fail("--ref needs a git repository")
+        repo = r.stdout.strip()
+    # Spell the path inside the commit lexically: resolving links would follow the working tree.
+    if os.path.isabs(a.playbook_arg):
+        # Only the leading folders that spell the repository root are resolved, the shortest such prefix.
+        path, top, tries = os.path.normpath(a.playbook_arg), os.path.realpath(repo), []
+        parts = path.split(os.sep)
+        for i in range(1, len(parts) + 1):
+            head = os.sep.join(parts[:i]) or os.sep
+            if os.path.realpath(head) == top:
+                tries = [os.path.relpath(path, head)]
+                break
+    else:
+        prefix = "" if a.repo else subprocess.run(["git", "rev-parse", "--show-prefix"], capture_output=True, text=True).stdout.strip()
+        tries = [os.path.normpath(os.path.join(prefix, a.playbook_arg))]
+    rel = next((r for r in tries if r != ".." and not r.startswith(".." + os.sep) and not os.path.isabs(r)), None)
+    if rel is None:
+        raise Fail(f"{a.playbook_arg} is outside the repository {repo}")
+    rel = "" if rel == "." else rel.replace(os.sep, "/")
+    try:
+        commit = git_out(repo, ["rev-parse", "--verify", "--quiet", "--end-of-options", a.ref + "^{commit}"]).decode().strip()
+    except Fail:
+        raise Fail(f"--ref {a.ref} names no commit in this repository")
+    tmp = tempfile.mkdtemp(prefix="daily-dev-playbook.")
+    try:
+        prefix = rel + "/" if rel else ""
+        for entry in git_out(repo, ["ls-tree", "-r", "-z", "--full-tree", commit, "--", prefix or "."]).split(b"\0"):
+            if not entry:
+                continue
+            meta, path = entry.decode("utf-8", "surrogateescape").split("\t", 1)
+            mode, kind, sha = meta.split()
+            if kind != "blob" or mode not in ("100644", "100755") or not path.startswith(prefix):
+                continue  # a link or submodule could point anywhere, so it is not read
+            dest = os.path.join(tmp, *path.split("/"))
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, "wb") as f:
+                f.write(git_out(repo, ["cat-file", "blob", sha]))
+        pb = os.path.join(tmp, *rel.split("/")) if rel else tmp
+        if not os.path.isfile(os.path.join(pb, INDEX_FILE)):
+            if a.stage not in STAGES:
+                raise Fail(f"unknown stage '{a.stage}' (stages: {', '.join(STAGES)})")
+            return {"stage": a.stage, "ref": commit, "missing": True, "files": [], "skipped": [], "sections_off": []}
+        a.playbook, a.repo = pb, tmp
+        out = cmd_select(a)
+        kept = []
+        for f in out["files"]:
+            if f["group"] == "linked":
+                entry = git_out(repo, ["ls-tree", "-z", "--full-tree", commit, "--", f["path"]]).split(b"\0")[0]
+                if not entry or entry.split()[0] not in (b"100644", b"100755"):
+                    out["skipped"].append({"path": f["path"], "reason": "not a regular file at the commit"})
+                    continue
+            kept.append(f)
+        out["files"] = kept
+        return {"ref": commit, **out}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def cmd_select(a):
     if a.stage not in STAGES:
         raise Fail(f"unknown stage '{a.stage}' (stages: {', '.join(STAGES)})")
@@ -913,13 +988,14 @@ def main(argv=None):
     s = cmd("select")
     s.add_argument("--stage", required=True)
     s.add_argument("--paths", nargs="*")
+    s.add_argument("--ref")
     s = cmd("check")
     s.add_argument("--assets")
 
     a = p.parse_args(argv)
-    a.playbook = os.path.abspath(a.playbook)
+    a.playbook_arg, a.playbook = a.playbook, os.path.abspath(a.playbook)
     handlers = {"init": cmd_init, "install": cmd_install, "section": cmd_section, "link": cmd_link, "index": cmd_index,
-                "select": cmd_select, "check": cmd_check}
+                "select": lambda a: cmd_select_ref(a) if a.ref else cmd_select(a), "check": cmd_check}
     try:
         out = handlers[a.cmd](a)
     except Fail as e:

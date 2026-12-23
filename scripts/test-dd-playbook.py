@@ -242,6 +242,50 @@ class Select(Base):
     def test_unknown_stage_is_refused(self):
         self.assertEqual(self.run_cli("select", "--stage", "deploy", ok=False).returncode, 2)
 
+    def test_ref_reads_the_playbook_as_the_commit_holds_it(self):
+        base_without = self.git("rev-parse", "HEAD").stdout.strip()
+        self.rule_file("review/old.md", RULE.format(id="OLD-01"))
+        self.json("index")
+        os.symlink(os.path.join(self.repo, "README.md"), os.path.join(self.pb, "review", "link.md"))
+        self.git("add", "-A")
+        self.git("commit", "-qm", "playbook")
+        base = self.git("rev-parse", "HEAD").stdout.strip()
+        os.remove(os.path.join(self.pb, "review", "old.md"))
+        self.rule_file("review/new.md", RULE.format(id="NEW-01"))
+        self.json("index")
+        out = self.json("select", "--stage", "review", "--ref", "HEAD")
+        self.assertEqual(out["ref"], base)
+        self.assertIn(".daily-dev/playbook/review/old.md", self.paths(out))
+        self.assertNotIn(".daily-dev/playbook/review/new.md", self.paths(out))
+        self.assertNotIn(".daily-dev/playbook/review/link.md", self.paths(out))
+        self.assertTrue(any(p.startswith(".daily-dev/playbook/common/") for p in self.paths(out)))
+        self.assertIn(".daily-dev/playbook/review/new.md", self.paths(self.json("select", "--stage", "review")))
+        missing = self.json("select", "--stage", "review", "--ref", base_without)
+        self.assertEqual((missing["missing"], missing["files"], missing["ref"]), (True, [], base_without))
+        alias = os.path.join(WORK, f"alias-{os.path.basename(self.repo)}")
+        os.symlink(self.repo, alias)
+        r = subprocess.run([sys.executable, os.path.join(SKILL, "scripts", "playbook.py"), "select", "--stage", "review",
+                            "--ref", "HEAD", "--playbook", os.path.join(alias, ".daily-dev", "playbook")],
+                           capture_output=True, text=True, env=env(), cwd=alias)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.write("CODING_STANDARDS.md", "# Standards\n")
+        self.json("link", "--path", "CODING_STANDARDS.md", "--stages", "review")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "link")
+        os.remove(os.path.join(self.repo, "README.md"))
+        os.rename(self.pb, os.path.join(self.repo, "moved"))
+        os.symlink(os.path.join(self.repo, "moved"), self.pb)
+        out = self.json("select", "--stage", "review", "--ref", "HEAD")
+        self.assertIn("CODING_STANDARDS.md", self.paths(out))
+        self.assertIn(".daily-dev/playbook/review/new.md", self.paths(out))
+        self.git("rm", "-q", "--cached", "CODING_STANDARDS.md")
+        self.git("commit", "-qm", "drop standards")
+        out = self.json("select", "--stage", "review", "--ref", "HEAD")
+        self.assertIn({"path": "CODING_STANDARDS.md", "reason": "not a regular file at the commit"}, out["skipped"])
+        r = self.run_cli("select", "--stage", "review", "--ref", "no-such-ref", ok=False)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("names no commit", r.stderr)
+
 
 class Check(Base):
     def setUp(self):

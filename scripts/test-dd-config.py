@@ -861,6 +861,59 @@ def retired_relocate(box):
     check(code == 1 and "--layer must be one of" in err, f"migrate checks the layer, got {err}")
 
 
+def get_at_commit(box):
+    box.team({"artifactRoot": "docs/old"})
+    os.makedirs(os.path.join(box.repo, "docs"))
+    box.git("add", ".daily-dev.json")
+    box.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
+    base = box.git_out("rev-parse", "HEAD").strip()
+    box.team({"artifactRoot": "docs/new", "watchPr": {"duration": "4h"}})
+    box.user({"watchPr": {"duration": "3h"}})
+    code, out, _ = box.run("get", "artifactRoot", "watchPr.duration", "--at", base)
+    s = (out or {}).get("settings", {})
+    check(code == 0 and s.get("artifactRoot") == {"value": "docs/old", "source": "team"},
+          f"--at reads the team layer from the commit, got {code} {s}")
+    check(s.get("watchPr.duration") == {"value": "3h", "source": "user"},
+          f"--at leaves the user layer on disk, got {s}")
+    check(box.get("artifactRoot")[1] == {"value": "docs/new", "source": "team"}, "without --at the working tree answers")
+    box.local({"watchPr": {"duration": "5h"}})
+    code, out, _ = box.run("get", "watchPr.duration", "--at", "HEAD")
+    check(code == 0 and out["settings"]["watchPr.duration"] == {"value": "5h", "source": "local"},
+          f"--at keeps the local layer on top, got {code} {out}")
+    os.remove(os.path.join(box.repo, ".daily-dev", "config.local.json"))
+    box.git("rm", "-q", "--cached", ".daily-dev.json")
+    box.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "drop")
+    code, out, _ = box.run("get", "artifactRoot", "--at", "HEAD")
+    check(code == 0 and out["settings"]["artifactRoot"] == {"value": ".daily-dev", "source": "default"},
+          f"--at on a commit without a team file falls to the default, got {code} {out}")
+    code, out, _ = box.run("get", "artifactRoot", "--at", "no-such-ref")
+    check(code == 2 and any("names no commit" in e for e in (out or {}).get("errors", [])),
+          f"--at with an unknown commit exits 2, got {code} {out}")
+    code, out, err = box.run("get", "artifactRoot", "--at")
+    check(code == 1 and "--at needs a commit" in err, f"--at without a commit is a usage error, got {code} {err}")
+    code, out, err = box.run("show", "--at", "HEAD")
+    check(code == 1 and "only get takes --at" in err, f"show refuses --at, got {code} {err}")
+
+
+def get_at_commit_bad_team_file(box):
+    box.write("repo/.daily-dev.json", "{not json", raw=True)
+    box.git("add", ".daily-dev.json")
+    box.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
+    box.team({"artifactRoot": "docs"})
+    code, out, _ = box.run("get", "artifactRoot", "--at", "HEAD")
+    check(code == 2 and any("HEAD" not in e and ".daily-dev.json cannot be read" in e for e in (out or {}).get("errors", [])),
+          f"an unreadable team file at the commit fails artifactRoot closed, got {code} {out}")
+
+
+def get_at_outside_repo(box):
+    code, out, _ = box.run("get", "artifactRoot", "--at", "HEAD")
+    check(code == 2 and any("needs a git repository" in e for e in (out or {}).get("errors", [])),
+          f"--at outside a repository exits 2, got {code} {out}")
+
+
+get_at_outside_repo.repo = False
+
+
 def main():
     for fn in (defaults, layer_order, independent_keys, invalid_falls_through, types, null_handling,
                comments_and_unknown, unknown_suggests, unreadable_layer, artifact_root, no_repo, set_and_unset, dry_run, example_is_valid,
@@ -871,7 +924,8 @@ def main():
                bin_worktree, bin_symlink_refused, bin_status_missing_project,
                bin_partial_project, bin_symlinked_source_refused, bin_sync_writes_ignore, bin_sync_completes_ignore,
                bin_status_reports_ignore, bin_sync_warns_tracked_ignored, bin_sync_ignore_link_refused, retired_registry_shipped, retired_warns,
-               retired_migrate, retired_migrate_no_overwrite, retired_shared_target, retired_relocate):
+               retired_migrate, retired_migrate_no_overwrite, retired_shared_target, retired_relocate,
+               get_at_commit, get_at_commit_bad_team_file, get_at_outside_repo):
         case(fn)
     print(f"passed: {PASSED}, failed: {len(FAILURES)}")
     return 1 if FAILURES else 0
