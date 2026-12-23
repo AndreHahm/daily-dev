@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.30](https://github.com/AndreHahm/daily-dev/compare/v0.2.29...v0.2.30) (2026-12-23)
+
+
+### Features
+
+* **dd-playbook:** read the base commit's artifact root and playbook ([#173](https://github.com/AndreHahm/daily-dev/issues/173)) ([b07f9b7](https://github.com/AndreHahm/daily-dev/commit/b07f9b7e19d2a0bdf172a4c7714c59b2ec6d0080))
+
+
+### Bug Fixes
+
+* **dd-playbook:** warn about a ** inside a path segment of an applies-to glob ([#172](https://github.com/AndreHahm/daily-dev/issues/172)) ([7e3a979](https://github.com/AndreHahm/daily-dev/commit/7e3a9798161a061f0b830a36725a07d039a18def))
+
 ## [0.2.29](https://github.com/AndreHahm/daily-dev/compare/v0.2.28...v0.2.29) (2026-12-22)
 
 
