@@ -42,3 +42,7 @@ For Codex skill conventions, see [`codex/SKILL-CONVENTIONS.md`](codex/SKILL-CONV
 - `~/.daily-dev/projects/<id>.json` — One record per Repository-scope install (setup's "Install Scope"), with the same `codex`/`claude` objects as `~/.daily-dev/config.json` plus `root`, `skillsTracked` (whether the install is committed), and `instructions` (the instructions file it writes). Such an install keeps its skills, hooks, and settings inside the repository (`.agents/` and `.codex/`, or `.claude/`), and each edition has one scope per repository
 
 When working inside `codex/`, also see [`codex/AGENTS.md`](codex/AGENTS.md) for edition-specific rules.
+
+## Releases
+
+Never merge the release PR, the pull request whose head branch starts with `release-please--` or that carries the `autorelease: pending` label. Releasing is the maintainer's decision and never the last step of shipping a change: a task ends when its own pull request is merged. See the Releases section of [`CONTRIBUTING.md`](CONTRIBUTING.md#releases).
