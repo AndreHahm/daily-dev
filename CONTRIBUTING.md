@@ -38,6 +38,7 @@ One version covers the `daily-dev` CLI and both editions' skills. Each release i
 
 - After each push to `main`, release-please opens or updates one release PR. That PR bumps the version in `cli/pyproject.toml` and `cli/uv.lock` and adds a `CHANGELOG.md` section built from the commit subjects since the last release.
 - Merging the release PR creates the `vX.Y.Z` tag and the GitHub release, with that changelog section as the notes. Nothing is released until someone merges it.
+- Releasing is its own decision, never the last step of shipping a change. A change is done when its own pull request is merged; the release PR stays open and collects every merge that follows, so one release summarizes a batch of changes. The maintainer merges it, at most once a week unless a fix cannot wait. An agent never merges it.
 - Commit subjects are the changelog, so the squash title of every PR is a [conventional commit](https://www.conventionalcommits.org/) written for readers: `feat:`, `fix:`, `perf:`, `revert:` and breaking changes appear in the changelog and start a release PR, while types such as `test:`, `docs:` and `chore:` do not.
 - Below 1.0, a breaking change bumps the minor version and every other release bumps the patch. To pick a version explicitly, set `release-as` in `release-please-config.json`, merge the release PR it produces, then remove `release-as` again before the next `feat:` or `fix:` lands.
 - The first release is `0.1.0` (`initial-version`). After it, `.release-please-manifest.json` records the latest released version.

@@ -45,3 +45,7 @@ Each skill is self-contained. Skills compose other skills to any depth via `/ski
 - `~/.daily-dev/projects/<id>.json` — One record per Repository-scope install (setup's "Install Scope"), with the same `claude`/`codex` objects as `~/.daily-dev/config.json` plus `root`, `skillsTracked` (whether the install is committed), and `instructions` (the instructions file it writes). Such an install keeps its skills, hooks, and settings inside the repository (`.claude/` or `.agents/` and `.codex/`), and each edition has one scope per repository
 
 When working inside `claude/`, also see [`claude/CLAUDE.md`](claude/CLAUDE.md) for edition-specific rules.
+
+## Releases
+
+Never merge the release PR, the pull request whose head branch starts with `release-please--` or that carries the `autorelease: pending` label. Releasing is the maintainer's decision and never the last step of shipping a change: a task ends when its own pull request is merged. See the Releases section of [`CONTRIBUTING.md`](CONTRIBUTING.md#releases).
